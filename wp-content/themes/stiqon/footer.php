@@ -35,7 +35,8 @@ $legal = $links !== [] || $withdrawal !== null;
 
             <nav aria-labelledby="footer-areas">
                 <h2 id="footer-areas" class="text-label text-on-night-muted">Übersicht</h2>
-                <ul class="mt-3 grid grid-cols-2 gap-x-6">
+                <?php // Two columns of areas where the footer's middle column has room for them; between md and lg it has not. ?>
+                <ul class="mt-3 grid grid-cols-2 gap-x-6 md:grid-cols-1 lg:grid-cols-2">
                     <?php foreach (stiqon_navigation() as $area) : ?>
                         <li><a href="<?php echo esc_url($area['url']); ?>" class="text-action inline-flex h-11 items-center rounded-sm transition-opacity hover:opacity-60"><?php echo esc_html($area['label']); ?></a></li>
                     <?php endforeach; ?>

@@ -8,7 +8,6 @@
 
 defined('ABSPATH') || exit;
 
-$sticker = stiqon_page_url('sticker');
 $flyer = stiqon_page_url('flyer');
 $assortment = home_url('/#werbemittel');
 
@@ -28,12 +27,12 @@ $inline = static function (array $spec): string {
     return $view === '' ? '' : '<span class="inline-mockup" aria-hidden="true">'.$view.'</span>';
 };
 
-// What the shop offers, as shown in the showcase panel. The list with the longest
-// entries ("full") gets a row of its own on a phone.
+// What the shop offers, as shown in the showcase panel: each entry leads to its area.
+// The list with the longest entries ("full") gets a row of its own on a phone.
 $lists = [
-    'Drucksachen' => ['entries' => ['Visitenkarten', 'Flyer und Faltblätter', 'Karten', 'Briefpapier', 'Broschüren', 'Kalender']],
-    'Groß und sichtbar' => ['entries' => ['Sticker', 'Plakate', 'Roll-ups', 'Banner', 'Kundenstopper']],
-    'Zum Anfassen' => ['entries' => ['Versandkartons', 'Tragetaschen', 'T-Shirts und Hoodies', 'Tassen und Flaschen'], 'full' => true],
+    'Drucksachen' => ['entries' => ['Sticker' => 'sticker', 'Visitenkarten' => 'visitenkarten', 'Flyer und Faltblätter' => 'flyer', 'Karten' => 'karten', 'Briefpapier' => 'briefpapier', 'Broschüren' => 'broschueren', 'Kalender' => 'kalender']],
+    'Groß und sichtbar' => ['entries' => ['Plakate' => 'plakate', 'Roll-ups' => 'werbetechnik', 'Banner' => 'werbetechnik', 'Kundenstopper' => 'werbetechnik']],
+    'Zum Anfassen' => ['entries' => ['Versandkartons' => 'verpackungen', 'Tragetaschen' => 'verpackungen', 'T‑Shirts und Hoodies' => 'textilien', 'Tassen und Flaschen' => 'werbeartikel'], 'full' => true],
 ];
 
 $showcase = [
@@ -44,31 +43,36 @@ $showcase = [
 
 $row = [
     ['type' => 'sticker', 'spec' => ['shape' => 'rect', 'motif' => 'wellen']],
-    ['type' => 'card', 'spec' => ['format' => 'postkarte', 'fold' => true]],
+    ['type' => 'card', 'spec' => ['format' => 'postkarte', 'fold' => true, 'motif' => 'cafe']],
     ['type' => 'shirt', 'spec' => ['cut' => 'tshirt', 'color' => 'black', 'motif' => 'sonne']],
     ['type' => 'calendar', 'spec' => ['variant' => 'wall', 'motif' => 'blatt']],
     ['type' => 'flyer', 'spec' => ['format' => 'a4', 'motif' => 'karte', 'heavy' => true]],
     ['type' => 'mug', 'spec' => ['style' => 'classic', 'motif' => 'monogramm']],
 ];
 
-// A few products from different areas; each tile leads to its area.
+// A few products from different areas; each tile leads to its area, if its page is there.
 $tiles = [
-    ['label' => 'Runde Sticker', 'url' => $sticker, 'type' => 'sticker', 'spec' => ['shape' => 'circle', 'motif' => 'aktion'], 'width' => 'w-[92%]'],
-    ['label' => 'Visitenkarten', 'url' => stiqon_page_url('visitenkarten'), 'type' => 'card', 'spec' => ['format' => 'visitenkarte', 'finish' => 'gold'], 'width' => 'w-[88%]'],
-    ['label' => 'Flyer DIN lang', 'url' => $flyer, 'type' => 'flyer', 'spec' => ['format' => 'lang', 'motif' => 'prozent', 'gloss' => true], 'width' => 'w-[74%]'],
-    ['label' => 'Plakate', 'url' => stiqon_page_url('plakate'), 'type' => 'poster', 'spec' => ['format' => 'a2', 'motif' => 'kursplan'], 'width' => 'w-[86%]'],
-    ['label' => 'Roll-ups', 'url' => stiqon_page_url('werbetechnik'), 'type' => 'rollup', 'spec' => ['format' => '85x200', 'motif' => 'prozent'], 'width' => 'w-[86%]'],
-    ['label' => 'Baumwolltaschen', 'url' => stiqon_page_url('textilien'), 'type' => 'tote', 'spec' => ['handles' => 'long', 'motif' => 'raster'], 'width' => 'w-[88%]'],
+    ['label' => 'Runde Sticker', 'area' => 'sticker', 'type' => 'sticker', 'spec' => ['shape' => 'circle', 'motif' => 'aktion'], 'width' => 'w-[92%]'],
+    ['label' => 'Visitenkarten', 'area' => 'visitenkarten', 'type' => 'card', 'spec' => ['format' => 'visitenkarte', 'finish' => 'gold', 'motif' => 'kanzlei'], 'width' => 'w-[88%]'],
+    // The course plan keeps its title in the narrow DIN lang crop; the sale motif is the roll-up's.
+    ['label' => 'Flyer DIN lang', 'area' => 'flyer', 'type' => 'flyer', 'spec' => ['format' => 'lang', 'motif' => 'kursplan', 'gloss' => true], 'width' => 'w-[74%]'],
+    ['label' => 'Plakate', 'area' => 'plakate', 'type' => 'poster', 'spec' => ['format' => 'a2', 'motif' => 'kursplan'], 'width' => 'w-[86%]'],
+    ['label' => 'Roll-ups', 'area' => 'werbetechnik', 'type' => 'rollup', 'spec' => ['format' => '85x200', 'motif' => 'prozent'], 'width' => 'w-[86%]'],
+    ['label' => 'Baumwolltaschen', 'area' => 'textilien', 'type' => 'tote', 'spec' => ['handles' => 'long', 'motif' => 'raster'], 'width' => 'w-[88%]'],
 ];
+$tiles = array_values(array_map(
+    static fn (array $tile): array => $tile + ['url' => stiqon_page_url($tile['area'])],
+    array_filter($tiles, static fn (array $tile): bool => stiqon_page_published($tile['area'])),
+));
 
 $steps = [
-    ['title' => 'Produkt wählen', 'text' => 'Format, Material und Auflage – für Visitenkarte, Plakat, T-Shirt und alles dazwischen.'],
-    ['title' => 'Motiv hinzufügen', 'text' => 'Ein eigenes Bild verwenden oder eine Vorlage anpassen.'],
+    ['title' => 'Produkt wählen', 'text' => 'Format, Material und Auflage – von der Visitenkarte bis zum T‑Shirt.'],
+    ['title' => 'Motiv hinzufügen', 'text' => 'Ein eigenes Bild wählen – ein Logo, ein Foto oder eine Grafik.'],
     ['title' => 'Vorschau prüfen', 'text' => 'Sie sehen Ihr Motiv auf dem Produkt, bevor es in den Druck geht.'],
 ];
 
 $questions = [
-    ['question' => 'Sehe ich mein Motiv, bevor ich bestelle?', 'answer' => 'Ja. Sobald Sie ein Bild wählen, erscheint es auf allen Produkten dieser Seite – in jedem Format und auf jedem Material.'],
+    ['question' => 'Sehe ich mein Motiv, bevor ich bestelle?', 'answer' => 'Ja. Sobald Sie ein Bild wählen, erscheint es auf jeder Produktansicht – hier und in allen Bereichen des Shops, in jedem Format und auf jedem Material. Die Fotos im Sortiment zeigen Muster mit unserem Logo.'],
     ['question' => 'Wird mein Bild dabei hochgeladen?', 'answer' => 'Nein. Für die Vorschau bleibt das Bild in Ihrem Browser. Es verlässt Ihr Gerät nicht.'],
     ['question' => 'Welche Dateien eignen sich für die Vorschau?', 'answer' => 'Bilder im Format PNG, JPEG oder WebP. Ein freigestelltes PNG zeigt am besten, wie ein Sticker mit Konturschnitt wirkt.'],
     ['question' => 'Welche Produkte zeigt die Vorschau?', 'answer' => 'Alle: Sticker in fünf Formen und auf vier Materialien, Flyer und Faltblätter, Visitenkarten und Karten, Briefpapier, Broschüren, Plakate, Kalender, Roll-ups, Banner und Kundenstopper, Versandkartons und Tragetaschen, T-Shirts, Hoodies und Taschen, Tassen, Trinkflaschen und Bierdeckel.'],
@@ -118,9 +122,13 @@ get_header();
                 <?php foreach ($lists as $title => $list) : ?>
                     <div class="<?php echo esc_attr(! empty($list['full']) ? 'max-sm:order-last max-sm:col-span-2' : ''); ?>">
                         <h3 class="text-label text-muted"><?php echo esc_html($title); ?></h3>
-                        <ul class="mt-2 font-semibold leading-snug">
-                            <?php foreach ($list['entries'] as $item) : ?>
-                                <li><?php echo esc_html($item); ?></li>
+                        <ul class="mt-2 space-y-1 font-semibold leading-snug">
+                            <?php foreach ($list['entries'] as $item => $slug) : ?>
+                                <?php if (stiqon_page_published($slug)) : ?>
+                                    <li><a href="<?php echo esc_url(stiqon_page_url($slug)); ?>" class="rounded-sm transition-opacity hover:opacity-60"><?php echo esc_html($item); ?></a></li>
+                                <?php else : ?>
+                                    <li><?php echo esc_html($item); ?></li>
+                                <?php endif; ?>
                             <?php endforeach; ?>
                         </ul>
                     </div>
@@ -142,7 +150,7 @@ get_header();
         <div class="max-w-3xl">
             <h2 id="versprechen" class="text-title">Erst ansehen, dann bestellen.</h2>
             <p class="text-title text-muted">
-                Ein Bild genügt. Es erscheint auf jedem Produkt – auf Visitenkarte und Plakat, T-Shirt und Tasse.
+                Ein Bild genügt. Es erscheint auf jedem Produkt – auf Visitenkarte und Plakat, T‑Shirt und Tasse.
             </p>
         </div>
         <?php
@@ -168,7 +176,8 @@ get_header();
 
 <?php // A look at the assortment ?>
 <section class="wrap pb-16 lg:pb-28" aria-labelledby="sortiment">
-    <?php echo stiqon_section_heading(['id' => 'sortiment', 'title' => 'Eine Auswahl aus dem Sortiment']); ?>
+    <?php // Products, not areas: the areas follow right below, under "Unser Sortiment". ?>
+    <?php echo stiqon_section_heading(['id' => 'sortiment', 'title' => 'Beliebte Produkte']); ?>
     <ul class="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:mt-14 lg:grid-cols-3">
         <?php foreach ($tiles as $tile) : ?>
             <?php
@@ -197,7 +206,7 @@ get_header();
         <?php echo stiqon_section_heading(['id' => 'ablauf', 'title' => 'In drei Schritten zum fertigen Werbemittel']); ?>
         <ol class="mt-10 grid gap-3 sm:gap-4 md:grid-cols-3 lg:mt-14">
             <?php foreach ($steps as $index => $step) : ?>
-                <li class="flex flex-col justify-between gap-8 rounded-card bg-paper p-7 md:min-h-56">
+                <li class="flex flex-col gap-8 rounded-card bg-paper p-7 md:min-h-56">
                     <span class="text-action flex size-9 items-center justify-center rounded-full bg-ink text-sm text-paper" aria-hidden="true"><?php echo esc_html((string) ($index + 1)); ?></span>
                     <div>
                         <h3 class="text-heading"><?php echo esc_html($step['title']); ?></h3>
@@ -244,7 +253,7 @@ get_header();
 <section class="wrap pt-6 pb-20 text-center lg:pt-10 lg:pb-32" aria-labelledby="abschluss">
     <h2 id="abschluss" class="text-cta">Zeigen Sie uns<br>Ihr Motiv.</h2>
     <p class="mx-auto mt-6 max-w-sm text-muted">
-        Ein Bild genügt, um zu sehen, wie es auf Visitenkarte, Plakat oder T-Shirt wirkt.
+        Ein Bild genügt, um zu sehen, wie es auf Visitenkarte, Plakat oder T‑Shirt wirkt.
     </p>
     <div class="mt-9 flex flex-wrap items-center justify-center gap-2">
         <?php echo stiqon_motif_button('Motiv wählen'); ?>

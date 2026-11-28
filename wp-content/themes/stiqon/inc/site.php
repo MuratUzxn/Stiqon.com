@@ -57,7 +57,7 @@ function stiqon_area_definitions(): array
             'lead' => 'Briefbogen, Umschläge, Notizblöcke und Präsentationsmappen – die Geschäftsausstattung in einem Look.',
             'related' => 'visitenkarten',
             'photo' => ['file' => 'briefpapier', 'alt' => 'Briefbogen, Umschlag und Karte mit Stiqon-Logo'],
-            'drawing' => ['type' => 'letter', 'spec' => ['format' => 'a4', 'stack' => true]],
+            'drawing' => ['type' => 'letter', 'spec' => ['format' => 'a4', 'stack' => true, 'motif' => 'monogramm']],
         ],
         'broschueren' => [
             'label' => 'Broschüren',
@@ -93,20 +93,21 @@ function stiqon_area_definitions(): array
             'lead' => 'Versandkartons und Papiertragetaschen mit Ihrem Logo – damit schon das Paket nach Ihnen aussieht.',
             'related' => 'sticker',
             'photo' => ['file' => 'verpackungen', 'alt' => 'Versandkarton und Papiertüte mit Stiqon-Logo'],
-            'drawing' => ['type' => 'box', 'spec' => ['size' => 'm']],
+            'drawing' => ['type' => 'box', 'spec' => ['size' => 'm', 'motif' => 'siegel']],
         ],
         'textilien' => [
             'label' => 'Textilien',
             'lead' => 'T-Shirts, Hoodies und Baumwolltaschen, bedruckt mit Ihrem Motiv.',
             'related' => 'werbeartikel',
             'photo' => ['file' => 'textilien', 'alt' => 'Zwei gefaltete T-Shirts mit Stiqon-Logo'],
-            'drawing' => ['type' => 'shirt', 'spec' => ['cut' => 'tshirt']],
+            'drawing' => ['type' => 'shirt', 'spec' => ['cut' => 'tshirt', 'motif' => 'sonne']],
         ],
         'werbeartikel' => [
             'label' => 'Werbeartikel',
             'lead' => 'Tassen, Trinkflaschen und Bierdeckel – kleine Dinge, die lange bleiben.',
             'related' => 'textilien',
-            'drawing' => ['type' => 'mug', 'spec' => ['style' => 'classic']],
+            // No price on the area's own picture: the monogram, not the sale badge that is the mug's first motif.
+            'drawing' => ['type' => 'mug', 'spec' => ['style' => 'classic', 'motif' => 'monogramm']],
         ],
     ];
 }
@@ -173,8 +174,18 @@ function stiqon_page_url(string $slug): string
         : home_url("/{$slug}/");
 }
 
+/** Whether one of those pages is published, so there is something to link to. */
+function stiqon_page_published(string $slug): bool
+{
+    $page = get_page_by_path($slug);
+
+    return $page instanceof WP_Post && $page->post_status === 'publish';
+}
+
 /**
- * The areas of the shop, for navigation.
+ * The areas of the shop, for navigation – those whose page is published. A shop
+ * that has not created the page of a new area yet (the administration says so)
+ * shows the others, instead of links that lead nowhere.
  *
  * @return list<array{slug: string, label: string, url: string, current: bool}>
  */
@@ -183,6 +194,10 @@ function stiqon_areas(): array
     $areas = [];
 
     foreach (stiqon_required_pages() as $slug => $label) {
+        if (! stiqon_page_published($slug)) {
+            continue;
+        }
+
         $areas[] = [
             'slug' => $slug,
             'label' => $label,
