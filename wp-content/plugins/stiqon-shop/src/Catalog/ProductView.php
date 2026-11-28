@@ -71,7 +71,7 @@ final class ProductView
 
         $resolved = Spec::resolve(
             [
-                'name' => $parent->get_name(),
+                'name' => SupplierCatalogue::name($parent->get_name(), (string) $parent->get_meta(SupplierCatalogue::PROVIDER_META)),
                 'categories' => is_array($categories) ? array_values($categories) : [],
                 'stored' => is_array($stored) ? $stored : [],
             ],

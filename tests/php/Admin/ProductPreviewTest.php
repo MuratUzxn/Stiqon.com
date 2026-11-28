@@ -42,4 +42,26 @@ final class ProductPreviewTest extends TestCase
         // Neither the fields nor the names say what this is: a shape alone would mean nothing.
         $this->assertSame([], ProductPreview::chosen(['shape' => 'square', 'format' => 'a5'], 'Tasse', ['Geschenke']));
     }
+
+    public function test_saving_keeps_what_the_tab_has_no_field_for(): void
+    {
+        // The tab has no field for a card's fold. The leaflet's form is called "fold" as well,
+        // but it is not the card's: a folded card stays folded.
+        $sent = ['type' => 'card', 'card_form' => 'postkarte', 'card_motif' => 'praxis', 'leaflet_form' => '', 'leaflet_motif' => ''];
+        $stored = ['type' => 'card', 'format' => 'postkarte', 'fold' => true, 'motif' => 'atelier'];
+
+        $this->assertSame(['type' => 'card', 'format' => 'postkarte', 'motif' => 'praxis', 'fold' => true], ProductPreview::saved($sent, 'Klappkarten', ['Karten'], $stored));
+        $this->assertSame(['fold' => true], ProductPreview::saved(['type' => '', 'card_form' => '', 'card_motif' => ''], 'Klappkarten', [], ['fold' => true, 'format' => 'quadrat']));
+        // A sticker keeps its peeled corner.
+        $this->assertSame(['shape' => 'oval', 'peel' => true], ProductPreview::saved(['shape' => 'oval'], 'Runde Sticker', [], ['shape' => 'circle', 'peel' => true]));
+    }
+
+    public function test_saving_drops_what_the_tab_decides(): void
+    {
+        // "Automatisch" forgets the format and motif chosen before.
+        $this->assertSame(['type' => 'card', 'fold' => true], ProductPreview::saved(['type' => 'card', 'card_form' => '', 'card_motif' => ''], 'Klappkarten', [], ['type' => 'card', 'format' => 'quadrat', 'motif' => 'praxis', 'fold' => true]));
+        $this->assertSame([], ProductPreview::saved(['type' => '', 'shape' => ''], 'Runde Sticker', [], ['shape' => 'oval', 'motif' => 'sonne']));
+        // A sticker made a flyer keeps no shape; the flyer's format comes from the tab.
+        $this->assertSame(['type' => 'flyer', 'format' => 'a5'], ProductPreview::saved(['type' => 'flyer', 'shape' => 'square', 'format' => 'a5'], 'Runde Sticker', [], ['type' => 'sticker', 'shape' => 'oval']));
+    }
 }
