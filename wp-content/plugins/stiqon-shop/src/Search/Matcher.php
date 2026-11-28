@@ -13,7 +13,10 @@ namespace Stiqon\Shop\Search;
  *
  * A variant – "Runde Sticker" on kraft paper – only fits when its own name is
  * asked for: "kraft" finds it, "sticker" finds the product instead of each of
- * its variants.
+ * its variants. Where a variant fits, its product is left out: the variant's
+ * card shows it already. "bilderdruck" lists business cards on matt and on
+ * glossy paper, not the business cards a third time for the sentence about
+ * them. Variants follow the product they belong to, as Index lists them.
  *
  * The page's script ranks the same way; both follow the cases in
  * tests/fixtures/search-cases.json.
@@ -35,8 +38,15 @@ final class Matcher
         }
 
         $scores = [];
+        // The products whose variants fit, and the product the variants that come next belong to.
+        $shown = [];
+        $product = -1;
 
         foreach ($entries as $position => $entry) {
+            if (empty($entry['m'])) {
+                $product = $position;
+            }
+
             $score = 0;
             $named = false;
 
@@ -52,12 +62,18 @@ final class Matcher
                 $score += $found;
             }
 
-            if (! empty($entry['m']) && ! $named) {
-                continue;
+            if (! empty($entry['m'])) {
+                if (! $named) {
+                    continue;
+                }
+
+                $shown[$product] = true;
             }
 
             $scores[$position] = $score * 10 + $entry['w'];
         }
+
+        $scores = array_diff_key($scores, $shown);
 
         // Best first; the order of the index breaks ties.
         uksort($scores, static fn (int $a, int $b): int => [$scores[$b], $a] <=> [$scores[$a], $b]);

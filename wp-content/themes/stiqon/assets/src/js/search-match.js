@@ -82,7 +82,8 @@ function score(word, text, atWordStart, inside) {
  * else it is found by ("k"). The name counts for more, the start of a word for
  * more than its middle. Between equals the kind of entry decides ("w"), then
  * the order of the index. An entry marked "m" – a variant of a product – only
- * fits when a word is found in its own name.
+ * fits when a word is found in its own name. Where one fits, the product it
+ * follows in the list is left out: the variant's row shows it already.
  */
 export function rank(entries, query, limit = Infinity) {
     const terms = words(query);
@@ -92,8 +93,15 @@ export function rank(entries, query, limit = Infinity) {
     }
 
     const fitting = [];
+    // The products whose variants fit, and the product the variants that come next belong to.
+    const shown = new Set();
+    let product = -1;
 
     entries.forEach((entry, position) => {
+        if (!entry.m) {
+            product = position;
+        }
+
         let total = 0;
         let named = false;
 
@@ -109,14 +117,19 @@ export function rank(entries, query, limit = Infinity) {
             total += found;
         }
 
-        if (entry.m && !named) {
-            return;
+        if (entry.m) {
+            if (!named) {
+                return;
+            }
+
+            shown.add(product);
         }
 
         fitting.push({ position, score: total * 10 + entry.w });
     });
 
     return fitting
+        .filter((entry) => !shown.has(entry.position))
         .sort((a, b) => b.score - a.score || a.position - b.position)
         .slice(0, limit)
         .map((entry) => entry.position);

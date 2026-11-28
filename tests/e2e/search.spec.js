@@ -64,15 +64,22 @@ test.describe('search over the page', () => {
         await expect(rows(page)).toHaveCount(1);
         await expect(rows(page).first()).toContainText('Runde Sticker');
 
+        // The flyer on 250 g first; then the two brochures in A5, which come in 250 copies.
         await field(page).fill('a5 250');
-        await expect(rows(page)).toHaveCount(1);
+        await expect(rows(page)).toHaveCount(3);
         await expect(rows(page).first()).toContainText('Flyer DIN A5');
         await expect(rows(page).first()).toContainText('250 g Bilderdruck');
 
-        // More fit than are listed: stickers on film, and business cards laminated or hot-foil stamped.
+        // An option the drawing does not show finds the product all the same: a size, a model, a quantity.
+        await field(page).fill('t-shirt xl');
+        await expect(rows(page).first()).toContainText('T-Shirts');
+        await expect(rows(page).first()).toHaveAttribute('href', /\/produkt\/t-shirts\/$/);
+
+        // More fit than are listed: stickers on film, and business cards laminated or hot-foil stamped –
+        // the laminated ones by their two films, not a third time for their name.
         await field(page).fill('folie');
         await expect(rows(page)).toHaveCount(8);
-        await expect(panel(page).getByRole('status')).toHaveText('15 Treffer, die ersten 8 sind aufgelistet');
+        await expect(panel(page).getByRole('status')).toHaveText('14 Treffer, die ersten 8 sind aufgelistet');
         await expect(panel(page).getByRole('button', { name: 'Alle Treffer anzeigen' })).toBeVisible();
     });
 
@@ -105,8 +112,12 @@ test.describe('search over the page', () => {
         await panel(page).getByRole('button', { name: 'Alle Treffer anzeigen' }).click();
 
         await expect(page).toHaveURL(/\/\?s=bilderdruck$/);
-        // Flyers, folded leaflets, business cards, posters and calendars on art paper.
+        // Five flyers and two folded leaflets on 135 g or 250 g, six kinds of cards on 300 g matt or
+        // glänzend – each once per paper, not again for the sentence about it –, and the posters,
+        // whose paper is one of their options but not what their cards show.
         await expect(cards(page)).toHaveCount(27);
+        await expect(page.locator('[data-card][data-option=""]')).toHaveCount(1);
+        await expect(page.locator('[data-card][data-option=""]')).toHaveAttribute('data-produkt', 'plakate');
     });
 
     test('the close button and a tap beside the sheet close it; what was typed is kept', async ({ page }) => {
@@ -280,7 +291,8 @@ test.describe('search, what it costs', () => {
         expect([...new Set(entries.flatMap((entry) => Object.keys(entry)))].sort()).toEqual(['g', 'k', 'm', 'n', 'p', 's', 't', 'u', 'w']);
         expect(entries[0]).toEqual({ n: 'Sticker', s: '5 Produkte', u: expect.stringMatching(/\/sticker\/$/), g: 'sticker', t: 'sticker', k: expect.stringContaining('aufkleber'), w: 3 });
         // It grows with the assortment, but compresses well: names, keywords and addresses repeat.
-        // About 48 kB as sent by the test server, about 6 kB as a server that compresses sends it.
+        // About 54 kB as sent by the test server, the names of every option a product is sold in
+        // among them; about 6 kB as a server that compresses sends it.
         const body = await response.body();
 
         expect(gzipSync(body).length).toBeLessThan(8 * 1024);
