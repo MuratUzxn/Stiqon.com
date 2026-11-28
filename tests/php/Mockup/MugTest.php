@@ -249,10 +249,10 @@ final class MugTest extends TestCase
     public function test_the_drawing_says_what_it_shows(): void
     {
         $this->assertSame('Tasse', Mug::label());
-        $this->assertStringContainsString('aria-label="Kaffeetasse, Weiß"', stiqon_mockup('mug'));
-        $this->assertStringContainsString('aria-label="Emaillebecher, Schwarz"', stiqon_mockup('mug', ['style' => 'enamel', 'color' => 'black']));
-        $this->assertStringContainsString('aria-label="Kaffeetasse, Schwarz"', stiqon_mockup('mug', ['color' => 'black']));
-        $this->assertStringContainsString('aria-label="Emaillebecher, Weiß"', stiqon_mockup('mug', ['style' => 'enamel']));
+        $this->assertStringContainsString('aria-label="Kaffeetasse, weiß"', stiqon_mockup('mug'));
+        $this->assertStringContainsString('aria-label="Emaillebecher, schwarz"', stiqon_mockup('mug', ['style' => 'enamel', 'color' => 'black']));
+        $this->assertStringContainsString('aria-label="Kaffeetasse, schwarz"', stiqon_mockup('mug', ['color' => 'black']));
+        $this->assertStringContainsString('aria-label="Emaillebecher, weiß"', stiqon_mockup('mug', ['style' => 'enamel']));
         $this->assertStringContainsString('aria-label="Becher für das Büro"', stiqon_mockup('mug', ['label' => 'Becher für das Büro']));
     }
 
@@ -369,16 +369,19 @@ final class MugTest extends TestCase
         $this->assertSame(['color' => 'white'], Guess::option('mug', 'Weiß'));
         $this->assertSame(['color' => 'black'], Guess::option('mug', 'Schwarz'));
         $this->assertSame([], Guess::option('mug', '36 Stück'));
+        // A colour may end a longer word.
+        $this->assertSame(['color' => 'black'], Guess::option('mug', 'Mattschwarz'));
+        $this->assertSame(['color' => 'white'], Guess::option('mug', 'Glanzweiß'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void
     {
         $cases = [
-            ['Tassen', ['Schwarz', '36 Stück'], 'classic', 'black', 'Kaffeetasse, Schwarz'],
-            ['Tassen', ['Weiß', '12 Stück'], 'classic', 'white', 'Kaffeetasse, Weiß'],
-            ['Kaffeebecher', ['Schwarz'], 'classic', 'black', 'Kaffeetasse, Schwarz'],
-            ['Emaillebecher', ['Weiß'], 'enamel', 'white', 'Emaillebecher, Weiß'],
-            ['Kaffeetassen', [], 'classic', 'white', 'Kaffeetasse, Weiß'],
+            ['Tassen', ['Schwarz', '36 Stück'], 'classic', 'black', 'Kaffeetasse, schwarz'],
+            ['Tassen', ['Weiß', '12 Stück'], 'classic', 'white', 'Kaffeetasse, weiß'],
+            ['Kaffeebecher', ['Schwarz'], 'classic', 'black', 'Kaffeetasse, schwarz'],
+            ['Emaillebecher', ['Weiß'], 'enamel', 'white', 'Emaillebecher, weiß'],
+            ['Kaffeetassen', [], 'classic', 'white', 'Kaffeetasse, weiß'],
         ];
 
         foreach ($cases as [$name, $options, $style, $color, $label]) {

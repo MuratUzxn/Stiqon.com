@@ -185,8 +185,9 @@ final class Bag implements Kind
 
     /**
      * Size from the product's name or from a chosen option ("Klein (24 × 10
-     * × 32 cm)"), colour from the option. White is asked first: a white bag
-     * may come "mit braunen Kordeln".
+     * × 32 cm)"), colour from the option, also where it ends a longer word
+     * ("Naturweiß"). White is asked first: a white bag may come "mit braunen
+     * Kordeln".
      */
     public static function names(): array
     {
@@ -199,7 +200,7 @@ final class Bag implements Kind
             'form' => $sizes,
             'options' => [
                 'size' => $sizes,
-                'color' => ['white' => 'wei[sß]|white', 'kraft' => 'braun|kraft|natur|brown'],
+                'color' => ['white' => '[a-zäöüß]*(?<!sch)weiß|white', 'kraft' => '[a-zäöüß]*braun|kraft|natur|brown'],
             ],
             'switches' => [],
         ];

@@ -75,6 +75,23 @@ final class KindsTest extends TestCase
         yield 'a bag of jute' => ['Jutebeutel', 'tote'];
         yield 'a gym bag' => ['Turnbeutel', 'tote'];
         yield 'a gift box' => ['Geschenkboxen', 'box'];
+        // Ways of writing a kind that its plain name would miss.
+        yield 'a roll-up written apart' => ['Roll Up Display', 'rollup'];
+        yield 'a flyer that is folded' => ['Faltflyer DIN lang', 'leaflet'];
+        yield 'a flyer that folds open' => ['Klappflyer DIN lang', 'leaflet'];
+        yield 'a stand for posters, called so' => ['Posterständer', 'standee'];
+        yield 'a paper bag' => ['Papiertaschen', 'bag'];
+        yield 'a carrier bag of kraft paper' => ['Kraftpapier-Tragetaschen', 'bag'];
+        yield 'a carrier bag of cotton' => ['Baumwoll-Tragetasche', 'tote'];
+        yield 'envelopes for shipping' => ['Versandkuverts', 'envelope'];
+        yield 'envelopes called covers' => ['Briefhüllen DIN lang', 'envelope'];
+        yield 'envelopes with a window' => ['Fensterbriefumschläge', 'envelope'];
+        // The first word that names a kind decides: the product, then what comes with it.
+        yield 'a brochure with a cover' => ['Broschüre mit Umschlag', 'brochure'];
+        yield 'mugs in a gift box' => ['Tassen mit Geschenkbox', 'mug'];
+        yield 'beer mats of board' => ['Bierdeckel aus Karton', 'coaster'];
+        yield 'posters, not folded' => ['Plakate A1 ungefalzt', 'poster'];
+        yield 'envelopes for postcards' => ['Briefumschläge für Postkarten', 'envelope'];
     }
 
     /**

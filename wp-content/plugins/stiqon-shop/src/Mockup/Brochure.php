@@ -123,8 +123,8 @@ final class Brochure implements Kind
     public static function names(): array
     {
         $formats = [
-            'a5' => 'a ?5',
-            'a4' => 'a ?4',
+            'a5' => 'a ?5(?!\d)',
+            'a4' => 'a ?4(?!\d)',
             'lang' => 'din ?lang|lang',
             'quadrat' => 'quadrat',
         ];
@@ -138,7 +138,7 @@ final class Brochure implements Kind
                     'staple' => 'heft|klammer|r[uü]ckstich|draht',
                 ],
             ],
-            'switches' => ['gloss' => ['gl[aä]nz', 'matt']],
+            'switches' => ['gloss' => ['(?:hoch|seiden)?gl[aä]nz', '[a-zäöüß]*matt']],
         ];
     }
 

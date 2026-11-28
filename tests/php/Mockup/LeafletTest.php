@@ -304,6 +304,8 @@ final class LeafletTest extends TestCase
             'folded flyer' => ['Falzflyer'],
             'leporello' => ['Leporello DIN lang'],
             'plural' => ['Faltblätter'],
+            'folded flyer, called so' => ['Faltflyer DIN lang'],
+            'flyer that folds open' => ['Klappflyer DIN lang'],
         ];
     }
 
@@ -311,6 +313,7 @@ final class LeafletTest extends TestCase
     {
         $this->assertSame('flyer', Guess::type('Flyer DIN lang'));
         $this->assertSame('flyer', Guess::type('Flyer DIN A5'));
+        $this->assertSame('flyer', Guess::type('Ungefalzte Flyer'));
     }
 
     public function test_names_say_the_fold(): void
@@ -321,6 +324,12 @@ final class LeafletTest extends TestCase
         $this->assertSame(['fold' => 'einbruch'], Guess::product('leaflet', 'Faltblatt mit Einbruchfalz'));
         $this->assertSame(['fold' => 'einbruch'], Guess::product('leaflet', 'Klappflyer'));
         $this->assertSame([], Guess::product('leaflet', 'Falzflyer'));
+
+        // An option may name the fold.
+        $this->assertSame(['fold' => 'zickzack'], Guess::option('leaflet', 'Zickzackfalz'));
+        $this->assertSame(['fold' => 'einbruch'], Guess::option('leaflet', 'Einbruchfalz'));
+        $this->assertSame('zickzack', Spec::resolve(['name' => 'Falzflyer'], [['name' => 'Zickzackfalz']])['spec']['fold']);
+        $this->assertSame('einbruch', Spec::resolve(['name' => 'Faltblätter DIN lang'], [['name' => 'Einbruchfalz']])['spec']['fold']);
     }
 
     public function test_option_names_say_the_paper_and_the_finish(): void

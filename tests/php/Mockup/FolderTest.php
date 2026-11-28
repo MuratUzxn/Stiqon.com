@@ -170,6 +170,11 @@ final class FolderTest extends TestCase
         $this->assertSame(['gloss' => true], Guess::option('folder', 'Folienkaschierung glänzend'));
         $this->assertSame(['gloss' => true], Guess::option('folder', 'Cellophanierung'));
         $this->assertSame([], Guess::option('folder', '350 g Bilderdruck'));
+        // "Ohne" says nothing about the cover unless it names the finish.
+        $this->assertSame([], Guess::option('folder', 'ohne'));
+        $this->assertSame([], Guess::option('folder', 'ohne Visitenkartenschlitz'));
+        $this->assertSame(['gloss' => false], Guess::option('folder', 'ohne Cellophanierung'));
+        $this->assertTrue(Spec::resolve(['name' => 'Präsentationsmappen'], [['name' => 'Cellophanierung glänzend'], ['name' => 'ohne']])['spec']['gloss']);
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

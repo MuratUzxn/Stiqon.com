@@ -158,8 +158,9 @@ final class Tote implements Kind
 
     /**
      * Handles from the product's name or from a chosen option ("Lange
-     * Henkel"), colour from the option. Natural is asked first: "Naturweiß"
-     * is unbleached cotton, not white.
+     * Henkel"), colour from the option, also where it ends a longer word
+     * ("Tiefschwarz"). Natural is asked first: "Naturweiß" is unbleached
+     * cotton, not white.
      */
     public static function names(): array
     {
@@ -171,8 +172,8 @@ final class Tote implements Kind
                 'handles' => $handles,
                 'color' => [
                     'natural' => 'natur|beige|ecru|creme|ungebleicht|off-?white',
-                    'black' => 'schwarz|black',
-                    'white' => 'wei[sß]|white',
+                    'black' => '[a-zäöüß]*schwarz|black',
+                    'white' => '[a-zäöüß]*(?<!sch)weiß|white',
                 ],
             ],
             'switches' => [],

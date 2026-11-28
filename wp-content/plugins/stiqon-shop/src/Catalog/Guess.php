@@ -16,26 +16,58 @@ use Stiqon\Shop\Mockup\Sticker;
  * drawing falls back to its defaults; the owner can always set it by hand.
  *
  * Which words mean what is said by each kind of drawing (Mockup\Kind::names())
- * and, for the kind itself, by Mockup\Kinds.
+ * and, for the kind itself, by Mockup\Kinds. Names are read the way they are
+ * typed: with or without umlauts ("Briefumschläge", "Briefumschlaege"), with a
+ * no-break space between number and unit ("0,5 l") or an entity WordPress
+ * keeps in a term's name ("&nbsp;").
  */
 final class Guess
 {
+    /** Umlauts written out, the way names without them spell them. */
+    private const UMLAUTS = ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss'];
+
+    /**
+     * How the patterns' spellings of umlauts read a text with the umlauts
+     * written out: "gl[aä]nz" finds "glanz" and "glaenzend", "weiß" finds "weiss".
+     */
+    private const DIGRAPHS = [
+        '[a-zäöüß]' => '[a-z]',
+        '[aä]' => '(?:ae?)',
+        '[oö]' => '(?:oe?)',
+        '[uü]' => '(?:ue?)',
+        '[sß]' => '(?:ss?)',
+    ] + self::UMLAUTS;
+
     /**
      * The kind of product ("sticker", "card", …), or null when none of the
      * texts says. Pass the product's name first, then the names of its
      * categories: the first text that names a kind decides, so "Tassen" in
      * the category "Werbeartikel" are mugs, and "Etiketten" in the category
      * "Sticker" are stickers.
+     *
+     * Within a text the first word that names a kind decides, as names say the
+     * product first and its parts after: "Broschüre mit Umschlag" is a
+     * brochure, "Tassen mit Geschenkbox" are mugs. Within one word – German
+     * joins words into one, "Plakatständer" – the order of Mockup\Kinds decides.
      */
     public static function type(string ...$texts): ?string
     {
         foreach ($texts as $text) {
             $text = self::fold($text);
+            $found = null;
+            $first = PHP_INT_MAX;
 
             foreach (Kinds::types() as $type) {
-                if (self::has($text, Kinds::pattern($type))) {
-                    return $type;
+                $word = self::word($text, Kinds::pattern($type));
+
+                if ($word !== null && $word < $first) {
+                    $found = $type;
+                    $first = $word;
                 }
+            }
+
+            if ($found !== null) {
+                return $found;
             }
         }
 
@@ -90,7 +122,7 @@ final class Guess
             }
         }
 
-        return $says;
+        return self::unshining($type, $says);
     }
 
     /**
@@ -126,18 +158,7 @@ final class Guess
             }
         }
 
-        if ($type === 'sticker') {
-            if (self::has($name, 'matt')) {
-                $says['finish'] = 'matte';
-            } elseif (self::has($name, 'gl[aä]nz|gloss')) {
-                $says['finish'] = 'gloss';
-            } elseif (($says['material'] ?? null) === 'kraft') {
-                // Uncoated paper does not shine.
-                $says['finish'] = 'matte';
-            }
-        }
-
-        return $says;
+        return self::unshining($type, $says);
     }
 
     /**
@@ -153,19 +174,65 @@ final class Guess
             default => Kinds::of($type)::motifs(),
         };
 
-        return $motifs[crc32(self::fold($name)) % count($motifs)];
+        // Counted from the name as typed, only lower-cased, not as fold() reads it:
+        // reading names better must not give a product another motif.
+        return $motifs[crc32(mb_strtolower(trim($name), 'UTF-8')) % count($motifs)];
     }
 
+    /**
+     * Kraft paper does not shine: a sticker on it is matte, unless the same
+     * name says it is glossy.
+     *
+     * @param  array<string, string|bool>  $says
+     * @return array<string, string|bool>
+     */
+    private static function unshining(string $type, array $says): array
+    {
+        if ($type === 'sticker' && ($says['material'] ?? null) === 'kraft') {
+            $says['finish'] ??= 'matte';
+        }
+
+        return $says;
+    }
+
+    /**
+     * A text as the patterns read it: lower-case, with entities decoded, every
+     * run of white space as one space and umlauts written out.
+     */
     private static function fold(string $text): string
     {
-        return mb_strtolower(trim($text), 'UTF-8');
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        return strtr(mb_strtolower($text, 'UTF-8'), self::UMLAUTS);
     }
 
     private static function has(string $text, string $pattern): bool
     {
-        // A word may continue after the match ("rund" in "Runde") but not start before
-        // it: "abgerundet" is not "rund", "Mattlack" is "matt".
-        return preg_match('/(?<![a-zäöüß])(?:'.$pattern.')/u', $text) === 1;
+        return preg_match(self::regex($pattern), $text) === 1;
+    }
+
+    /**
+     * Which word of a folded text a pattern first matches in, counted from 0;
+     * null when it matches nowhere.
+     */
+    private static function word(string $text, string $pattern): ?int
+    {
+        if (preg_match(self::regex($pattern), $text, $match, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
+        }
+
+        return substr_count($text, ' ', 0, $match[0][1]);
+    }
+
+    /**
+     * A pattern as it is matched against a folded text. A word may continue
+     * after the match ("rund" in "Runde") but not start before it:
+     * "abgerundet" is not "rund", "Mattlack" is "matt".
+     */
+    private static function regex(string $pattern): string
+    {
+        return '/(?<![a-z])(?:'.strtr($pattern, self::DIGRAPHS).')/u';
     }
 
     /**

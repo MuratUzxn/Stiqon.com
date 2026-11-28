@@ -224,6 +224,11 @@ final class PosterTest extends TestCase
         $this->assertSame(['gloss' => false], Guess::option('poster', '135 g Bilderdruck matt'));
         $this->assertSame([], Guess::option('poster', '250 Stück'));
         $this->assertSame([], Guess::option('poster', 'Auflage 10'));
+        // Gloss and matt are read where they end or start a longer word.
+        $this->assertSame(['gloss' => true], Guess::option('poster', '135 g Bilderdruck hochglänzend'));
+        $this->assertSame(['gloss' => true], Guess::option('poster', 'Hochglanz'));
+        $this->assertSame(['gloss' => true], Guess::option('poster', 'Fotopapier seidenglänzend'));
+        $this->assertSame(['gloss' => false], Guess::option('poster', 'Bilderdruck seidenmatt'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

@@ -221,10 +221,10 @@ final class BottleTest extends TestCase
     public function test_the_drawing_says_what_it_shows(): void
     {
         $this->assertSame('Trinkflasche', Bottle::label());
-        $this->assertSame('Trinkflasche 500 ml, Silber', (new Bottle())->describe());
-        $this->assertStringContainsString('aria-label="Trinkflasche 500 ml, Silber"', stiqon_mockup('bottle'));
-        $this->assertStringContainsString('aria-label="Trinkflasche 750 ml, Schwarz"', stiqon_mockup('bottle', ['size' => '750', 'color' => 'black']));
-        $this->assertStringContainsString('aria-label="Trinkflasche 500 ml, Weiß"', stiqon_mockup('bottle', ['color' => 'white']));
+        $this->assertSame('Trinkflasche 500 ml, silber', (new Bottle())->describe());
+        $this->assertStringContainsString('aria-label="Trinkflasche 500 ml, silber"', stiqon_mockup('bottle'));
+        $this->assertStringContainsString('aria-label="Trinkflasche 750 ml, schwarz"', stiqon_mockup('bottle', ['size' => '750', 'color' => 'black']));
+        $this->assertStringContainsString('aria-label="Trinkflasche 500 ml, weiß"', stiqon_mockup('bottle', ['color' => 'white']));
         $this->assertStringContainsString('aria-label="Isolierflasche fürs Büro"', stiqon_mockup('bottle', ['label' => 'Isolierflasche fürs Büro']));
     }
 
@@ -363,6 +363,9 @@ final class BottleTest extends TestCase
         $this->assertSame(['size' => '500'], Guess::option('bottle', '500 ml'));
         $this->assertSame(['size' => '750'], Guess::option('bottle', '750 ml'));
         $this->assertSame([], Guess::option('bottle', '25 Stück'));
+        // A colour may end a longer word; a welded lid is no white bottle.
+        $this->assertSame(['color' => 'black'], Guess::option('bottle', 'Mattschwarz'));
+        $this->assertSame([], Guess::option('bottle', 'Deckel verschweißt'));
 
         // Every bottle is of steel: its colour, when the name gives one, wins.
         $this->assertSame(['color' => 'silver'], Guess::named('bottle', 'Edelstahlflasche'));
@@ -380,7 +383,7 @@ final class BottleTest extends TestCase
 
         $svg = Kinds::draw($resolved['type'], $resolved['spec']);
         $this->assertWellFormed($svg, 'resolved');
-        $this->assertStringContainsString('aria-label="Trinkflasche 750 ml, Schwarz"', $svg);
+        $this->assertStringContainsString('aria-label="Trinkflasche 750 ml, schwarz"', $svg);
 
         foreach (['Edelstahlflasche' => 'silver', 'Isolierflaschen' => 'silver'] as $name => $color) {
             $resolved = Spec::resolve(['name' => $name], [['name' => '500 ml']]);

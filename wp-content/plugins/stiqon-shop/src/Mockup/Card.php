@@ -116,32 +116,42 @@ final class Card implements Kind
     }
 
     /**
-     * Format from the product's name; finish, surface and fold from the names
-     * of its options. A business card is asked for before the long format: a
-     * "Klappvisitenkarte" is a business card, an "Einladungskarte DIN lang" is
-     * long, and "Karte" on its own is drawn as a postcard.
+     * Format from the product's name or from a chosen option ("DIN lang");
+     * finish, surface and fold from the names of its options. A business card
+     * is asked for before the long format: a "Klappvisitenkarte" is a business
+     * card, an "Einladungskarte DIN lang" is long. Cards for stamps and points
+     * come in the business card's size; any other card ("Weihnachtskarte",
+     * "Karte" on its own) is drawn as a postcard.
      */
     public static function names(): array
     {
         return [
             'form' => [
-                'visitenkarte' => 'visitenkarte|klappvisitenkarte|business',
+                'visitenkarte' => '[a-zäöüß]*visitenkarte|business|(?:bonus|stempel|kunden|termin|treue)karte',
                 'lang' => 'din ?lang|lang',
                 'quadrat' => 'quadrat',
-                'postkarte' => 'postkarte|a ?6|klappkarte|gru[sß]karte|einladungskarte|karte',
+                'postkarte' => 'postkarte|a ?6(?!\d)|[a-zäöüß]*karte',
             ],
             'options' => [
+                // Options name the size, not the product: "lang" alone could be anything.
+                'format' => [
+                    'visitenkarte' => '85 ?[x×] ?55|visitenkarte',
+                    'lang' => 'din ?lang',
+                    'quadrat' => 'quadrat',
+                    'postkarte' => 'a ?6(?!\d)|postkarte',
+                ],
                 // A film laminate ("Folienkaschierung") brings no finish of its own; whether it
                 // shines is read from "matt" or "glänzend". The word mostly ends a longer one.
+                // "ohne" alone is no finish: "ohne Abrundung" says nothing about the foil.
                 'finish' => [
                     'softtouch' => 'soft-?touch|samt',
                     'gold' => 'gold',
                     'silver' => 'silber',
-                    'plain' => 'ohne|[a-zäöüß]*kaschier',
+                    'plain' => 'ohne vered|[a-zäöüß]*kaschier',
                 ],
             ],
             'switches' => [
-                'gloss' => ['gl[aä]nz', 'matt'],
+                'gloss' => ['(?:hoch|seiden)?gl[aä]nz', '[a-zäöüß]*matt'],
                 'fold' => ['klapp|gefalzt|gefaltet', 'ungefalzt|ungefaltet'],
             ],
         ];
@@ -187,12 +197,19 @@ final class Card implements Kind
             return $this->label;
         }
 
-        $format = [
+        // A folded card is called what the shop calls it: a "Klappvisitenkarte", not a
+        // "Klappkarte, Visitenkarte".
+        $card = ($this->fold ? [
+            'visitenkarte' => 'Klappvisitenkarte',
+            'postkarte' => 'Klappkarte DIN A6',
+            'quadrat' => 'Quadratische Klappkarte',
+            'lang' => 'Klappkarte DIN lang',
+        ] : [
             'visitenkarte' => 'Visitenkarte',
             'postkarte' => 'Postkarte DIN A6',
             'quadrat' => 'Quadratische Karte',
             'lang' => 'Karte DIN lang',
-        ][$this->format];
+        ])[$this->format];
 
         $finish = [
             'plain' => '',
@@ -201,7 +218,7 @@ final class Card implements Kind
             'silver' => ' mit Silberprägung',
         ][$this->finish];
 
-        return ($this->fold ? 'Klappkarte, ' : '').$format.$finish.($this->stack ? ', Stapel' : '');
+        return $card.$finish.($this->stack ? ', Stapel' : '');
     }
 
     /** Whether light glances off the surface: soft-touch film swallows every shine. */

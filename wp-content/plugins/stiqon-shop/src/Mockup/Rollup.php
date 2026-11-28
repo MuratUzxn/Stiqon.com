@@ -111,7 +111,9 @@ final class Rollup implements Kind
     /**
      * Format from the product's name or from a chosen option ("100 × 200 cm"),
      * the cassette from an option: suppliers call the plain one "Basic",
-     * "Classic" or "Standard".
+     * "Classic", "Standard-Kassette" or "Standardmodell". "Standard" alone
+     * names no cassette – "Standardversand" and "Standardtasche" do not
+     * make a premium roll-up plain.
      */
     public static function names(): array
     {
@@ -125,7 +127,7 @@ final class Rollup implements Kind
             'form' => $formats,
             'options' => [
                 'format' => $formats,
-                'model' => ['premium' => 'premium', 'basic' => 'basic|classic|standard'],
+                'model' => ['premium' => 'premium', 'basic' => 'basic|classic|standard-?(?:kassette|modell)'],
             ],
             'switches' => [],
         ];

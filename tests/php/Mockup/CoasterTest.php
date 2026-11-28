@@ -315,6 +315,8 @@ final class CoasterTest extends TestCase
         $this->assertSame(['shape' => 'round'], Guess::option('coaster', 'Rund 107 mm'));
         $this->assertSame(['shape' => 'square'], Guess::option('coaster', 'Eckig 93 × 93 mm'));
         $this->assertSame([], Guess::option('coaster', '500 Stück'));
+        // A beer mat is drawn round or square: a rectangle is the square one.
+        $this->assertSame(['shape' => 'square'], Guess::option('coaster', 'Rechteckig 110 × 90 mm'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

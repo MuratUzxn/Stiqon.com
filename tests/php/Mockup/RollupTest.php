@@ -234,6 +234,11 @@ final class RollupTest extends TestCase
         $this->assertSame(['model' => 'basic'], Guess::option('rollup', 'Standard-Kassette'));
         $this->assertSame([], Guess::option('rollup', '2 Stück'));
         $this->assertSame([], Guess::option('rollup', 'mit Tragetasche'));
+        // "Standard" names the cassette only with it: shipping or a bag leave a premium roll-up premium.
+        $this->assertSame(['model' => 'basic'], Guess::option('rollup', 'Standardmodell'));
+        $this->assertSame([], Guess::option('rollup', 'Standardversand'));
+        $this->assertSame([], Guess::option('rollup', 'Standard-Tasche'));
+        $this->assertSame('premium', Spec::resolve(['name' => 'Roll-ups'], [['name' => 'Premium'], ['name' => 'Standardversand']])['spec']['model']);
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

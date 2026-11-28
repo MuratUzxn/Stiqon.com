@@ -156,6 +156,9 @@ final class LetterTest extends TestCase
         $this->assertSame(['format' => 'a5'], Guess::product('letter', 'Briefpapier A5'));
         $this->assertSame([], Guess::product('letter', 'Briefbogen'));
         $this->assertSame([], Guess::option('letter', '90 g Offsetpapier'));
+        // An option may name the format.
+        $this->assertSame(['format' => 'a5'], Guess::option('letter', 'DIN A5'));
+        $this->assertSame('a5', Spec::resolve(['name' => 'Briefbogen'], [['name' => 'DIN A5']])['spec']['format']);
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

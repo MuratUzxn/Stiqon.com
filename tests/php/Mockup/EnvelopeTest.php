@@ -267,7 +267,9 @@ final class EnvelopeTest extends TestCase
         $names = Envelope::names();
 
         $this->assertSame([], array_diff(array_keys($names['form']), $keys['format']));
-        $this->assertSame([], $names['options']);
+        // An option may name the format, as on the product page ("DIN C5").
+        $this->assertSame(['format'], array_keys($names['options']));
+        $this->assertSame(array_keys($names['form']), array_keys($names['options']['format']));
 
         foreach (array_keys($names['switches']) as $key) {
             $this->assertArrayHasKey($key, $keys);
@@ -285,6 +287,9 @@ final class EnvelopeTest extends TestCase
             'Briefumschläge DIN C4' => ['format' => 'c4'],
             'Versandtaschen C4' => ['format' => 'c4'],
             'Kuvertierhüllen' => [],
+            'Versandkuverts' => [],
+            'Briefhüllen DIN lang' => ['format' => 'lang'],
+            'Fensterkuverts C4' => ['format' => 'c4'],
         ] as $name => $form) {
             $this->assertSame('envelope', Guess::type($name), $name);
             $this->assertSame($form, Guess::product('envelope', $name), $name);
@@ -298,6 +303,13 @@ final class EnvelopeTest extends TestCase
         $this->assertSame(['window' => true], Guess::option('envelope', 'Fenster links'));
         $this->assertSame(['window' => false], Guess::option('envelope', 'Ohne Sichtfenster'));
         $this->assertSame([], Guess::option('envelope', 'haftklebend'));
+
+        // An option may name the format; it says "DIN lang", as "lang" alone could be anything.
+        $this->assertSame(['format' => 'c5'], Guess::option('envelope', 'DIN C5'));
+        $this->assertSame(['format' => 'c4'], Guess::option('envelope', 'DIN C4'));
+        $this->assertSame(['format' => 'lang'], Guess::option('envelope', 'DIN lang'));
+        $this->assertSame([], Guess::option('envelope', 'lange Lagerung'));
+        $this->assertSame('c5', Spec::resolve(['name' => 'Briefumschläge'], [['name' => 'DIN C5']])['spec']['format']);
     }
 
     public function test_a_product_and_its_options_resolve_to_a_drawing(): void

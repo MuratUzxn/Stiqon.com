@@ -85,17 +85,19 @@ final class Letter implements Kind
     }
 
     /**
-     * Format from the product's name; a letterhead is A4 unless it says
-     * otherwise. The names of options say nothing the drawing shows.
+     * Format from the product's name or from a chosen option ("DIN A5"); a
+     * letterhead is A4 unless one says otherwise. "A 50" is a count, not A5.
      */
     public static function names(): array
     {
+        $formats = [
+            'a4' => 'a ?4(?!\d)',
+            'a5' => 'a ?5(?!\d)',
+        ];
+
         return [
-            'form' => [
-                'a4' => 'a ?4',
-                'a5' => 'a ?5',
-            ],
-            'options' => [],
+            'form' => $formats,
+            'options' => ['format' => $formats],
             'switches' => [],
         ];
     }

@@ -259,6 +259,12 @@ final class BagTest extends TestCase
         // German builds words from words: a paper bag is not a cotton one, a shipping bag is an envelope.
         $this->assertNotSame('bag', Guess::type('Baumwolltaschen'));
         $this->assertNotSame('bag', Guess::type('Versandtaschen'));
+        $this->assertNotSame('bag', Guess::type('Baumwoll-Tragetasche'));
+
+        // Paper bags by any of their names.
+        foreach (['Papiertaschen', 'Papierbeutel', 'Papier-Tragetaschen', 'Kraftpapier-Tragetaschen', 'Kraftpapiertüten'] as $name) {
+            $this->assertSame('bag', Guess::type($name), $name);
+        }
 
         $this->assertSame(['size' => 'small'], Guess::product('bag', 'Papiertragetaschen klein'));
         $this->assertSame(['size' => 'large'], Guess::product('bag', 'Papiertüten groß'));
@@ -273,6 +279,7 @@ final class BagTest extends TestCase
         $this->assertSame(['color' => 'white'], Guess::option('bag', 'Weiß'));
         $this->assertSame(['color' => 'white'], Guess::option('bag', 'Weiß mit braunen Kordeln'));
         $this->assertSame([], Guess::option('bag', '250 Stück'));
+        $this->assertSame(['color' => 'white'], Guess::option('bag', 'Naturweiß'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void
