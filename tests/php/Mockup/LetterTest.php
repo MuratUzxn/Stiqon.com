@@ -48,6 +48,24 @@ final class LetterTest extends TestCase
         $this->assertStringNotContainsString('#e9f0f3', $svg);
     }
 
+    public function test_the_logo_is_printed_in_dark_ink_as_on_the_envelope(): void
+    {
+        // On white paper, like the envelope that goes with it: the sun is a half one over
+        // its stripes, the label's lettering is dark, and nothing of a sample is white.
+        $sun = $this->sample(stiqon_mockup('letter', ['motif' => 'sonne']));
+
+        $this->assertStringContainsString('<path d="M26 58a24 24 0 0 1 48 0z"', $sun);
+        $this->assertStringNotContainsString('<circle', $sun);
+        $this->assertStringContainsString('fill="#141412">AKTION', $this->sample(stiqon_mockup('letter', ['motif' => 'aktion'])));
+
+        foreach (Letter::motifs() as $motif) {
+            $logo = $this->sample(stiqon_mockup('letter', ['motif' => $motif]));
+
+            $this->assertStringNotContainsString('"#ffffff"', $logo, $motif);
+            $this->assertStringNotContainsString('"#fff"', $logo, $motif);
+        }
+    }
+
     public function test_motifs_that_are_only_an_outline_on_a_sticker_are_not_offered(): void
     {
         $this->assertSame(array_values(array_diff(Sticker::motifs(), ['sprechblase', 'stern'])), Letter::motifs());
@@ -216,6 +234,14 @@ final class LetterTest extends TestCase
         foreach ($ids[1] as $id) {
             $this->assertMatchesRegularExpression('/\A'.$prefix.'\d+-/', $id);
         }
+    }
+
+    /** The printed sample motif of a drawing. */
+    private function sample(string $svg): string
+    {
+        $this->assertSame(1, preg_match('/<svg[^>]*data-motif-sample[^>]*>.*?<\/svg>/s', $svg, $sample));
+
+        return $sample[0];
     }
 
     private function assertWellFormed(string $svg, string $what): void
