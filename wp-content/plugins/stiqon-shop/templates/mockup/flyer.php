@@ -33,14 +33,16 @@ $classes = Html::classes(['lift block h-auto overflow-visible', 'w-full' => ! $s
     data-mockup="flyer"
     class="<?php echo esc_attr($classes); ?>"
 >
-    <defs>
-        <linearGradient id="<?php echo esc_attr($uid); ?>-gloss" x1="0.05" y1="0" x2="0.95" y2="1">
-            <stop offset="0.32" stop-color="#fff" stop-opacity="0" />
-            <stop offset="0.46" stop-color="#fff" stop-opacity="0.2" />
-            <stop offset="0.56" stop-color="#fff" stop-opacity="0.06" />
-            <stop offset="0.7" stop-color="#fff" stop-opacity="0" />
-        </linearGradient>
-    </defs>
+    <?php if ($gloss) : ?>
+        <defs>
+            <linearGradient id="<?php echo esc_attr($uid); ?>-gloss" x1="0.05" y1="0" x2="0.95" y2="1">
+                <stop offset="0.32" stop-color="#fff" stop-opacity="0" />
+                <stop offset="0.46" stop-color="#fff" stop-opacity="0.2" />
+                <stop offset="0.56" stop-color="#fff" stop-opacity="0.06" />
+                <stop offset="0.7" stop-color="#fff" stop-opacity="0" />
+            </linearGradient>
+        </defs>
+    <?php endif; ?>
 
     <?php if ($stack) : ?>
         <?php // Sheets underneath, fanned out slightly ?>

@@ -126,7 +126,7 @@ $columns = [[0.24, 0.19, 0.22], [0.2, 0.25, 0.16], [0.23, 0.17, 0.21]];
                 <?php // Footer: three columns of small print under a hairline ?>
                 <?php foreach ($columns as $column => $lengths) : ?>
                     <?php foreach ($lengths as $row => $share) : ?>
-                        <rect x="<?php echo esc_attr($left + $column * $measure / 3); ?>" y="<?php echo esc_attr($footer + (2.5 + $row * 2.3) * $t); ?>" width="<?php echo esc_attr($measure * $share); ?>" height="<?php echo esc_attr(0.75 * $t); ?>" rx="<?php echo esc_attr(0.375 * $t); ?>" fill-opacity="0.28" />
+                        <rect x="<?php echo esc_attr(round($left + $column * $measure / 3, 2)); ?>" y="<?php echo esc_attr($footer + (2.5 + $row * 2.3) * $t); ?>" width="<?php echo esc_attr($measure * $share); ?>" height="<?php echo esc_attr(0.75 * $t); ?>" rx="<?php echo esc_attr(0.375 * $t); ?>" fill-opacity="0.28" />
                     <?php endforeach; ?>
                 <?php endforeach; ?>
             </g>
