@@ -89,6 +89,8 @@ test.describe('search over the page', () => {
 
         await expect(rows(page)).toHaveCount(0);
         await expect(panel(page)).toContainText('Dazu haben wir nichts gefunden.');
+        // What the results page suggests as well.
+        await expect(panel(page)).toContainText('etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.');
         await expect(panel(page).getByRole('status')).toHaveText('Keine Treffer');
         await expect(field(page)).toHaveAttribute('aria-expanded', 'false');
         await expect(panel(page).getByRole('button', { name: 'Alle Treffer anzeigen' })).toBeHidden();
