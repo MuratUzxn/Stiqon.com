@@ -411,13 +411,15 @@ final class BottleTest extends TestCase
         $sizes = ['500-ml' => '500', '750-ml' => '750'];
 
         $this->assertNotEmpty($bottles);
+        $this->assertSame('Füllmenge', $assortment['attributes']['fuellmenge'][0]);
 
         foreach ($bottles as $product) {
             $this->assertSame('bottle', Guess::type($product['name']), $product['name']);
 
             foreach ($product['offers']['farbe'] as $color) {
-                foreach ($product['offers']['format'] as $size) {
-                    $options = [['name' => $terms['farbe'][$color]], ['name' => $terms['format'][$size]], ['name' => $terms['auflage'][$product['offers']['auflage'][0]]]];
+                // A bottle is offered by what it holds, not by a format.
+                foreach ($product['offers']['fuellmenge'] as $size) {
+                    $options = [['name' => $terms['farbe'][$color]], ['name' => $terms['fuellmenge'][$size]], ['name' => $terms['auflage'][$product['offers']['auflage'][0]]]];
                     $resolved = Spec::resolve(['name' => $product['name'], 'stored' => $product['drawing']], $options);
                     $what = "{$product['name']}, {$color}, {$size}";
 

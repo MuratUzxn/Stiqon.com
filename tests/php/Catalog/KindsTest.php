@@ -7,6 +7,7 @@ use Stiqon\Shop\Catalog\Guess;
 use Stiqon\Shop\Catalog\Spec;
 use Stiqon\Shop\Mockup\Kind;
 use Stiqon\Shop\Mockup\Kinds;
+use Stiqon\Shop\Mockup\Uid;
 
 /**
  * Which kind of drawing a product gets, read from its name and its categories.
@@ -134,5 +135,73 @@ final class KindsTest extends TestCase
         $this->assertFalse($spec('Briefumschläge DIN lang', 'ohne Fenster')['window']);
         $this->assertSame('100x200', $spec('Roll-ups', '100 × 200 cm')['format']);
         $this->assertSame('square', $spec('Bierdeckel', 'Eckig 93 × 93 mm')['shape']);
+    }
+
+    public function test_an_option_of_the_example_assortment_that_changes_the_drawing_draws_each_of_its_values(): void
+    {
+        $assortment = require dirname(__DIR__, 3).'/tools/dev/example-assortment.php';
+        $name = static fn (string $attribute, string $term): string => $assortment['attributes'][$attribute][1][$term];
+        $read = 0;
+
+        foreach ($assortment['products'] as $product) {
+            $type = $product['drawing']['type'];
+
+            foreach ($product['offers'] as $attribute => $terms) {
+                $unread = array_values(array_filter($terms, static fn (string $term): bool => Guess::option($type, $name($attribute, $term)) === []));
+                $what = "{$product['name']}, {$assortment['attributes'][$attribute][0]}";
+
+                // An option that says nothing in any of its values (a quantity, a size of a shirt) is not drawn.
+                if (count($unread) === count($terms)) {
+                    continue;
+                }
+
+                $read++;
+                $this->assertSame([], $unread, "{$what}: only some of its values are read.");
+
+                // Each value with the other options at their first value, as the product opens.
+                $drawings = [];
+
+                foreach ($terms as $term) {
+                    $options = [];
+
+                    foreach ($product['offers'] as $other => $others) {
+                        $options[] = ['name' => $name($other, $other === $attribute ? $term : $others[0])];
+                    }
+
+                    $resolved = Spec::resolve(['name' => $product['name'], 'categories' => [$assortment['areas'][$product['area']]], 'stored' => $product['drawing']], $options);
+                    Uid::reset();
+                    $drawings[$term] = Kinds::draw($resolved['type'], $resolved['spec']);
+                }
+
+                $this->assertSame(array_keys($drawings), array_keys(array_unique($drawings)), "{$what}: two of its values are drawn alike.");
+            }
+        }
+
+        // The roll-up's model, the poster's paper, the sizes of boxes and bags … not just the option a card shows.
+        $this->assertGreaterThanOrEqual(44, $read);
+    }
+
+    public function test_an_option_that_sets_the_form_is_called_what_the_drawing_calls_the_form(): void
+    {
+        // The product page and the cart say "Füllmenge: 750 ml" and "Zuschnitt: Rund 107 mm",
+        // not "Format: 750 ml": a bottle holds, a beer mat is cut, a box has a size.
+        $assortment = require dirname(__DIR__, 3).'/tools/dev/example-assortment.php';
+        $checked = 0;
+
+        foreach ($assortment['products'] as $product) {
+            $type = $product['drawing']['type'];
+            $form = Kinds::of($type)::form();
+
+            foreach ($product['offers'] as $attribute => $terms) {
+                [$label, $names] = $assortment['attributes'][$attribute];
+
+                if (array_key_exists($form['key'], Guess::option($type, $names[$terms[0]]))) {
+                    $checked++;
+                    $this->assertSame($form['label'], $label, "{$product['name']}: \"{$label}\" sets the {$form['key']}.");
+                }
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(12, $checked);
     }
 }
