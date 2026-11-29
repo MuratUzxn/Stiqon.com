@@ -89,3 +89,40 @@ test.describe('products of the new kinds', () => {
         await expect(page.locator('[data-card]').filter({ hasText: 'Visitenkarten mit Goldprägung' }).first()).toBeVisible();
     });
 });
+
+test.describe('controls a finger can hit', () => {
+    test('the filter chips of an area take a tap above and below their pill, 44 px in all', async ({ page }) => {
+        await page.goto('/textilien/');
+
+        const chips = page.locator('a[data-filter]');
+
+        expect(await chips.count()).toBeGreaterThan(5);
+
+        // The pill is 36 px high; the area that takes a tap reaches 4 px above and below it.
+        // Asked a little inside that edge: rows of chips can sit half a pixel off the grid.
+        const missed = await chips.evaluateAll((links) => links.flatMap((link) => {
+            const box = link.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            const hits = (y) => document.elementFromPoint(x, y)?.closest('a[data-filter]') === link;
+
+            return box.width >= 44 && hits(box.top - 2.5) && hits(box.bottom + 2.5) ? [] : [link.textContent.trim()];
+        }));
+
+        expect(missed).toEqual([]);
+    });
+
+    test('the options of a product are at least 44 px in both directions, a size such as "S" too', async ({ page }) => {
+        await page.goto('/produkt/t-shirts/');
+
+        const options = page.locator('form.variations_form fieldset label');
+
+        expect(await options.count()).toBeGreaterThan(5);
+
+        const small = await options.evaluateAll((labels) => labels
+            .map((label) => [label.textContent.trim(), label.getBoundingClientRect()])
+            .filter(([, box]) => box.width < 44 || box.height < 44)
+            .map(([name, box]) => `${name} ${Math.round(box.width)}×${Math.round(box.height)}`));
+
+        expect(small).toEqual([]);
+    });
+});
