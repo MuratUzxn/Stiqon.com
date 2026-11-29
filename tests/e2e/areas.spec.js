@@ -1,4 +1,4 @@
-import { test, expect, accessibilityViolations } from './fixtures.js';
+import { test, expect, accessibilityViolations, cli } from './fixtures.js';
 
 /**
  * The shop's areas beyond stickers and flyers: every area page shows its
@@ -124,5 +124,40 @@ test.describe('controls a finger can hit', () => {
             .map(([name, box]) => `${name} ${Math.round(box.width)}×${Math.round(box.height)}`));
 
         expect(small).toEqual([]);
+    });
+});
+
+test.describe('an area with a single card', () => {
+    // The calendars are three products without an option that shows in the drawing:
+    // one card each. With two of them taken off the shop, one card is left.
+    let hidden = [];
+
+    test.beforeAll(() => {
+        hidden = ['tischkalender', 'jahresplaner'].map((slug) => cli('post', 'list', '--post_type=product', `--name=${slug}`, '--field=ID'));
+
+        for (const id of hidden) {
+            cli('post', 'update', id, '--post_status=draft');
+        }
+    });
+
+    test.afterAll(() => {
+        for (const id of hidden) {
+            cli('post', 'update', id, '--post_status=publish');
+        }
+    });
+
+    test('counts it in the singular, as written by the server and by the filter in place', async ({ page }) => {
+        await page.goto('/kalender/');
+        await expect(page.locator('[data-count]')).toHaveText('1 Ausführung');
+
+        // The page's script filters without loading the page again; it writes the count itself.
+        let loads = 0;
+        page.on('load', () => { loads += 1; });
+
+        await page.locator('a[data-filter]').getByText('Wandkalender', { exact: true }).click();
+
+        await expect(page).toHaveURL(/\?produkt=wandkalender$/);
+        await expect(page.locator('[data-count]')).toHaveText('1 Ausführung');
+        expect(loads).toBe(0);
     });
 });

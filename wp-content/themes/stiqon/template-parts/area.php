@@ -31,7 +31,9 @@ $matches = static fn (array $card): bool => ($selection['produkt'] === null || $
 
 $total = count($gallery['cards']);
 $shown = count(array_filter($gallery['cards'], $matches));
-$count = $shown === $total ? sprintf('%d Ausführungen', $total) : sprintf('%d von %d Ausführungen', $shown, $total);
+// The noun follows the total: "1 Ausführung", "1 von 7 Ausführungen". The page's script writes the same (gallery.js).
+$noun = $total === 1 ? 'Ausführung' : 'Ausführungen';
+$count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %d %s', $shown, $total, $noun);
 ?>
 <section class="wrap pt-8 pb-10 text-center lg:pt-14 lg:pb-12">
     <nav aria-label="Pfad" class="text-label text-muted">
