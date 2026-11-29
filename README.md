@@ -306,8 +306,10 @@ Authorization: Bearer <Token>
   stehen; eine andere Zeitzone merkt das Cockpit an. Die lokalen Installationen aus
   `tools/dev/setup-wordpress.sh` stehen auf UTC.
 - **Wo die Bestellungen liegen:** WooCommerce speichert sie in eigenen Tabellen (HPOS) oder, wie
-  früher, als Beiträge. Welches davon ein Shop nutzt, hängt davon ab, wie er eingerichtet wurde;
-  die lokalen Installationen speichern als Beiträge. Der Bericht liest beides.
+  früher, als Beiträge. Ein neuer Shop bekommt die Tabellen, wenn zum ersten Mal jemand die
+  Verwaltung öffnet, sofern es dann noch keine Bestellung gibt und kein Plugin dagegen spricht
+  (`woocommerce_newly_installed`). Eine nur über WP-CLI eingerichtete Installation speichert bis
+  dahin als Beiträge; die CI öffnet die Verwaltung in den Browser-Tests. Der Bericht liest beides.
 - **Ohne WooCommerce** antwortet die Adresse mit 503 (`stiqon_cockpit_woocommerce`). Lehnt die
   Datenbank eine Abfrage ab, kommt 500 (`stiqon_cockpit_query`) statt Nullen; was die Datenbank
   meldet, steht im Fehlerprotokoll des Shops.

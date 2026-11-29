@@ -28,9 +28,10 @@ use WP_User_Query;
  * which the answer names.
  *
  * WooCommerce keeps orders in tables of its own (HPOS) or, as it used to, as
- * posts. New shops get the tables – but not every way of installing it makes
- * one: a shop set up with WP-CLI, as tools/dev/setup-wordpress.sh does, keeps
- * posts. The report reads either, with the same queries under other names.
+ * posts. A new shop gets the tables the first time someone opens the admin
+ * area, if no order exists yet and no plugin speaks against it; set up with
+ * WP-CLI alone, as tools/dev/setup-wordpress.sh does, it keeps posts until
+ * then. The report reads either, with the same queries under other names.
  */
 final class Report
 {
