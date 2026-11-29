@@ -83,11 +83,13 @@ if ($variant !== 'planner') {
     class="<?php echo esc_attr(Svg::classes($class)); ?>"
 >
     <defs>
-        <?php // A nail head or a drawing pin: a small dome of metal ?>
-        <radialGradient id="<?php echo esc_attr($uid); ?>-metal" cx="0.38" cy="0.34" r="0.72">
-            <stop offset="0" stop-color="#ffffff" />
-            <stop offset="1" stop-color="#9f9f9a" />
-        </radialGradient>
+        <?php if ($variant !== 'desk') : ?>
+            <?php // A nail head or a drawing pin: a small dome of metal. A desk calendar stands. ?>
+            <radialGradient id="<?php echo esc_attr($uid); ?>-metal" cx="0.38" cy="0.34" r="0.72">
+                <stop offset="0" stop-color="#ffffff" />
+                <stop offset="1" stop-color="#9f9f9a" />
+            </radialGradient>
+        <?php endif; ?>
 
         <?php if ($variant === 'desk') : ?>
             <?php // Inside the tent the cardboard lies in its own shadow, darkest under the ridge ?>

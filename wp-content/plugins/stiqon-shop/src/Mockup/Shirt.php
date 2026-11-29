@@ -31,8 +31,8 @@ final class Shirt implements Kind
 
     public const COLORS = ['white', 'black', 'navy', 'grey'];
 
-    /** The colours by their German names, for the description. */
-    public const COLOR_NAMES = ['white' => 'Weiß', 'black' => 'Schwarz', 'navy' => 'Navy', 'grey' => 'Grau meliert'];
+    /** The colours by their German names, for the description: adjectives, as "T-Shirt, schwarz". */
+    public const COLOR_NAMES = ['white' => 'weiß', 'black' => 'schwarz', 'navy' => 'navy', 'grey' => 'grau meliert'];
 
     /** Cloth that would swallow dark ink. */
     public const DARK_COLORS = ['black', 'navy'];
@@ -139,9 +139,10 @@ final class Shirt implements Kind
     }
 
     /**
-     * Cut from the product's name, colour from the chosen option. The hoodie
-     * is asked first: a "Sweatshirt" is drawn as one, and so is a
-     * "Kapuzenpullover". Sizes (S, M, XL …) change nothing in the drawing.
+     * Cut from the product's name, colour from the chosen option, also where
+     * it ends a longer word ("Tiefschwarz", "Dunkelgrau"). The hoodie is asked
+     * first: a "Sweatshirt" is drawn as one, and so is a "Kapuzenpullover".
+     * Sizes (S, M, XL …) change nothing in the drawing.
      */
     public static function names(): array
     {
@@ -152,10 +153,10 @@ final class Shirt implements Kind
             ],
             'options' => [
                 'color' => [
-                    'white' => 'wei[sß]|white',
-                    'black' => 'schwarz|black',
+                    'white' => '[a-zäöüß]*(?<!sch)weiß|white',
+                    'black' => '[a-zäöüß]*schwarz|black',
                     'navy' => 'navy|marine|dunkelblau|nachtblau',
-                    'grey' => 'grau|meliert|grey|gray|heather',
+                    'grey' => '[a-zäöüß]*grau|meliert|anthrazit|graphit|grey|gray|heather',
                 ],
             ],
             'switches' => [],

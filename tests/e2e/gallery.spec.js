@@ -36,7 +36,7 @@ test.describe('gallery', () => {
 
         // Five flyers and two folded leaflets, each in 135 g and in 250 g.
         await expect(cards(page)).toHaveCount(14);
-        await expect(page.getByRole('group', { name: 'Nach Papier filtern' }).getByRole('link')).toHaveText(['Jedes Papier', '135 g Bilderdruck', '250 g Bilderdruck']);
+        await expect(page.getByRole('group', { name: 'Nach Papier filtern' }).getByRole('link')).toHaveText(['Papier: alle', '135 g Bilderdruck', '250 g Bilderdruck']);
         await expect(cards(page).filter({ hasText: 'Flyer DIN lang' }).filter({ hasText: '250 g' })).toContainText('ab 29,90 €');
     });
 
@@ -67,7 +67,7 @@ test.describe('gallery', () => {
 
         await chip(page, 'Alle').click();
         await expect(shown(page)).toHaveCount(5);
-        await chip(page, 'Jedes Material').click();
+        await chip(page, 'Material: alle').click();
         await expect(shown(page)).toHaveCount(20);
         await expect(page).toHaveURL(/\/sticker\/$/);
 

@@ -309,10 +309,10 @@ final class ShirtTest extends TestCase
     public function test_the_drawing_says_what_it_shows(): void
     {
         $this->assertSame('Textil', Shirt::label());
-        $this->assertStringContainsString('aria-label="T-Shirt, Weiß"', stiqon_mockup('shirt'));
-        $this->assertStringContainsString('aria-label="Hoodie, Schwarz"', stiqon_mockup('shirt', ['cut' => 'hoodie', 'color' => 'black']));
-        $this->assertStringContainsString('aria-label="T-Shirt, Grau meliert"', stiqon_mockup('shirt', ['color' => 'grey']));
-        $this->assertStringContainsString('aria-label="Hoodie, Navy"', stiqon_mockup('shirt', ['cut' => 'hoodie', 'color' => 'navy']));
+        $this->assertStringContainsString('aria-label="T-Shirt, weiß"', stiqon_mockup('shirt'));
+        $this->assertStringContainsString('aria-label="Hoodie, schwarz"', stiqon_mockup('shirt', ['cut' => 'hoodie', 'color' => 'black']));
+        $this->assertStringContainsString('aria-label="T-Shirt, grau meliert"', stiqon_mockup('shirt', ['color' => 'grey']));
+        $this->assertStringContainsString('aria-label="Hoodie, navy"', stiqon_mockup('shirt', ['cut' => 'hoodie', 'color' => 'navy']));
         $this->assertStringContainsString('aria-label="Vereinsshirt in Weiß"', stiqon_mockup('shirt', ['label' => 'Vereinsshirt in Weiß']));
     }
 
@@ -431,16 +431,24 @@ final class ShirtTest extends TestCase
         foreach (['S', 'M', 'L', 'XL', 'XXL', '25 Stück'] as $option) {
             $this->assertSame([], Guess::option('shirt', $option), $option);
         }
+
+        // A colour may end a longer word.
+        foreach (['Tiefschwarz' => 'black', 'Dunkelgrau' => 'grey', 'Anthrazit' => 'grey', 'Graphit' => 'grey', 'Reinweiß' => 'white'] as $option => $color) {
+            $this->assertSame(['color' => $color], Guess::option('shirt', $option), $option);
+        }
+
+        // Sweat is no white.
+        $this->assertSame([], Guess::option('shirt', 'schweißabsorbierend'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void
     {
         $cases = [
-            ['T-Shirts', ['Schwarz', 'L', '25 Stück'], 'tshirt', 'black', 'T-Shirt, Schwarz'],
-            ['T-Shirts', ['Navy', 'S'], 'tshirt', 'navy', 'T-Shirt, Navy'],
-            ['Hoodies', ['Grau meliert', 'XL', '10 Stück'], 'hoodie', 'grey', 'Hoodie, Grau meliert'],
-            ['Baumwoll-Hoodie mit Kängurubeutel', ['Schwarz', 'XXL'], 'hoodie', 'black', 'Hoodie, Schwarz'],
-            ['Poloshirts', ['Weiß', 'M'], 'tshirt', 'white', 'T-Shirt, Weiß'],
+            ['T-Shirts', ['Schwarz', 'L', '25 Stück'], 'tshirt', 'black', 'T-Shirt, schwarz'],
+            ['T-Shirts', ['Navy', 'S'], 'tshirt', 'navy', 'T-Shirt, navy'],
+            ['Hoodies', ['Grau meliert', 'XL', '10 Stück'], 'hoodie', 'grey', 'Hoodie, grau meliert'],
+            ['Baumwoll-Hoodie mit Kängurubeutel', ['Schwarz', 'XXL'], 'hoodie', 'black', 'Hoodie, schwarz'],
+            ['Poloshirts', ['Weiß', 'M'], 'tshirt', 'white', 'T-Shirt, weiß'],
         ];
 
         foreach ($cases as [$name, $options, $cut, $color, $label]) {

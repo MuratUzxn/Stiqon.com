@@ -137,6 +137,15 @@ function stiqon_gallery(string $category): array
 }
 
 /**
+ * How many products an area's page lists – those it shows, not every product
+ * filed under its category (hidden ones, ones behind a password).
+ */
+function stiqon_area_count(string $category): int
+{
+    return Gallery::count($category);
+}
+
+/**
  * Other products of the same area, each as its first card – for "more of
  * these" on a product page. Cards as stiqon_gallery() returns them.
  *

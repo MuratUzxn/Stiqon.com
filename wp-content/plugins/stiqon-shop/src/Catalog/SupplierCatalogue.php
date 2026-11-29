@@ -142,6 +142,8 @@ final class SupplierCatalogue
         'maxilia' => [
             'name' => 'Maxilia',
             'website' => 'https://www.maxilia.de/reseller/',
+            // Its office articles are pens and gifts, not stationery (see FAMILY_AREAS).
+            'areas' => ['buero' => 'werbeartikel'],
             'families' => [
                 'buero' => 'Schreibgeräte und Büroartikel',
                 'taschen' => 'Taschen und Tüten',
@@ -204,6 +206,84 @@ final class SupplierCatalogue
     public const PROVIDER_META = '_stiqon_supplier';
     public const FAMILY_META = '_stiqon_supplier_family';
 
+    /**
+     * The area of the shop each family belongs to, by the slug of the area's
+     * page and category (the theme's stiqon_area_definitions()). The family
+     * keys are the suppliers' words and follow no area's slug: "verpackung"
+     * goes to "verpackungen", "buecher" to "broschueren", "tassen" to
+     * "werbeartikel". A supplier whose family of the same key means something
+     * else says so under its own "areas". A family that fits no area –
+     * Gastronomiebedarf, Dekoration, Eventbedarf, Fotoprodukte, Wohnartikel –
+     * is filed under none; the owner files its draft.
+     */
+    private const FAMILY_AREAS = [
+        'sticker' => 'sticker',
+        'flyer' => 'flyer',
+        'visitenkarten' => 'visitenkarten',
+        'karten' => 'karten',
+        'buero' => 'briefpapier',
+        'schreibwaren' => 'briefpapier',
+        'broschueren' => 'broschueren',
+        'buecher' => 'broschueren',
+        'fotobuecher' => 'broschueren',
+        'plakate' => 'plakate',
+        'wandkunst' => 'plakate',
+        'kalender' => 'kalender',
+        'werbetechnik' => 'werbetechnik',
+        'banner' => 'werbetechnik',
+        'displays' => 'werbetechnik',
+        'schilder' => 'werbetechnik',
+        'grossformat' => 'werbetechnik',
+        'verpackung' => 'verpackungen',
+        'textilien' => 'textilien',
+        'bekleidung' => 'textilien',
+        'shirts' => 'textilien',
+        'hoodies' => 'textilien',
+        'kinderbekleidung' => 'textilien',
+        'kopfbedeckungen' => 'textilien',
+        'taschen' => 'textilien',
+        'textiltransfers' => 'textilien',
+        'werbeartikel' => 'werbeartikel',
+        'trinkgefaesse' => 'werbeartikel',
+        'tassen' => 'werbeartikel',
+        'giveaways' => 'werbeartikel',
+        'technik' => 'werbeartikel',
+        'outdoor' => 'werbeartikel',
+        'lebensmittel' => 'werbeartikel',
+        'handyhuellen' => 'werbeartikel',
+        'holzprodukte' => 'werbeartikel',
+        'fussmatten' => 'werbeartikel',
+    ];
+
+    /**
+     * The slug of the area a supplier's family belongs to; null for one that
+     * fits none (see FAMILY_AREAS).
+     */
+    public static function area(string $provider, string $family): ?string
+    {
+        return self::PROVIDERS[$provider]['areas'][$family] ?? self::FAMILY_AREAS[$family] ?? null;
+    }
+
+    /**
+     * A product's name without its supplier's, as the shop reads it to draw
+     * the product. A draft carries the supplier's name only to tell the owner
+     * where it comes from ("Plakate (FLYERALARM PRO)"); read along with the
+     * rest, it would make every draft of FLYERALARM PRO a flyer and every one
+     * of Shirtigo a shirt.
+     *
+     * @param  string  $provider  the product's PROVIDER_META, empty for a product of the shop's own
+     */
+    public static function name(string $name, string $provider): string
+    {
+        if (! isset(self::PROVIDERS[$provider])) {
+            return $name;
+        }
+
+        $suffix = ' ('.self::PROVIDERS[$provider]['name'].')';
+
+        return str_ends_with($name, $suffix) ? substr($name, 0, -strlen($suffix)) : $name;
+    }
+
     /** @return array{created: int, existing: int} */
     public static function createDrafts(string $provider): array
     {
@@ -248,8 +328,9 @@ final class SupplierCatalogue
                 $product->set_name($title.' ('.$catalogue['name'].')');
                 $product->set_status('draft');
                 $product->set_catalog_visibility('hidden');
-                // Filed under the shop's category of the same name, where there is one ("sticker", "kalender" …).
-                $category = get_term_by('slug', $family, 'product_cat');
+                // Filed under the category of the family's area, where the shop has it.
+                $area = self::area($provider, $family);
+                $category = $area !== null ? get_term_by('slug', $area, 'product_cat') : null;
                 if ($category instanceof WP_Term) {
                     $product->set_category_ids([(int) $category->term_id]);
                 }

@@ -293,7 +293,9 @@ final class CalendarTest extends TestCase
 
         $names = Calendar::names();
         $this->assertSame(['desk', 'planner', 'wall'], array_keys($names['form']), 'Desk and planner are asked before the wall.');
-        $this->assertSame([], $names['options']);
+        // An option may name the kind of calendar too, asked in the same order.
+        $this->assertSame(['variant'], array_keys($names['options']));
+        $this->assertSame(['desk', 'planner', 'wall'], array_keys($names['options']['variant']));
         $this->assertSame([], $names['switches']);
     }
 
@@ -318,6 +320,14 @@ final class CalendarTest extends TestCase
 
         $this->assertSame([], Guess::option('calendar', '13 Monatsblätter'));
         $this->assertSame([], Guess::option('calendar', '300 g Bilderdruck'));
+        // A desk calendar may say so in a longer word; an adjective that ends alike is no desk.
+        $this->assertSame(['variant' => 'desk'], Guess::product('calendar', 'Schreibtischkalender'));
+        $this->assertSame(['variant' => 'wall'], Guess::product('calendar', 'Praktischer Wandkalender'));
+        // An option that names the kind of calendar draws it.
+        $this->assertSame(['variant' => 'desk'], Guess::option('calendar', 'Tischkalender'));
+        $this->assertSame(['variant' => 'planner'], Guess::option('calendar', 'Jahresplaner'));
+        $this->assertSame(['variant' => 'wall'], Guess::option('calendar', 'Wandkalender'));
+        $this->assertSame([], Guess::option('calendar', 'Jahreszahl 2027'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

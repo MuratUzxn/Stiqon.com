@@ -123,8 +123,9 @@ final class Box implements Kind
 
     /**
      * Size from the product's name or from a chosen option ("M (35 × 25 × 15
-     * cm)"), colour from the option. White is asked first: a white box is
-     * often sold as "weiß, innen braun".
+     * cm)"), colour from the option, also where it ends a longer word
+     * ("Naturweiß"). White is asked first: a white box is often sold as
+     * "weiß, innen braun".
      */
     public static function names(): array
     {
@@ -138,7 +139,7 @@ final class Box implements Kind
             'form' => $sizes,
             'options' => [
                 'size' => $sizes,
-                'color' => ['white' => 'wei[sß]|white', 'kraft' => 'braun|kraft|natur|brown'],
+                'color' => ['white' => '[a-zäöüß]*(?<!sch)weiß|white', 'kraft' => '[a-zäöüß]*braun|kraft|natur|brown'],
             ],
             'switches' => [],
         ];

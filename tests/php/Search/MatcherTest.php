@@ -88,6 +88,24 @@ final class MatcherTest extends TestCase
         $this->assertSame([], Matcher::rank([$product, $variant], 'material'), 'the label of an option names no variant');
     }
 
+    public function test_a_product_found_through_one_of_its_variants_is_not_listed_again(): void
+    {
+        // The sentence about the business cards names their papers, and each paper is a variant.
+        $about = 'Karten 85 × 55 mm auf 300 g Bilderdruck – matt oder glänzend.';
+        $entries = [
+            Entry::searchable('product', 'Visitenkarten', 'Visitenkarten', $about),
+            Entry::searchable('variant', 'Visitenkarten', '300 g Bilderdruck matt', 'Papier '.$about),
+            Entry::searchable('variant', 'Visitenkarten', '300 g Bilderdruck glänzend', 'Papier '.$about),
+            Entry::searchable('product', 'Plakate', 'Plakate', 'Poster Plakat 135 g Bilderdruck'),
+        ];
+
+        $this->assertSame([1, 2, 3], Matcher::rank($entries, 'bilderdruck'), 'each paper once, not the business cards a third time; a product without variants stays');
+        $this->assertSame([1], Matcher::rank($entries, 'matt'), 'the variant of the paper asked for stands for its product');
+        $this->assertSame([0], Matcher::rank($entries, 'visitenkarten'), 'asked for by its name only, the product stands for its variants');
+        // The product would come first, by its name; left out, it leaves its place to the variant.
+        $this->assertSame([1], Matcher::rank($entries, 'visitenkarten matt', 1), 'the limit counts what is listed');
+    }
+
     public function test_filler_words_of_a_sentence_are_not_searched(): void
     {
         $entry = Entry::searchable('product', 'Ovale Sticker', 'Sticker', 'Die freundliche Form für Dankeschön und Gruß.');

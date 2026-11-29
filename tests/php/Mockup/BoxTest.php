@@ -294,6 +294,9 @@ final class BoxTest extends TestCase
         $this->assertSame(['color' => 'white'], Guess::option('box', 'Weiß'));
         $this->assertSame(['color' => 'white'], Guess::option('box', 'Weiß, innen braun'));
         $this->assertSame([], Guess::option('box', '100 Stück'));
+        // A colour may end a longer word: "Naturweiß" board is white, not brown.
+        $this->assertSame(['color' => 'white'], Guess::option('box', 'Naturweiß'));
+        $this->assertSame(['color' => 'kraft'], Guess::option('box', 'Dunkelbraun'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

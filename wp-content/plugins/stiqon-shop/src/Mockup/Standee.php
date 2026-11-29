@@ -117,8 +117,8 @@ final class Standee implements Kind
     public static function names(): array
     {
         $formats = [
-            'a1' => 'a ?1',
-            'a0' => 'a ?0',
+            'a1' => 'a ?1(?!\d)',
+            'a0' => 'a ?0(?!\d)',
         ];
 
         return ['form' => $formats, 'options' => ['format' => $formats], 'switches' => []];

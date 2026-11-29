@@ -281,7 +281,7 @@ function stiqon_product_card(array $card, bool $hidden = false): string
         'hidden' => $hidden,
     ]).'>'
         .stiqon_stage($view, 'mist', 'transition-colors duration-200 ease-soft group-hover:bg-mist-deep')
-        .'<h3 class="mt-3 font-semibold"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
+        .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($card['title']).'</a></h3>'
         .($details !== [] ? '<p class="text-label text-muted">'.implode(' · ', $details).'</p>' : '')
         .'</li>';

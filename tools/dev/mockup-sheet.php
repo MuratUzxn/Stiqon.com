@@ -3,9 +3,9 @@
  * A sheet of every drawing the plugin can make, as one HTML page – to look at
  * the drawings side by side without a WordPress installation.
  *
- *   php tools/dev/mockup-sheet.php > sheet.html                 every kind
- *   php tools/dev/mockup-sheet.php card mug > sheet.html        only these kinds
- *   php tools/dev/mockup-sheet.php --own card > sheet.html      with a visitor's motif instead of the samples
+ *   php tools/dev/mockup-sheet.php > /tmp/sheet.html            every kind
+ *   php tools/dev/mockup-sheet.php card mug > /tmp/sheet.html   only these kinds
+ *   php tools/dev/mockup-sheet.php --own card > /tmp/sheet.html with a visitor's motif instead of the samples
  *
  * Per kind it draws each form, each sample motif, each value of its other
  * options and each switch turned on – one change at a time, not every
@@ -74,7 +74,8 @@ if ($stylesheet === null) {
     fwrite(STDERR, "The theme is not built; the drawings appear without their shadow. Run: npm run build\n");
 }
 
-$image = 'data:image/png;base64,'.base64_encode((string) file_get_contents($repo.'/tests/fixtures/motif.png'));
+// Referenced, not inlined: written into each of some 300 motif layers as data, it made a 30 MB page.
+$image = 'file://'.$repo.'/tests/fixtures/motif.png';
 
 /** The drawing as the shop shows it once a visitor has chosen a motif. */
 $withOwnMotif = static function (string $svg) use ($image): string {

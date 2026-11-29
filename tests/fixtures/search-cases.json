@@ -255,6 +255,35 @@
             "k": "flyer gruen papier flugblatt flugblaetter handzettel werbezettel prospekt grun flugblatter",
             "w": 1,
             "m": true
+        },
+        {
+            "kind": "product",
+            "n": "T-Shirts",
+            "s": "Textilien",
+            "keywords": "T-Shirt Shirt Shirts Textil Textilien Kleidung Hoodie Textilien Gekämmte Baumwolle, bedruckt auf der Brust. Schwarz Navy S M L XL XXL 10 Stück 25 Stück",
+            "t": "t shirts",
+            "k": "shirt textil textilien kleidung hoodie gekaemmte baumwolle bedruckt brust schwarz navy s m l xl xxl 10 stueck 25 gekammte stuck",
+            "w": 2
+        },
+        {
+            "kind": "variant",
+            "n": "T-Shirts",
+            "s": "Schwarz",
+            "keywords": "Farbe T-Shirt Shirt Shirts Textil Textilien Kleidung Hoodie Textilien Gekämmte Baumwolle, bedruckt auf der Brust. S M L XL XXL 10 Stück 25 Stück",
+            "t": "schwarz",
+            "k": "t shirts farbe shirt textil textilien kleidung hoodie gekaemmte baumwolle bedruckt brust s m l xl xxl 10 stueck 25 gekammte stuck",
+            "w": 1,
+            "m": true
+        },
+        {
+            "kind": "variant",
+            "n": "T-Shirts",
+            "s": "Navy",
+            "keywords": "Farbe T-Shirt Shirt Shirts Textil Textilien Kleidung Hoodie Textilien Gekämmte Baumwolle, bedruckt auf der Brust. S M L XL XXL 10 Stück 25 Stück",
+            "t": "navy",
+            "k": "t shirts farbe shirt textil textilien kleidung hoodie gekaemmte baumwolle bedruckt brust s m l xl xxl 10 stueck 25 gekammte stuck",
+            "w": 1,
+            "m": true
         }
     ],
     "queries": [
@@ -476,6 +505,46 @@
                 4
             ],
             "why": "the sentence about the product also leads to its variants"
+        },
+        {
+            "query": "t-shirt xl",
+            "limit": 8,
+            "expect": [
+                12
+            ],
+            "why": "a size is not drawn and makes no variant: the product is found by every option it is sold in"
+        },
+        {
+            "query": "t-shirt schwarz xl",
+            "limit": 8,
+            "expect": [
+                13
+            ],
+            "why": "the colour names a variant, which is found by the options beside its own; its product is not listed besides"
+        },
+        {
+            "query": "schwarz",
+            "limit": 8,
+            "expect": [
+                13
+            ],
+            "why": "the product is found by its colours too, but the variant of the colour asked for stands for it"
+        },
+        {
+            "query": "navy schwarz",
+            "limit": 8,
+            "expect": [
+                12
+            ],
+            "why": "a variant is not found by the other values of its own option: two colours at once are the product"
+        },
+        {
+            "query": "t-shirts navy",
+            "limit": 1,
+            "expect": [
+                14
+            ],
+            "why": "the product would come first by its name; left out for its variant, it does not take up the one place"
         },
         {
             "query": "für",

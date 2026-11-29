@@ -150,8 +150,12 @@ export default function register(Alpine) {
 
             // The drawing is a copy of the card's. Its ids get a prefix of their own:
             // two elements with one id would make every reference point to the first.
+            // Every id of a drawing starts with its uid – "st3-", "ca12-", "mg4-" – which
+            // the first id tells.
+            const uid = drawing?.querySelector('[id]')?.id.match(/^[a-z]+\d+-/)?.[0];
+
             this.$refs.stage.innerHTML = drawing
-                ? drawing.outerHTML.replace(/\b((?:st|fl)\d+-)/g, 'schnellansicht-$1')
+                ? (uid ? drawing.outerHTML.replaceAll(uid, `schnellansicht-${uid}`) : drawing.outerHTML)
                 : '';
 
             if (!this.$refs.viewer.open) {

@@ -165,15 +165,20 @@ Produkt ist, welche Form oder welches Format es hat und wie seine Optionen ausse
 Plugin aus Namen und Kategorie (`src/Catalog`): zuerst aus dem Namen des Produkts, dann aus seinen
 Kategorien. In der Verwaltung zeigt der Reiter „Vorschau“ am Produkt, was dabei herauskommt, und lässt
 Art, Form bzw. Format und Beispielmotiv festlegen (`src/Admin/ProductPreview.php`).
-Jede Zeichnung druckt über `templates/mockup/parts/motif.php`; so erscheint das Motiv der Kundschaft
-auf allen Arten gleich. Beispielmotive füllen die Druckfläche; ein eigenes Motiv bleibt auf Bannern und
-Roll-ups ganz sichtbar, statt zu einem Streifen beschnitten zu werden (`ownFit`). Auf Stoff, Karton,
-Papier und Keramik drucken die Beispielmotive ohne eigenen Grund (`bare`) – in dunkler Farbe auf hellem
-Material, in heller auf dunklem (`ink`: `dark`, `light`; ohne Angabe wie auf Stickern). `php tools/dev/mockup-sheet.php > blatt.html` zeigt alle Zeichnungen auf
-einer Seite, ohne WordPress (`--own` mit einem Kundenmotiv, Arten als Argumente: `card mug`).
+Die Arten ab der Karte drucken über `templates/mockup/parts/motif.php`, Sticker und Flyer über eine
+eigene, gleich gebaute Ebene; so erscheint das Motiv der Kundschaft auf allen Arten gleich. Flächige
+Beispielmotive füllen die Druckfläche (Plakat, Karte, Bierdeckel), Logos stehen ganz darauf (Tasse,
+T-Shirt, Briefbogen). Ein eigenes Motiv bleibt auf Bannern und Roll-ups ganz sichtbar, statt zu einem
+Streifen beschnitten zu werden (`ownFit`). Auf Briefpapier, Stoff, Karton, Papier, Keramik und Metall
+drucken die Beispielmotive ohne eigenen Grund (`bare`), in einer Farbe, die sich vom Material abhebt
+(`ink`): `dark` auf hellem, `deep` auf Kraftkarton und grau meliertem Stoff (Gold wird dort zu Bronze),
+`light` auf dunklem; ohne Angabe wie auf Stickern. Die Kontur-Motive (Stern, Sprechblase) bieten diese
+Arten nicht an: ohne die Form des Stickers blieben nur ein paar Wörter.
+`php tools/dev/mockup-sheet.php > /tmp/blatt.html` zeigt alle Zeichnungen auf einer Seite, ohne
+WordPress (`--own` mit einem Kundenmotiv, Arten als Argumente: `card mug`).
 Eine neue Art braucht eine Klasse und eine Vorlage, einen Eintrag in `Mockup\Kinds` und einen
 Unit-Test wie die vorhandenen (`tests/php/Mockup`).
-Ist es abgeschaltet, erscheinen die Seiten ohne Ansichten, und die Verwaltung weist darauf hin.
+Ist das Plugin abgeschaltet, erscheinen die Seiten ohne Ansichten, und die Verwaltung weist darauf hin.
 Theme und Plugin lassen sich in beliebiger Reihenfolge aktivieren. Kennt das Plugin eine verlangte
 Form, ein Motiv oder eine Kartenfarbe nicht, bleibt in der Entwicklung die Seite stehen, damit der
 Fehler auffällt; im Live-Betrieb fehlt nur diese eine Ansicht, und der Grund steht im

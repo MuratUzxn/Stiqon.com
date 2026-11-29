@@ -3,11 +3,13 @@
 namespace Stiqon\Shop\Search;
 
 use Stiqon\Shop\Catalog\Areas;
+use Stiqon\Shop\Catalog\Choice;
 use Stiqon\Shop\Catalog\Gallery;
 use Stiqon\Shop\Catalog\ProductView;
 use Stiqon\Shop\Mockup\Kinds;
 use Stiqon\Shop\Plugin;
 use WC_Product;
+use WC_Product_Attribute;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -90,7 +92,8 @@ final class Index
     }
 
     /**
-     * All entries, areas first, then each product followed by its variants.
+     * All entries, areas first, then each product followed by its variants –
+     * by that order Matcher knows which product a variant belongs to.
      *
      * Besides what Entry::searchable() says is compared, an entry holds what a
      * result shows – "n" name, "s" line below it, "u" address, "p" price as
@@ -324,7 +327,7 @@ final class Index
             // The area's page shows the product in each area it belongs to; a result names the first.
             $belongs = Areas::of($product);
             $area = $belongs[0] ?? null;
-            $keywords = implode(' ', array_filter([self::ALSO_CALLED[$type] ?? '', $area?->name, $cards[0]['summary']]));
+            $keywords = self::keywords([self::ALSO_CALLED[$type] ?? '', $area?->name, $cards[0]['summary']], self::offered($product), $visible);
 
             foreach ($belongs as $term) {
                 $areas[$term->term_id] ??= ['term' => $term, 'types' => [], 'products' => 0];
@@ -339,7 +342,7 @@ final class Index
                 'summary' => $cards[0]['summary'],
             ];
 
-            $entries[] = self::entry('product', $product->get_name(), $area?->name ?? '', $keywords, $shared + [
+            $entries[] = self::entry('product', $product->get_name(), $area?->name ?? '', $keywords['product'], $shared + [
                 'u' => $product->get_permalink(),
                 'price' => $prices === [] ? null : min($prices),
                 'option' => null,
@@ -351,7 +354,7 @@ final class Index
             }
 
             foreach ($cards as $card) {
-                $entries[] = self::entry('variant', $card['title'], (string) $card['subtitle'], $visible['label'].' '.$keywords, $shared + [
+                $entries[] = self::entry('variant', $card['title'], (string) $card['subtitle'], $keywords['variant'], $shared + [
                     'u' => $card['url'],
                     'price' => $card['price'],
                     'option' => $card['option'],
@@ -381,6 +384,54 @@ final class Index
         }
 
         return array_merge($first, $entries);
+    }
+
+    /**
+     * What a product and each of its variants are found by besides their
+     * names: what else the product is called, its area, the sentence about it,
+     * and the name of every value it is sold in – so that "t-shirt xl" and
+     * "tassen 36" find it, not only the option its cards show. A variant is
+     * found by the label of its own option ("Material"), but not by that
+     * option's other values: those are variants of their own, and "holografische
+     * folie" does not ask for the transparent one.
+     *
+     * @param  list<?string>  $about  what else it is called, its area, the sentence about it
+     * @param  array<string, list<string>>  $options  option => names of the values it is sold in (see offered())
+     * @param  array{key: string, label: string}|null  $visible  the option its cards show (see ProductView::visible())
+     * @return array{product: string, variant: string}
+     */
+    public static function keywords(array $about, array $options, ?array $visible = null): array
+    {
+        $about = implode(' ', array_filter($about));
+        $besides = array_diff_key($options, [$visible['key'] ?? '' => true]);
+
+        return [
+            'product' => trim($about.' '.implode(' ', array_merge(...array_values($options)))),
+            'variant' => trim(($visible['label'] ?? '').' '.$about.' '.implode(' ', array_merge(...array_values($besides)))),
+        ];
+    }
+
+    /**
+     * The names of the values a product can be bought in, per option and in
+     * the order of the product page: "pa_textilgroesse" => ["S", "M", "L"].
+     *
+     * @return array<string, list<string>>
+     */
+    private static function offered(WC_Product $product): array
+    {
+        $attributes = $product->get_attributes();
+        $names = [];
+
+        foreach (Choice::offered($product) as $key => $values) {
+            $attribute = $attributes[$key] ?? null;
+
+            // The values of an attribute are the slugs of its terms; those of an option typed in on the product, its texts.
+            $names[$key] = $attribute instanceof WC_Product_Attribute && $attribute->is_taxonomy()
+                ? array_column(array_filter(ProductView::options($product, $attribute), static fn (array $option): bool => in_array($option['slug'], $values, true)), 'name')
+                : $values;
+        }
+
+        return $names;
     }
 
     /**

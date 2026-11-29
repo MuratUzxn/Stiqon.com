@@ -60,6 +60,15 @@ final class Gallery
     }
 
     /**
+     * How many products the area's page lists: the same products as of(), counted
+     * without loading them – for the home page's tiles of all areas at once.
+     */
+    public static function count(string $category): int
+    {
+        return count(self::products($category, ['return' => 'ids']));
+    }
+
+    /**
      * The first cards of other products of the same area, for "more of these"
      * beside a product. Only as many products are read as cards are wanted.
      *
@@ -82,7 +91,7 @@ final class Gallery
      * whoever was given its address.
      *
      * @param  array<string, mixed>  $more  further arguments for wc_get_products()
-     * @return list<WC_Product>
+     * @return list<WC_Product|int>  products, or their ids where $more asks for them
      */
     private static function products(string $category, array $more = []): array
     {

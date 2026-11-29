@@ -34,10 +34,10 @@ if ($open) {
     $cy = $y + $h / 2;
     $pocket = sprintf(
         'M%1$s %2$sC%3$s %4$s %5$s %6$s %7$s %8$sV%9$sH%1$sz',
-        $px, $y + 0.56 * $h,
-        $px + 0.38 * $w, $y + 0.5 * $h,
-        $px + 0.72 * $w, $y + 0.6 * $h,
-        $px + $w, $y + 0.62 * $h,
+        $px, round($y + 0.56 * $h, 2),
+        round($px + 0.38 * $w, 2), round($y + 0.5 * $h, 2),
+        round($px + 0.72 * $w, 2), round($y + 0.6 * $h, 2),
+        $px + $w, round($y + 0.62 * $h, 2),
         $y + $h,
     );
 
@@ -51,10 +51,10 @@ if ($open) {
     // A business card of 85 x 55 mm in two slits at the pocket's lower corner,
     // its lower corners tucked in behind the pocket.
     $mm = $w / 220;
-    $cardLeft = $px + $w - 3 - 85 * $mm;
+    $cardLeft = round($px + $w - 3 - 85 * $mm, 2);
     $cardRight = $px + $w - 3;
     $cardBottom = $y + $h - 2.3;
-    $cardTop = $cardBottom - 55 * $mm;
+    $cardTop = round($cardBottom - 55 * $mm, 2);
     $tuck = 2.2;
     $card = sprintf(
         'M%1$s %3$sH%2$sV%5$sL%6$s %4$sH%7$sL%1$s %5$sz',
@@ -73,7 +73,7 @@ if ($open) {
     $cy = $y + $h / 2;
 
     // An A4 sheet in the folder (210 of its 220 mm), sticking out at the open side.
-    $sheet = ['x' => $right + 4.6 - 0.955 * $w, 'y' => $y + 5, 'width' => 0.955 * $w, 'height' => 0.958 * $h];
+    $sheet = ['x' => round($right + 4.6 - 0.955 * $w, 2), 'y' => $y + 5, 'width' => round(0.955 * $w, 2), 'height' => round(0.958 * $h, 2)];
 
     // The pocket inside shows past the cover's open edge, over the sheet; its top corner is cut at a slant.
     $flap = sprintf(
@@ -101,13 +101,15 @@ if ($open) {
             <?php endif; ?>
         </clipPath>
 
-        <?php // Diagonal band of light: the gloss laminate ?>
-        <linearGradient id="<?php echo esc_attr($uid); ?>-gloss" x1="0.05" y1="0" x2="0.95" y2="1">
-            <stop offset="0.3" stop-color="#fff" stop-opacity="0" />
-            <stop offset="0.46" stop-color="#fff" stop-opacity="0.26" />
-            <stop offset="0.56" stop-color="#fff" stop-opacity="0.08" />
-            <stop offset="0.72" stop-color="#fff" stop-opacity="0" />
-        </linearGradient>
+        <?php if ($gloss) : ?>
+            <?php // Diagonal band of light: the gloss laminate ?>
+            <linearGradient id="<?php echo esc_attr($uid); ?>-gloss" x1="0.05" y1="0" x2="0.95" y2="1">
+                <stop offset="0.3" stop-color="#fff" stop-opacity="0" />
+                <stop offset="0.46" stop-color="#fff" stop-opacity="0.26" />
+                <stop offset="0.56" stop-color="#fff" stop-opacity="0.08" />
+                <stop offset="0.72" stop-color="#fff" stop-opacity="0" />
+            </linearGradient>
+        <?php endif; ?>
 
         <?php if ($open) : ?>
             <?php // The covers bend a little towards the spine and catch less light there ?>

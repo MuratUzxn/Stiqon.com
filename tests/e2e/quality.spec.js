@@ -2,6 +2,13 @@ import { test, expect, fixture, accessibilityViolations, logInAsAdministrator, c
 
 const pages = ['/', '/sticker/', '/flyer/', '/?s=folie', '/design/', '/design/beispiel-neu-eroeffnet/'];
 
+// The other areas, and a product of each kind they brought: German names are long
+// ("Präsentationsmappen", "Briefumschläge DIN lang") and must not widen a phone's page.
+const more = [
+    ...['visitenkarten', 'karten', 'briefpapier', 'broschueren', 'plakate', 'kalender', 'werbetechnik', 'verpackungen', 'textilien', 'werbeartikel'].map((slug) => `/${slug}/`),
+    ...['visitenkarten-goldpraegung', 'klappvisitenkarten', 'briefumschlaege-din-lang', 'notizbloecke', 'praesentationsmappen', 'broschueren-rueckstichheftung', 'faltblatt-wickelfalz', 'poster-auf-fotopapier', 'wandkalender', 'roll-ups', 'pvc-banner', 'kundenstopper', 'versandkartons', 'papiertragetaschen', 't-shirts', 'baumwolltaschen', 'tassen', 'trinkflaschen', 'bierdeckel'].map((slug) => `/produkt/${slug}/`),
+];
+
 test.describe('accessibility (axe, WCAG 2.2 AA)', () => {
     for (const path of pages) {
         test(`${path} has no violations`, async ({ page }) => {
@@ -113,7 +120,7 @@ test.describe('sample sheet', () => {
 });
 
 test.describe('layout', () => {
-    for (const path of pages) {
+    for (const path of [...pages, ...more]) {
         test(`${path} does not scroll sideways`, async ({ page }) => {
             await page.goto(path);
 

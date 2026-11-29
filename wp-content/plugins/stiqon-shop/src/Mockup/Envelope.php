@@ -89,19 +89,21 @@ final class Envelope implements Kind
     }
 
     /**
-     * Format from the product's name, the window from the names of its
-     * options: "mit Fenster" or "Fenster links" draws one, "ohne Fenster"
-     * leaves it out.
+     * Format from the product's name or from a chosen option ("DIN C5"), the
+     * window from the names of its options: "mit Fenster" or "Fenster links"
+     * draws one, "ohne Fenster" leaves it out. An option says "DIN lang":
+     * "lang" alone could be anything.
      */
     public static function names(): array
     {
+        $sizes = [
+            'c5' => 'c ?5(?!\d)',
+            'c4' => 'c ?4(?!\d)',
+        ];
+
         return [
-            'form' => [
-                'lang' => 'din ?lang|lang|dl(?![a-zäöüß])',
-                'c5' => 'c ?5',
-                'c4' => 'c ?4',
-            ],
-            'options' => [],
+            'form' => ['lang' => 'din ?lang|lang|dl(?![a-zäöüß])'] + $sizes,
+            'options' => ['format' => ['lang' => 'din ?lang|dl(?![a-zäöüß])'] + $sizes],
             'switches' => [
                 'window' => ['mit (sicht)?fenster|fenster links|fenster rechts|fenster(umschl|kuvert|briefh)', 'ohne (sicht)?fenster'],
             ],

@@ -136,13 +136,17 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
         </div>
     </nav>
 
-    <?php // The areas are what lies within "Produkte": on wide screens they are the register's second row, as the model's "iOS | Web" belong to "Apps". ?>
-    <?php // One row under the logo that scrolls sideways when the window is too narrow for all of them, and fades out where it goes on. ?>
-    <?php // Under "Design" and on pages of no register the first row stands alone. ?>
+    <?php
+    // The areas are what lies within "Produkte": on wide screens they are the register's
+    // second row, as the model's "iOS | Web" belong to "Apps". One row under the logo;
+    // where the window is too narrow for all twelve (below 73rem) they take a second line
+    // rather than a row that scrolls sideways – a mouse could not reach the ones beyond
+    // the edge. Under "Design" and on pages of no register the first row stands alone.
+    ?>
     <?php if (stiqon_current_register() === 'produkte') : ?>
         <nav aria-label="Bereiche" class="hidden md:block">
-            <?php // The first word lines up with the logo; the padding above keeps the focus ring inside the scrolling row. ?>
-            <ul class="bleed-row fade-edges -mt-3.5 gap-1 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] lg:-mt-5.5">
+            <?php // The first word lines up with the logo and the last with the cart; the padding above keeps the focus ring inside the row. ?>
+            <ul class="bleed-row fade-edges -mt-3.5 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] pr-[calc(var(--bleed-gutter)-0.625rem)] max-[73rem]:flex-wrap lg:-mt-5.5">
                 <?php foreach ($areas as $area) : ?>
                     <li class="shrink-0">
                         <a

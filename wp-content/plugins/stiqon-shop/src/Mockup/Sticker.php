@@ -106,27 +106,36 @@ final class Sticker implements Kind
     }
 
     /**
-     * Shape from the product's name, material from the names of its options.
-     * Whether the surface is matte or glossy follows rules of its own (see
-     * Catalog\Guess::option()): kraft paper does not shine, whatever it is called.
+     * Shape from the product's name or from a chosen option ("Rund"), material
+     * and finish from the names of its options or from its own name ("Matte
+     * Sticker aus Kraftpapier"). Kraft paper does not shine: unless a name
+     * says it is glossy, it is drawn matte (see Catalog\Guess).
      */
     public static function names(): array
     {
+        // Checked in this order: a rectangle "mit abgerundeten Ecken" is not round.
+        $shapes = [
+            'contour' => 'kontur|freiform|formgestanzt|die[ -]?cut',
+            'oval' => 'oval|ellip',
+            'rect' => 'rechteck|rectang',
+            'square' => 'quadrat|square',
+            'circle' => 'rund|kreis|round|circle',
+        ];
+
         return [
-            // Checked in this order: a rectangle "mit abgerundeten Ecken" is not round.
-            'form' => [
-                'contour' => 'kontur|freiform|formgestanzt|die[ -]?cut',
-                'oval' => 'oval|ellip',
-                'rect' => 'rechteck|rectang',
-                'square' => 'quadrat|square',
-                'circle' => 'rund|kreis|round|circle',
-            ],
+            'form' => $shapes,
             'options' => [
+                'shape' => $shapes,
                 'material' => [
                     'holo' => 'holo|regenbogen|irisierend',
                     'clear' => 'transparent|durchsichtig|glasklar|clear',
                     'kraft' => 'kraft|naturpapier|graspapier',
-                    'vinyl' => 'vinyl|weiß|weiss|white',
+                    'vinyl' => 'vinyl|weiß|white',
+                ],
+                // Matte first: "seidenmatt" is matte, "Hochglanz" glossy.
+                'finish' => [
+                    'matte' => '[a-zäöüß]*matt',
+                    'gloss' => '(?:hoch|seiden)?gl[aä]nz|gloss',
                 ],
             ],
             'switches' => [],

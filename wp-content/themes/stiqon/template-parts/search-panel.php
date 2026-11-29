@@ -69,7 +69,8 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                     <p class="text-label mx-auto mt-1 max-w-sm text-muted">Bis dahin finden Sie hier noch keine Produkte.</p>
                 <?php else : ?>
                     <p class="font-semibold">Dazu haben wir nichts gefunden.</p>
-                    <p class="text-label mx-auto mt-1 max-w-sm text-muted">Versuchen Sie es mit einer Form, einem Format oder einem Material – etwa „rund“, „DIN A5“ oder „Kraftpapier“.</p>
+                    <?php // What the results page suggests (search.php), so that both give the same advice. ?>
+                    <p class="text-label mx-auto mt-1 max-w-sm text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
                 <?php endif; ?>
             </div>
 
