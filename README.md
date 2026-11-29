@@ -68,7 +68,8 @@ Gut zu wissen:
   zu einem Preis, Vorkasse, Kundenkonto auf Wunsch, die klassischen Seiten für Warenkorb und
   Kasse, Rechtsseiten. Beträge, Bankverbindung, Adresse und Rechtstexte darin sind Beispiele und
   als solche beschriftet. Auf dem echten Shop sind das Einstellungen des Inhabers.
-- `tools/dev/example-designs.php` legt Beispieldesigns an (siehe „Designs“): sechs gezeigte, dazu
+- `tools/dev/example-designs.php` legt Beispieldesigns an (siehe „Designs“): acht gezeigte für
+  Sticker, Flyer, Plakate und Textilien, dazu
   eines ohne Freigabe und eines ohne Vorschaubild. Die Bilder zeichnet das Skript mit PHPs GD aus
   Formen; jeder Lauf macht dieselben Dateien.
 - `tools/dev/wp.sh` führt WP-CLI in der lokalen Installation aus, zum Beispiel
@@ -127,8 +128,8 @@ Adresse an.
 | `/?s=…` | `search.php` | Ergebnisseite der Suche |
 | `/warenkorb/`, `/kasse/`, `/mein-konto/` | `page.php` | Die Seiten, die WooCommerce zeichnet – siehe „Kaufen“ |
 | `/agb/`, `/impressum/` … | `page.php` | Geschriebene Seiten aus dem Editor. Welche davon AGB, Widerruf, Versand, Datenschutz und Impressum sind, steht in den Einstellungen von WooCommerce und Germanized; der Fuß verlinkt sie von dort |
-| `/design/` | `archive-stiqon_design.php` | Die Designs (Inhaltstyp des Plugins, in der Verwaltung unter „Designs“): Übersicht nach Werbemittel und Anlass (nur auf der ersten, ungefilterten Seite), Umschalter und Reiter als Filter, 24 Karten je Seite. Gefiltert wird über `?werbemittel=…` und `?anlass=…` – Links, die ohne Skript funktionieren. Ohne gezeigtes Design steht dort „Die ersten Designs entstehen gerade.“ |
-| `/design/<name>/` | `single-stiqon_design.php` | Ein Design groß, Werbemittel und Anlass als Links zur gefilterten Liste, „Als Motiv ausprobieren“ und der Weg zum Bereich, darunter weitere Designs für dasselbe Werbemittel |
+| `/design/` | `archive-stiqon_design.php` | Die Designs (Inhaltstyp des Plugins, in der Verwaltung unter „Designs“): Übersicht nach Werbemittel und Anlass (nur auf der ersten, ungefilterten Seite), Chips für die Werbemittel (sie brechen um, statt seitlich zu rollen) und Reiter für die Anlässe als Filter, 24 Karten je Seite. Gefiltert wird über `?werbemittel=…` und `?anlass=…` – Links, die ohne Skript funktionieren. Ohne gezeigtes Design steht dort „Die ersten Designs entstehen gerade.“ |
+| `/design/<name>/` | `single-stiqon_design.php` | Ein Design groß, Werbemittel und Anlass als Links zur gefilterten Liste, „Als Motiv ausprobieren“ und „<Bereich> ansehen“ (ohne Bereich: „Zu den Produkten“), darunter weitere Designs für dasselbe Werbemittel |
 | `/referenzen/` | `archive-stiqon_referenz.php` | Referenzen: gelieferte Arbeiten mit Foto, Name und ein, zwei Sätzen (Inhaltstyp des Plugins, in der Verwaltung unter „Referenzen“). Die Seite und alle Links darauf gibt es erst, wenn eine Referenz veröffentlicht ist und ein Foto hat |
 | `/musterbogen/` | `page-musterbogen.php` | Logo, Schrift, Farben und Mockups auf einer Seite. Nur wer das Erscheinungsbild der Website verwalten darf, sieht sie; alle anderen bekommen „nicht gefunden“ – auch wenn die Seite versehentlich veröffentlicht wurde |
 
@@ -139,12 +140,16 @@ Das Register der Seite steht in Schwarz, das andere in Grau, ohne Unterstrich
 Designs; zu „Produkte“ Startseite, Bereiche, Produkte, Suche, Warenkorb, Kasse und Kundenkonto.
 Rechtstexte, Referenzen, „nicht gefunden“ und die Ankündigung gehören zu keinem. Die Startseite
 eines Registers trägt `aria-current="page"`, jede andere Seite darin `aria-current="true"`.
-Unter den Registern stehen am Desktop die zwölf Bereiche in einer Zeile (`Bereiche`), die seitlich
-rollt, wenn das Fenster zu schmal ist; der aktuelle ist unterstrichen. Unter 768 px passen die
-Register nicht mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine
-eigene Zeile unter der Leiste und stehen zusätzlich oben im Menü, die Bereiche in zwei Spalten
-unter „Produkte“, danach die Referenzen. Der Fuß nennt unter „Übersicht“ die Designs, die Bereiche
-und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf nennt nur „Produkte“.
+Die zwölf Bereiche sind der Inhalt von „Produkte“: Ab 768 px stehen sie auf dessen Seiten als
+zweite Zeile unter den Registern (Navigation „Bereiche“), die seitlich rollt, wenn das Fenster zu
+schmal ist; der aktuelle Bereich ist unterstrichen. Auf den Seiten der Designs und auf Seiten ohne
+Register steht die erste Zeile allein. Die Bereichsseiten selbst führen mit dem Pfad zurück zur
+Startseite und mit „<verwandter Bereich> ansehen“ weiter. Unter 768 px passen die Register nicht
+mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine eigene Zeile unter
+der Leiste und stehen zusätzlich oben im Menü – darunter die Bereiche in zwei Spalten als Inhalt
+von „Produkte“, danach die Referenzen und das Kundenkonto. Der Fuß nennt auf jeder Seite unter
+„Übersicht“ die Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs,
+und der Kopf nennt nur „Produkte“.
 
 Fehlt eine der Bereichsseiten oder fehlen dem Theme seine gebauten Dateien, weist die
 Verwaltung darauf hin (`inc/checks.php`).
@@ -184,7 +189,10 @@ Theme; gemeinsame Fälle in `tests/fixtures/choice-cases.json`).
 
 Ein Bereich ist eine Produktkategorie der obersten Ebene, für die das Theme eine Seite hat; ein
 Produkt gehört zum Bereich über seinen Kategorien. Welche Seite das ist, sagt das Theme dem Plugin
-über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite). Ein Produkt mit Passwort
+über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite); welche Bereiche es gibt,
+in ihrer Reihenfolge, über den Filter `stiqon_shop_areas` (`Catalog\Areas::all()`) – beides aus
+`stiqon_area_definitions()`. Das Plugin hängt damit nicht vom Theme ab: Ohne die Filter kennt es
+keine Bereiche. Ein Produkt mit Passwort
 erscheint weder in der Galerie noch in der Suche – es ist für die gedacht, die seine Adresse
 bekommen haben.
 
@@ -216,10 +224,19 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
 (`src/Content/Designs.php` im Plugin).
 
 - **Daten:** Inhaltstyp `stiqon_design` mit Titel, Beschreibung, Vorschaubild und Textauszug.
-  Zwei Listen von Begriffen: **Werbemittel** (`stiqon_design_medium`) – die Kürzel sind die der
-  Bereichsseiten, `sticker` und `flyer`; daran hängen „Zu den Stickern“ bzw. „Zu den Flyern“ und
-  das Ziel von „Als Motiv ausprobieren“ – und **Anlass** (`stiqon_design_occasion`), frei, etwa
-  „Eröffnung“. Begriffe haben keine eigenen Seiten; gefiltert wird die Liste.
+  Zwei Listen von Begriffen: **Werbemittel** (`stiqon_design_medium`) und **Anlass**
+  (`stiqon_design_occasion`), frei, etwa „Eröffnung“. Begriffe haben keine eigenen Seiten;
+  gefiltert wird die Liste.
+- **Werbemittel sind die zwölf Bereiche.** Das Plugin legt für jeden Bereich, den das Theme nennt
+  (`stiqon_shop_areas`), einen Begriff mit dessen Namen und Kürzel an – einmal, und wieder, wenn
+  sich die Bereiche ändern. Der Editor bietet genau diese Bereiche zum Ankreuzen an, statt eines
+  Felds für beliebige Wörter; der Hinweis unter dem Titel nennt sie. Ein Begriff, dessen Kürzel kein
+  Bereich ist, zählt nirgends: Die Filter bieten ihn nicht an, die Karten und die Designseite nennen
+  ihn nicht, und der Editor sagt, dass er beim Speichern wegfällt. Liste und Filter zeigen nur
+  Werbemittel, die ein gezeigtes Design trägt, in der Reihenfolge der Bereiche. Die Designseite führt
+  mit „<Bereich> ansehen“ und mit „Als Motiv ausprobieren“ zum Bereich ihres Werbemittels; hat sie
+  mehrere, zum ersten in der Reihenfolge der Bereiche, ohne Bereich mit „Zu den Produkten“ zur
+  Startseite.
 - **Wann ein Design erscheint:** Es ist veröffentlicht, hat ein Vorschaubild, und genau dieses Bild
   ist freigegeben. Die Freigabe gilt dem geprüften Bild (gespeichert wird dessen Nummer): Ein neues
   oder ausgetauschtes Vorschaubild nimmt das Design aus dem Shop, bis jemand es geprüft und erneut
@@ -244,8 +261,9 @@ So wird ein Design, das mit Higgsfield entstanden ist, zum Eintrag:
 
 1. Unter **Designs → Hinzufügen** einen Titel und ein, zwei Sätze Beschreibung eingeben.
 2. Das Bild als **Vorschaubild** hochladen: PNG, JPEG oder WebP; für Sticker am besten mit
-   durchsichtigem Hintergrund, für Flyer im Format des Blatts.
-3. **Werbemittel** (`sticker` oder `flyer`) und **Anlass** setzen.
+   durchsichtigem Hintergrund, für Flyer und Plakate im Format des Blatts.
+3. Unter **Werbemittel** den Bereich ankreuzen, für den das Design gemacht ist (Sticker, Flyer,
+   Visitenkarten … Werbeartikel), und einen **Anlass** setzen.
 4. Unter **Herkunft und Freigabe** die Auftragsnummer und die Vorbilder eintragen.
 5. Veröffentlichen. Das Design erscheint noch nicht.
 6. Prüfen, ob es einem Vorbild oder einer Marke zu nahe kommt, das Ergebnis als Prüfnotiz
@@ -403,9 +421,10 @@ das für die Startseite fest).
   und nicht an der Adresse: WooCommerce zeigt im Modus „Demnächst verfügbar“ unter denselben
   Adressen seine Ankündigung. Die Seiten, die WooCommerce zeichnet, erklären sich mit
   `stiqon_declare_shop_page()` (siehe „Kaufen“).
-- Umschalter (`stiqon_segments()`: graue Spur, die gewählte Fläche weiß) und Reiter
-  (`stiqon_tabs()`: die gewählte in Schwarz und unterstrichen) folgen dem Vorbild. Beide sind
-  Links mit `aria-current="page"`, ihr Aussehen hängt an diesem Attribut.
+- Filter-Chips als Links (`stiqon_chip_links()`: wie die Chips der Bereichsseiten, der gewählte
+  schwarz, 44 px hoch für den Finger; sie brechen um, damit auch zwölf auf ein Telefon passen)
+  und Reiter (`stiqon_tabs()`: der gewählte in Schwarz und unterstrichen) folgen dem Vorbild.
+  Beide sind Links mit `aria-current="page"`, ihr Aussehen hängt an diesem Attribut.
 - Links in Karten und Kacheln umschließen nur den Titel und sind über die ganze Fläche gespannt.
   Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext.
 - Die Logo-Dateien unter `wp-content/themes/stiqon/assets/brand` entstehen aus
