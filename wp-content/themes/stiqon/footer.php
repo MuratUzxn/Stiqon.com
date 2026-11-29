@@ -36,13 +36,14 @@ if (post_type_exists('stiqon_design')) {
                     ]); ?>
                 </a>
                 <p class="text-lead mt-6 max-w-sm text-on-night-muted">
-                    Sticker und Flyer mit Ihrem Motiv – erst ansehen, dann bestellen.
+                    Werbemittel mit Ihrem Motiv – erst ansehen, dann bestellen.
                 </p>
             </div>
 
             <nav aria-labelledby="footer-areas">
                 <h2 id="footer-areas" class="text-label text-on-night-muted">Übersicht</h2>
-                <ul class="mt-3">
+                <?php // Two columns, as many as the areas need: twelve stay a short block beside the legal pages. ?>
+                <ul class="mt-3 grid grid-cols-2 gap-x-6">
                     <?php foreach ($overview as $area) : ?>
                         <li><a href="<?php echo esc_url($area['url']); ?>" class="text-action inline-flex h-11 items-center rounded-sm transition-opacity hover:opacity-60"><?php echo esc_html($area['label']); ?></a></li>
                     <?php endforeach; ?>

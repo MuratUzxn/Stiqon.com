@@ -119,10 +119,10 @@ export const test = base.extend({
                 return;
             }
 
-            // WordPress' own administration scripts (jQuery, TinyMCE, the editor's data)
-            // listen for "unload", which Chromium now forbids by default. That is
-            // WordPress' business, not the shop's – and only there, in its administration.
-            if (/^Permissions policy violation: unload is not allowed in this document\.?$/.test(message.text()) && new URL(page.url()).pathname.includes('/wp-admin/')) {
+            // WordPress's classic editor (TinyMCE) in the administration still listens for
+            // "unload", which Chromium is phasing out; where it is switched off already, every
+            // editor on the product page says so. That is WordPress's, not the shop's.
+            if (message.text().startsWith('Permissions policy violation: unload is not allowed') && message.location().url.includes('/wp-includes/js/tinymce/')) {
                 return;
             }
 

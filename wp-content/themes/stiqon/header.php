@@ -2,22 +2,27 @@
 /**
  * Opens every page: document head, skip link and the header with the two
  * registers of the site – "Design" and "Produkte", as mobbin.com has "Apps" and
- * "Sites" – the search, the motif button, the cart and the menu for small
- * screens. The areas and the references are in the menu and in the footer; an
- * area page links the other one itself. On phones the registers have a row of
- * their own below the bar.
+ * "Sites" – the search, the motif button, account, cart and the menu for small
+ * screens. Below it, on wide screens, the row of the shop's areas. On phones
+ * the registers have a row of their own below the bar, and the menu lists the
+ * areas under "Produkte".
  */
 
 defined('ABSPATH') || exit;
 
 $registers = stiqon_registers();
-$areas = stiqon_navigation();
+$areas = stiqon_areas();
+// The references belong to neither register: in the menu they come after the areas, not among them.
+$references = array_values(array_filter(stiqon_navigation(), static fn (array $item): bool => $item['slug'] === 'referenzen'))[0] ?? null;
 $cart = stiqon_cart_link();
 
 // As on the model: plain words, the current register in ink, the other in grey – no underline, no pill.
 $register = static fn (array $item): string => '<a href="'.esc_url($item['url']).'"'.($item['current'] !== null ? ' aria-current="'.esc_attr($item['current']).'"' : '')
     .' class="'.esc_attr(stiqon_classes(['text-action inline-flex h-11 items-center rounded-full px-2.5 text-[1.0625rem] transition-colors duration-200 ease-soft', 'text-ink' => $item['current'] !== null, 'text-muted hover:text-ink' => $item['current'] === null])).'">'
     .esc_html($item['label']).'</a>';
+
+// The areas' row: plain words like the registers, only smaller; the current area is underlined.
+$link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9375rem] whitespace-nowrap underline-offset-[6px] decoration-2 transition-opacity duration-200 hover:opacity-60';
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -84,32 +89,36 @@ $register = static fn (array $item): string => '<a href="'.esc_url($item['url'])
                     <?php echo stiqon_icon('menu', 'group-open/menu:hidden'); ?>
                     <?php echo stiqon_icon('x', 'hidden group-open/menu:block'); ?>
                 </summary>
-                <div class="absolute inset-x-0 top-full rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
+                <?php // As high as the window allows; a longer list scrolls inside. ?>
+                <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
                     <nav aria-label="Hauptnavigation" class="wrap flex flex-col gap-1 pt-1 pb-4">
                         <?php // The registers first, large, as in the header – both in ink here, the current one marked by a dot; ?>
                         <?php // a grey "Produkte" above its own areas would look as if it were out of use. ?>
-                        <?php // The areas follow, set in below "Produkte", to which they belong; then what lies beside. ?>
+                        <?php // The areas follow in two columns below "Produkte", to which they belong; then what lies beside. ?>
                         <?php foreach ($registers as $item) : ?>
                             <a
                                 href="<?php echo esc_url($item['url']); ?>"<?php echo $item['current'] !== null ? ' aria-current="'.esc_attr($item['current']).'"' : ''; ?>
                                 class="text-heading relative flex h-13 items-center rounded-control px-4 text-[1.625rem] text-ink hover:bg-mist"
                             ><?php if ($item['current'] !== null) : ?><span class="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-ink" aria-hidden="true"></span><?php endif; ?><?php echo esc_html($item['label']); ?></a>
                             <?php if ($item['slug'] === 'produkte') : ?>
-                                <?php foreach (array_filter($areas, static fn (array $area): bool => $area['slug'] !== 'referenzen') as $area) : ?>
-                                    <a
-                                        href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
-                                        class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control pr-4 pl-8 text-lg', 'bg-mist' => $area['current'], 'hover:bg-mist' => ! $area['current']])); ?>"
-                                    ><?php echo esc_html($area['label']); ?></a>
-                                <?php endforeach; ?>
-                                <span class="mb-2" aria-hidden="true"></span>
+                                <ul class="mb-2 grid grid-cols-2 gap-1 pl-4">
+                                    <?php foreach ($areas as $area) : ?>
+                                        <li>
+                                            <a
+                                                href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
+                                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'], 'hover:bg-mist' => ! $area['current']])); ?>"
+                                            ><?php echo esc_html($area['label']); ?></a>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
                             <?php endif; ?>
                         <?php endforeach; ?>
-                        <?php foreach (array_filter($areas, static fn (array $area): bool => $area['slug'] === 'referenzen') as $area) : ?>
+                        <?php if ($references !== null) : ?>
                             <a
-                                href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
-                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'], 'hover:bg-mist' => ! $area['current']])); ?>"
-                            ><?php echo esc_html($area['label']); ?></a>
-                        <?php endforeach; ?>
+                                href="<?php echo esc_url($references['url']); ?>"<?php echo $references['current'] ? ' aria-current="page"' : ''; ?>
+                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $references['current'], 'hover:bg-mist' => ! $references['current']])); ?>"
+                            ><?php echo esc_html($references['label']); ?></a>
+                        <?php endif; ?>
                         <?php if ($account !== null) : ?>
                             <a href="<?php echo esc_url($account); ?>" class="text-action flex h-12 items-center rounded-control px-4 text-lg hover:bg-mist">Kundenkonto</a>
                         <?php endif; ?>
@@ -125,6 +134,21 @@ $register = static fn (array $item): string => '<a href="'.esc_url($item['url'])
         <div class="-ml-2.5 flex items-center gap-1">
             <?php echo implode('', array_map($register, $registers)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in $register ?>
         </div>
+    </nav>
+
+    <?php // The areas on wide screens, below the registers: one row under the logo that scrolls sideways when the window is too narrow for all of them, and fades out where it goes on. ?>
+    <nav aria-label="Bereiche" class="hidden md:block">
+        <?php // The first word lines up with the logo; the padding above keeps the focus ring inside the scrolling row. ?>
+        <ul class="bleed-row fade-edges -mt-3.5 gap-1 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] lg:-mt-5.5">
+            <?php foreach ($areas as $area) : ?>
+                <li class="shrink-0">
+                    <a
+                        href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
+                        class="<?php echo esc_attr(stiqon_classes([$link, 'underline' => $area['current']])); ?>"
+                    ><?php echo esc_html($area['label']); ?></a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     </nav>
 </header>
 
