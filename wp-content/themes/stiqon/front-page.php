@@ -56,7 +56,7 @@ $tiles = [
     ['label' => 'Visitenkarten', 'area' => 'visitenkarten', 'type' => 'card', 'spec' => ['format' => 'visitenkarte', 'finish' => 'gold', 'motif' => 'kanzlei'], 'width' => 'w-[88%]'],
     // The course plan keeps its title in the narrow DIN lang crop; the sale motif is the roll-up's.
     ['label' => 'Flyer DIN lang', 'area' => 'flyer', 'type' => 'flyer', 'spec' => ['format' => 'lang', 'motif' => 'kursplan', 'gloss' => true], 'width' => 'w-[74%]'],
-    ['label' => 'Plakate', 'area' => 'plakate', 'type' => 'poster', 'spec' => ['format' => 'a2', 'motif' => 'kursplan'], 'width' => 'w-[86%]'],
+    ['label' => 'Plakate', 'area' => 'plakate', 'type' => 'poster', 'spec' => ['format' => 'a2', 'motif' => 'fest'], 'width' => 'w-[86%]'],
     ['label' => 'Roll-ups', 'area' => 'werbetechnik', 'type' => 'rollup', 'spec' => ['format' => '85x200', 'motif' => 'prozent'], 'width' => 'w-[86%]'],
     ['label' => 'Baumwolltaschen', 'area' => 'textilien', 'type' => 'tote', 'spec' => ['handles' => 'long', 'motif' => 'raster'], 'width' => 'w-[88%]'],
 ];

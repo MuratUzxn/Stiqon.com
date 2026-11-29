@@ -355,7 +355,7 @@
 
     /* The other kinds, each by its outline: upright sheets, landscape cards,
        tall stands, a shirt. A kind the shop learns later keeps the dot. */
-    .search-glyph:is([data-glyph^='letter'], [data-glyph^='notepad'], [data-glyph^='brochure'], [data-glyph^='poster'], [data-glyph^='folder'], [data-glyph^='standee'], [data-glyph^='calendar-wall'])::before {
+    .search-glyph:is([data-glyph^='letter'], [data-glyph^='notepad'], [data-glyph^='brochure'], [data-glyph^='poster'], [data-glyph^='folder'], [data-glyph^='standee'], [data-glyph='calendar'], [data-glyph^='calendar-wall'])::before {
         width: 1.0625rem;
         height: 1.5rem;
         border-radius: 0.125rem;
