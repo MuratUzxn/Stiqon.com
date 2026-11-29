@@ -61,4 +61,26 @@ final class DesignsTest extends TestCase
         $this->assertNull(Designs::pick(['flyer'], $offered));
         $this->assertNull(Designs::pick('flyer', []));
     }
+
+    public function test_media_count_where_they_are_areas_in_the_areas_order(): void
+    {
+        $areas = ['sticker' => 'Sticker', 'flyer' => 'Flyer', 'plakate' => 'Plakate', 'textilien' => 'Textilien'];
+        $term = static fn (string $slug, string $name): array => ['slug' => $slug, 'name' => $name];
+
+        // As WordPress lists them: in the order they were made, "Plakate" last; and one that is no area.
+        $carried = [$term('textilien', 'Textilien'), $term('messe', 'Messe'), $term('sticker', 'Sticker'), $term('plakate', 'Plakate')];
+
+        $this->assertSame([$term('sticker', 'Sticker'), $term('plakate', 'Plakate'), $term('textilien', 'Textilien')], Designs::inAreaOrder($carried, $areas));
+        $this->assertSame([], Designs::inAreaOrder([$term('messe', 'Messe')], $areas));
+        $this->assertSame([], Designs::inAreaOrder([], $areas));
+        // A medium renamed in the administration keeps its name; the slug ties it to its area.
+        $this->assertSame([$term('flyer', 'Handzettel')], Designs::inAreaOrder([$term('flyer', 'Handzettel')], $areas));
+    }
+
+    public function test_without_areas_every_medium_counts_in_the_order_given(): void
+    {
+        $terms = [['slug' => 'messe', 'name' => 'Messe'], ['slug' => 'sticker', 'name' => 'Sticker']];
+
+        $this->assertSame($terms, Designs::inAreaOrder($terms, []));
+    }
 }

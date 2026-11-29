@@ -165,25 +165,26 @@ function stiqon_chip(string $label, array $options = []): string
 }
 
 /**
- * A segmented control as on mobbin.com ("iOS | Web"): links on a grey track,
- * the current one a white pill. It switches between views of the same kind –
- * the areas, a filter – and works without script, because every segment is a
- * link. The current one carries aria-current="page", and the look follows it.
+ * Filter chips that are links, as on the area pages, for a choice of more
+ * entries than a segmented control holds (the designs' media: up to all of the
+ * shop's areas). They wrap rather than scroll, so every entry – the current
+ * one above all – stays in sight. The current one carries aria-current="page"
+ * and is set in ink; the look follows the attribute.
  *
- * Its own navigation landmark by default (the areas); a filter among others of
- * one list is a labelled group inside that list's navigation instead.
+ * Its own navigation landmark by default; a filter among others of one list is
+ * a labelled group inside that list's navigation instead.
  *
  * @param  list<array{label: string, url: string, current: bool}>  $items
  */
-function stiqon_segments(array $items, string $label, string $class = '', bool $landmark = true): string
+function stiqon_chip_links(array $items, string $label, string $class = '', bool $landmark = true): string
 {
-    $html = stiqon_link_group($label, $landmark, stiqon_classes(['inline-flex shrink-0 items-center rounded-full bg-mist px-1', $class]));
+    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-2', $class]));
 
     foreach ($items as $item) {
-        // The link is as tall as a finger needs (44 px); the pill inside keeps the model's 36 px.
+        // The link is as tall as a finger needs (44 px); the chip inside keeps the 36 px of the area pages' chips.
         $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
-            .' class="group/segment text-action inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full text-[0.9375rem] text-muted transition-colors duration-200 ease-soft hover:text-ink aria-[current=page]:text-ink focus-visible:outline-offset-0">'
-            .'<span class="inline-flex h-9 items-center rounded-full px-4 transition-colors duration-200 ease-soft group-aria-[current=page]/segment:bg-paper">'
+            .' class="group/chip text-action inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm text-ink focus-visible:outline-offset-0">'
+            .'<span class="inline-flex h-9 items-center rounded-full bg-ink/8 px-3.5 transition-colors duration-200 ease-soft group-hover/chip:bg-ink/14 group-aria-[current=page]/chip:bg-ink group-aria-[current=page]/chip:text-paper">'
             .esc_html($item['label']).'</span></a>';
     }
 
@@ -192,7 +193,7 @@ function stiqon_segments(array $items, string $label, string $class = '', bool $
 
 /**
  * Text tabs as on mobbin.com ("Latest | Most popular"): the current one in ink
- * and underlined, the others grey. Links, like the segments above; where there
+ * and underlined, the others grey. Links, like the chips above; where there
  * are more than the row holds, they wrap rather than hide.
  *
  * @param  list<array{label: string, url: string, current: bool}>  $items
@@ -212,7 +213,7 @@ function stiqon_tabs(array $items, string $label, string $class = '', bool $land
 }
 
 /**
- * Opens the element around segments or tabs: a navigation landmark, or a
+ * Opens the element around chips or tabs: a navigation landmark, or a
  * labelled group within one.
  */
 function stiqon_link_group(string $label, bool $landmark, string $class): string

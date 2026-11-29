@@ -1,9 +1,9 @@
 <?php
 /**
  * The designs, laid out like mobbin.com's browse page: a centred title, an
- * explore block of large links (by medium and by occasion), a toolbar with a
- * segmented control for the medium and text tabs for the occasion, then a grid
- * of large grey cards. Every filter is a link with a query argument
+ * explore block of large links (by medium and by occasion), a toolbar with
+ * chips for the medium – the areas of the shop that have designs, in their
+ * order – and text tabs for the occasion, then a grid of large grey cards. Every filter is a link with a query argument
  * (?werbemittel=flyer&anlass=feier), so filtering works without script; the
  * plugin narrows the list to match (Content\Designs).
  */
@@ -79,14 +79,14 @@ get_header();
             $occasions[] = ['label' => $term['name'], 'url' => $with('anlass', $term['slug']), 'current' => $selection['anlass'] === $term['slug']];
         }
         ?>
-        <?php // One row, as on the model. On a phone the occasions get a row of their own and wrap: every filter, and the chosen one above all, stays in sight. ?>
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <nav aria-label="Designs filtern" class="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-                <?php echo stiqon_segments($media, 'Werbemittel', '', false); ?>
-                <span class="h-6 w-px shrink-0 bg-line max-sm:hidden" aria-hidden="true"></span>
+        <?php // The media as chips, which wrap: with up to all twelve areas every one, and the chosen one above all, stays in sight. ?>
+        <?php // Below them the occasions as the model's tabs, and the count at the end of their row. ?>
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:gap-4">
+            <nav aria-label="Designs filtern" class="flex min-w-0 flex-1 flex-col items-start gap-1">
+                <?php echo stiqon_chip_links($media, 'Werbemittel', '', false); ?>
                 <?php echo stiqon_tabs($occasions, 'Anlass', '', false); ?>
             </nav>
-            <p class="text-label shrink-0 text-muted">
+            <p class="text-label shrink-0 text-muted sm:pb-3">
                 <?php echo esc_html(sprintf($found === 1 ? '%d Design' : '%d Designs', $found)); ?>
             </p>
         </div>

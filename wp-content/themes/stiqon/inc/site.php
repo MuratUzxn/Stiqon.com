@@ -123,6 +123,13 @@ function stiqon_required_pages(): array
 }
 
 /**
+ * The plugin files the designs under the areas ("Werbemittel") and offers them
+ * in its editor: it learns them here, by name and in the navigation's order –
+ * the same list the area pages and search take them from.
+ */
+add_filter('stiqon_shop_areas', static fn (): array => stiqon_required_pages());
+
+/**
  * The area page that is being shown, or null on any other page.
  *
  * @return array{slug: string, label: string, lead: string, related: string, photo?: array{file: string, alt: string}, drawing: array{type: string, spec: array<string, mixed>}}|null
@@ -280,24 +287,22 @@ function stiqon_registers(): array
 
 /**
  * Where a design's medium is sold, for the design's page: the area page and a
- * label for the way there. Products in general for a medium without one.
+ * label for the way there, worded like the button an area page has to its
+ * related area ("Plakate ansehen"). Products in general for a design without
+ * a medium that is an area.
  *
  * @param  array{slug: string, name: string}|null  $medium
  * @return array{url: string, label: string}
  */
 function stiqon_design_area(?array $medium): array
 {
-    $slug = $medium['slug'] ?? '';
+    $area = stiqon_area_definitions()[$medium['slug'] ?? ''] ?? null;
 
-    if (! isset(stiqon_required_pages()[$slug])) {
+    if ($area === null) {
         return ['url' => home_url('/'), 'label' => 'Zu den Produkten'];
     }
 
-    return ['url' => stiqon_page_url($slug), 'label' => match ($slug) {
-        'sticker' => 'Zu den Stickern',
-        'flyer' => 'Zu den Flyern',
-        default => 'Zu den Produkten',
-    }];
+    return ['url' => stiqon_page_url($medium['slug']), 'label' => $area['label'].' ansehen'];
 }
 
 /**

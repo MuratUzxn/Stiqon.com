@@ -1,13 +1,14 @@
 <?php
 /**
  * The register of designs is in place: its post type and taxonomies, the
- * addresses under /design/, and the example designs of the test site – six
- * shown, one published without release and one released without its picture
- * (tools/dev/example-designs.php).
+ * addresses under /design/, a medium for every area of the shop, and the
+ * example designs of the test site – eight shown, one published without release
+ * and one released without its picture (tools/dev/example-designs.php).
  *
  *   tools/dev/wp.sh eval-file tests/integration/designs.php
  */
 
+use Stiqon\Shop\Catalog\Areas;
 use Stiqon\Shop\Content\Designs;
 
 global $wp_rewrite;
@@ -47,6 +48,16 @@ foreach ([Designs::MEDIUM => 'Werbemittel', Designs::OCCASION => 'Anlass'] as $t
     }
 }
 
+// The media are the areas: the plugin learns them from the theme and makes a term for each,
+// which the editor offers to tick instead of a box for any word.
+$expect(Areas::all() === stiqon_required_pages(), 'The plugin does not know the areas the theme names.');
+
+foreach (Areas::all() as $slug => $name) {
+    $expect(get_term_by('slug', $slug, Designs::MEDIUM) instanceof WP_Term, "There is no medium for the area {$name}.");
+}
+
+$expect(get_taxonomy(Designs::MEDIUM)->meta_box_cb === [Designs::class, 'mediaBox'], 'The editor does not offer the areas to tick as Werbemittel.');
+
 // WordPress answers to the addresses: the list, its pages, and a design.
 $rules = $wp_rewrite->wp_rewrite_rules();
 
@@ -62,8 +73,8 @@ $expect($provider === null || ! array_key_exists(Designs::TYPE, $provider->get_o
 // The example designs.
 $shown = array_map(static fn (int $id): string => get_post_field('post_name', $id), Designs::shownIds());
 
-$expect($shown === ['beispiel-neu-eroeffnet', 'beispiel-grosse-eroeffnung', 'beispiel-konfetti', 'beispiel-gartenfest', 'beispiel-prozente', 'beispiel-wochenangebot'], 'The shown designs are: '.implode(', ', $shown ?: ['none']).'.');
-$expect(array_column(Designs::terms(Designs::MEDIUM), 'slug') === ['sticker', 'flyer'], 'The media with shown designs are not sticker and flyer.');
+$expect($shown === ['beispiel-neu-eroeffnet', 'beispiel-grosse-eroeffnung', 'beispiel-konfetti', 'beispiel-gartenfest', 'beispiel-prozente', 'beispiel-wochenangebot', 'beispiel-sommerkonzert', 'beispiel-eroeffnungsteam'], 'The shown designs are: '.implode(', ', $shown ?: ['none']).'.');
+$expect(array_column(Designs::terms(Designs::MEDIUM), 'slug') === ['sticker', 'flyer', 'plakate', 'textilien'], 'The media with shown designs are not sticker, flyer, plakate and textilien, in the areas\' order.');
 $expect(array_column(Designs::terms(Designs::OCCASION), 'slug') === ['eroeffnung', 'feier', 'rabattaktion'], 'The occasions with shown designs are not the three of the examples.');
 
 foreach (Designs::shownIds() as $id) {
@@ -91,4 +102,4 @@ if ($problems !== []) {
     WP_CLI::halt(1);
 }
 
-WP_CLI::success('The designs are in place: 6 shown, 2 kept back.');
+WP_CLI::success('The designs are in place: 8 shown, 2 kept back, a medium for each of the '.count(Areas::all()).' areas.');

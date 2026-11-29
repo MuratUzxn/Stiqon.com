@@ -7,13 +7,41 @@ use WP_Term;
 
 /**
  * The areas of the shop: the top-level product categories that have a page
- * showing their products – "Sticker", "Flyer".
+ * showing their products – "Sticker", "Flyer", "Plakate" …
  *
- * Which page that is, the theme says. A category without one is not an area:
+ * Which areas there are and which page shows each, the theme says (its
+ * stiqon_area_definitions()). A category without a page is not an area:
  * search does not offer it, and no product is filed under it.
  */
 final class Areas
 {
+    /**
+     * The areas in the order the shop's navigation lists them: slug => name.
+     * Empty while no theme names any.
+     *
+     * @return array<string, string>
+     */
+    public static function all(): array
+    {
+        /**
+         * The areas of the shop, slug => name, in the order of its navigation.
+         * The theme that draws their pages names them here – the same list it
+         * answers "stiqon_shop_area_url" from.
+         *
+         * @param  array<string, string>  $areas
+         */
+        $areas = apply_filters('stiqon_shop_areas', []);
+        $list = [];
+
+        foreach (is_array($areas) ? $areas : [] as $slug => $name) {
+            if (is_string($slug) && $slug !== '' && is_string($name) && $name !== '') {
+                $list[$slug] = $name;
+            }
+        }
+
+        return $list;
+    }
+
     /**
      * Address of the page that shows a category's products; null if none does.
      */

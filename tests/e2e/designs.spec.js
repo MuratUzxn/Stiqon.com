@@ -4,13 +4,14 @@ import { test, expect, cli, accessibilityViolations, logInAsAdministrator } from
  * The register "Design" beside "Produkte": the header names the two registers
  * on every page and marks the one a page belongs to; the list of designs
  * filters by links; a design is shown only once it is published, has its
- * preview image and is released. The test site has six example designs, one
- * published without release ("Herbstmarkt") and one released without its
- * picture ("Kaffeepause") – see tools/dev/example-designs.php.
+ * preview image and is released; its media ("Werbemittel") are the shop's
+ * areas. The test site has eight example designs – stickers, flyers, a poster
+ * and a shirt –, one published without release ("Herbstmarkt") and one
+ * released without its picture ("Kaffeepause") – see tools/dev/example-designs.php.
  */
 
-const shown = ['Neu eröffnet', 'Große Eröffnung', 'Konfetti', 'Gartenfest', 'Prozente', 'Wochenangebot'];
-const shownNames = ['neu-eroeffnet', 'grosse-eroeffnung', 'konfetti', 'gartenfest', 'prozente', 'wochenangebot'].map((name) => `beispiel-${name}`);
+const shown = ['Neu eröffnet', 'Große Eröffnung', 'Konfetti', 'Gartenfest', 'Prozente', 'Wochenangebot', 'Sommerkonzert', 'Eröffnungsteam'];
+const shownNames = ['neu-eroeffnet', 'grosse-eroeffnung', 'konfetti', 'gartenfest', 'prozente', 'wochenangebot', 'sommerkonzert', 'eroeffnungsteam'].map((name) => `beispiel-${name}`);
 const kept = ['Herbstmarkt', 'Kaffeepause'];
 
 const cards = (page) => page.locator('section[aria-labelledby="alle-designs"] li');
@@ -274,10 +275,11 @@ test.describe('the list of designs', () => {
         const explore = page.getByRole('navigation', { name: 'Designs entdecken' });
 
         await expect(explore.getByRole('heading')).toHaveText(['Werbemittel', 'Anlässe']);
-        await expect(explore.getByRole('link')).toHaveText(['Sticker', 'Flyer', 'Eröffnung', 'Feier', 'Rabattaktion']);
+        // The media in the order of the areas, the occasions by name.
+        await expect(explore.getByRole('link')).toHaveText(['Sticker', 'Flyer', 'Plakate', 'Textilien', 'Eröffnung', 'Feier', 'Rabattaktion']);
         await expect(explore.getByRole('link', { name: 'Feier' })).toHaveAttribute('href', /\/design\/\?anlass=feier$/);
 
-        await expect(page.getByRole('group', { name: 'Werbemittel' }).getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer']);
+        await expect(page.getByRole('group', { name: 'Werbemittel' }).getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Plakate', 'Textilien']);
         await expect(page.getByRole('group', { name: 'Anlass' }).getByRole('link')).toHaveText(['Alle Anlässe', 'Eröffnung', 'Feier', 'Rabattaktion']);
         await expect(page.getByRole('group', { name: 'Werbemittel' }).getByRole('link', { name: 'Alle' })).toHaveAttribute('aria-current', 'page');
         await expect(page.getByText('Beispieldesigns für die Entwicklung.')).toBeVisible();
@@ -320,7 +322,12 @@ test.describe('the list of designs', () => {
 
         await media.getByRole('link', { name: 'Alle' }).click();
         await expect(page).toHaveURL(/\/design\/\?anlass=feier$/);
-        await expect(titles(page)).toHaveText(['Konfetti', 'Gartenfest']);
+        await expect(titles(page)).toHaveText(['Konfetti', 'Gartenfest', 'Sommerkonzert']);
+
+        // A medium of another area, too.
+        await media.getByRole('link', { name: 'Plakate' }).click();
+        await expect(page).toHaveURL(/\/design\/\?(?=.*werbemittel=plakate)(?=.*anlass=feier)/);
+        await expect(titles(page)).toHaveText(['Sommerkonzert']);
 
         // The explore block stands on the list's start only; it leads to a filtered list, too.
         await expect(page.getByRole('navigation', { name: 'Designs entdecken' })).toHaveCount(0);
@@ -374,7 +381,7 @@ test.describe('the list of designs', () => {
 });
 
 test.describe('a list longer than a page', () => {
-    // 22 more sticker designs, newer than the examples: 28 shown, 25 of them stickers.
+    // 22 more sticker designs, newer than the examples: 30 shown, 25 of them stickers.
     let copies = [];
 
     test.beforeAll(() => {
@@ -409,9 +416,9 @@ test.describe('a list longer than a page', () => {
         await pages.getByRole('link', { name: 'Nächste Seite' }).click();
 
         await expect(page).toHaveURL(/\/design\/page\/2\/$/);
-        await expect(cards(page)).toHaveCount(4);
-        // The oldest four, newest first.
-        await expect(titles(page)).toHaveText(['Konfetti', 'Gartenfest', 'Prozente', 'Wochenangebot']);
+        await expect(cards(page)).toHaveCount(6);
+        // The oldest six, newest first.
+        await expect(titles(page)).toHaveText(['Konfetti', 'Gartenfest', 'Prozente', 'Wochenangebot', 'Sommerkonzert', 'Eröffnungsteam']);
         await expect(pages.getByRole('link', { name: 'Vorherige Seite' })).toHaveAttribute('href', /\/design\/$/);
         // Inside the register, not its start; and no explore block beyond the first page.
         expect(await registers(page)).toEqual([['Design', 'true'], ['Produkte', null]]);
@@ -451,6 +458,73 @@ test.describe('a term that only designs no one sees carry', () => {
 
         expect(list.map((item) => item.slug)).not.toContain('herbst');
         expect((await page.request.get(`/wp-json/wp/v2/stiqon_design_occasion/${term}`)).status()).toBe(404);
+    });
+});
+
+test.describe('media that are no area, and designs for several', () => {
+    // A shown design, newest of all, made for a medium the shop has no area for.
+    let id;
+    let stray;
+
+    test.beforeAll(() => {
+        stray = cli('term', 'create', 'stiqon_design_medium', 'Messe', '--slug=messe', '--porcelain');
+        id = cli('eval', `
+            $image = (int) get_post_thumbnail_id(${Number(designId('beispiel-prozente'))});
+            $id = wp_insert_post(['post_type' => 'stiqon_design', 'post_status' => 'publish', 'post_title' => 'Messestand', 'post_name' => 'messestand']);
+            set_post_thumbnail($id, $image);
+            update_post_meta($id, '_stiqon_design_released', (string) $image);
+            wp_set_object_terms($id, ['messe'], 'stiqon_design_medium');
+            echo $id;
+        `);
+    });
+
+    test.afterAll(() => {
+        cli('post', 'delete', id, '--force');
+        cli('term', 'delete', 'stiqon_design_medium', stray);
+    });
+
+    test('a medium that is no area is not offered, filters nothing and leads to the products', async ({ page }) => {
+        await page.goto('/design/?werbemittel=messe');
+
+        await expect(page.getByRole('group', { name: 'Werbemittel' }).getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Plakate', 'Textilien']);
+        await expect(page.getByRole('group', { name: 'Werbemittel' }).getByRole('link', { name: 'Alle' })).toHaveAttribute('aria-current', 'page');
+        await expect(titles(page)).toHaveText(['Messestand', ...shown]);
+        // The card names no medium; it has no occasion either, so it names nothing below its title.
+        await expect(cards(page).first().locator('p')).toHaveCount(0);
+
+        await page.goto('/design/');
+        await expect(page.getByRole('navigation', { name: 'Designs entdecken' })).not.toContainText('Messe');
+
+        await page.goto('/design/messestand/');
+
+        const main = page.getByRole('main');
+
+        await expect(main.getByRole('link', { name: 'Messe', exact: true })).toHaveCount(0);
+        await expect(main.getByRole('link', { name: 'Zu den Produkten' })).toHaveAttribute('href', /127\.0\.0\.1:\d+\/$/);
+        await expect(main.locator('[x-data="designMotif"]')).toHaveAttribute('data-target', /127\.0\.0\.1:\d+\/$/);
+    });
+
+    test('a design for several areas is named by, and leads to, the first in the areas\' order', async ({ page }) => {
+        // Made later for posters, then for stickers: the stickers come first among the areas.
+        cli('post', 'term', 'set', id, 'stiqon_design_medium', 'textilien', 'messe', 'plakate', 'sticker', '--by=slug');
+
+        try {
+            await page.goto('/design/messestand/');
+
+            const main = page.getByRole('main');
+
+            await expect(main.getByRole('link', { name: 'Sticker ansehen' })).toHaveAttribute('href', /\/sticker\/$/);
+            await expect(main.getByRole('link', { name: 'Sticker', exact: true })).toHaveAttribute('href', /\/design\/\?werbemittel=sticker$/);
+
+            // Listed under each of its areas.
+            for (const medium of ['sticker', 'plakate', 'textilien']) {
+                await page.goto(`/design/?werbemittel=${medium}`);
+                await expect(titles(page).first(), medium).toHaveText('Messestand');
+                await expect(cards(page).first(), medium).toContainText('Sticker');
+            }
+        } finally {
+            cli('post', 'term', 'set', id, 'stiqon_design_medium', 'messe', '--by=slug');
+        }
     });
 });
 
@@ -497,7 +571,7 @@ test.describe('the list without designs to show', () => {
             await expect(cards(page)).toHaveCount(0);
             await expect(page.getByRole('main')).toContainText('Zu dieser Auswahl gibt es noch kein Design.');
             await page.getByRole('main').getByRole('link', { name: 'Alle Designs' }).click();
-            await expect(titles(page)).toHaveCount(5);
+            await expect(titles(page)).toHaveCount(shown.length - 1);
         } finally {
             release(gartenfest);
         }
@@ -518,7 +592,8 @@ test.describe('a design\'s page', () => {
         await expect(main.getByRole('link', { name: 'Sticker', exact: true })).toHaveAttribute('href', /\/design\/\?werbemittel=sticker$/);
         await expect(main.getByRole('link', { name: 'Eröffnung', exact: true })).toHaveAttribute('href', /\/design\/\?anlass=eroeffnung$/);
         await expect(main).toContainText('Ein Strahlenkranz mit Stern');
-        await expect(main.getByRole('link', { name: 'Zu den Stickern' })).toHaveAttribute('href', /\/sticker\/$/);
+        // The way to the area is worded like an area page's button to its related area.
+        await expect(main.getByRole('link', { name: 'Sticker ansehen' })).toHaveAttribute('href', /\/sticker\/$/);
         await expect(main.getByRole('button', { name: 'Als Motiv ausprobieren' })).toBeVisible();
 
         // More designs for stickers – only shown ones; "Kaffeepause" waits for its picture.
@@ -534,10 +609,33 @@ test.describe('a design\'s page', () => {
         expect(await noScroll(page)).toBe(0);
     });
 
-    test('a flyer design leads to the flyers', async ({ page }) => {
-        await page.goto('/design/beispiel-wochenangebot/');
+    for (const [name, area, path] of [['wochenangebot', 'Flyer', 'flyer'], ['sommerkonzert', 'Plakate', 'plakate'], ['eroeffnungsteam', 'Textilien', 'textilien']]) {
+        test(`a design for ${area} leads to that area`, async ({ page }) => {
+            await page.goto(`/design/beispiel-${name}/`);
 
-        await expect(page.getByRole('main').getByRole('link', { name: 'Zu den Flyern' })).toHaveAttribute('href', /\/flyer\/$/);
+            const main = page.getByRole('main');
+
+            await expect(main.getByRole('link', { name: `${area} ansehen` })).toHaveAttribute('href', new RegExp(`/${path}/$`));
+            await expect(main.locator('[x-data="designMotif"]')).toHaveAttribute('data-target', new RegExp(`/${path}/$`));
+            await expect(main.getByRole('link', { name: area, exact: true })).toHaveAttribute('href', new RegExp(`/design/\\?werbemittel=${path}$`));
+        });
+    }
+
+    test('a poster design becomes the motif of the posters', async ({ page }) => {
+        await page.goto('/design/beispiel-sommerkonzert/');
+        await page.getByRole('button', { name: 'Als Motiv ausprobieren' }).click();
+
+        await expect(page).toHaveURL(/\/plakate\/$/);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plakate');
+        await expect(page.getByRole('group', { name: 'Ihr Motiv' })).toContainText('Sommerkonzert');
+
+        // Every poster's drawing shows it, in place of the sample motifs.
+        const cards = page.locator('[data-cards] [data-mockup]');
+        const images = page.locator('[data-cards] [data-motif-image]');
+
+        await expect(images.first()).toBeVisible();
+        expect(await images.count()).toBeGreaterThanOrEqual(await cards.count());
+        expect((await images.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).every((href) => href?.startsWith('blob:'))).toBe(true);
     });
 
     test('"Als Motiv ausprobieren" makes the design the motif, and the area shows it', async ({ page }) => {
@@ -612,7 +710,7 @@ test.describe('a design\'s page', () => {
 
         await page.goto('/design/beispiel-gartenfest/');
         await expect(page.getByRole('button', { name: 'Als Motiv ausprobieren' })).toHaveCount(0);
-        await page.getByRole('main').getByRole('link', { name: 'Zu den Flyern' }).click();
+        await page.getByRole('main').getByRole('link', { name: 'Flyer ansehen' }).click();
         await expect(page).toHaveURL(/\/flyer\/$/);
 
         await context.close();
@@ -680,8 +778,8 @@ test.describe('designs the shop does not show', () => {
     test('the interface counts the occasions of shown designs only', async ({ page }) => {
         const occasions = await (await page.request.get('/wp-json/wp/v2/stiqon_design_occasion')).json();
 
-        // Feier: "Konfetti" and "Gartenfest" – not "Herbstmarkt" and "Kaffeepause".
-        expect(occasions.map((term) => [term.slug, term.count])).toEqual([['eroeffnung', 2], ['feier', 2], ['rabattaktion', 2]]);
+        // Feier: "Konfetti", "Gartenfest" and "Sommerkonzert" – not "Herbstmarkt" and "Kaffeepause".
+        expect(occasions.map((term) => [term.slug, term.count])).toEqual([['eroeffnung', 3], ['feier', 3], ['rabattaktion', 2]]);
     });
 
     test('a released design that loses its release goes', async ({ page }) => {
@@ -692,7 +790,7 @@ test.describe('designs the shop does not show', () => {
         try {
             expect((await page.goto('/design/beispiel-konfetti/')).status()).toBe(404);
             await page.goto('/design/');
-            await expect(titles(page)).toHaveCount(5);
+            await expect(titles(page)).toHaveCount(shown.length - 1);
         } finally {
             release(id);
         }
@@ -720,6 +818,53 @@ test.describe('designs the shop does not show', () => {
         }
 
         expect((await page.goto('/design/beispiel-konfetti/')).status()).toBe(200);
+    });
+});
+
+test.describe('the medium in the administration', () => {
+    test('offers the twelve areas to tick, and nothing else', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'The administration is tested on the desktop.');
+
+        const stray = cli('term', 'create', 'stiqon_design_medium', 'Messe', '--slug=messe', '--porcelain');
+        const id = cli('post', 'create', '--post_type=stiqon_design', '--post_status=draft', '--post_title=Entwurf', '--porcelain');
+
+        cli('post', 'term', 'set', id, 'stiqon_design_medium', 'flyer', 'messe', '--by=slug');
+
+        try {
+            await logInAsAdministrator(page);
+            await page.goto(`/wp-admin/post.php?post=${id}&action=edit`);
+
+            const box = page.locator('#tagsdiv-stiqon_design_medium');
+
+            // A checkbox per area, in the shop's order – no box to type any word into.
+            await expect(box.getByRole('checkbox')).toHaveCount(areas.length);
+            expect(await box.locator('label').allTextContents()).toEqual(areas.map((area) => ` ${area}`));
+            await expect(box.getByRole('textbox')).toHaveCount(0);
+            await expect(box.getByRole('checkbox', { name: 'Flyer' })).toBeChecked();
+            await expect(box).toContainText('Kein Bereich des Shops und deshalb ohne Wirkung: „Messe“.');
+
+            // The hint under the title names the areas.
+            await expect(page.getByText(`– ${areas.slice(0, -1).join(', ')} oder ${areas.at(-1)}.`)).toBeVisible();
+
+            await box.getByRole('checkbox', { name: 'Flyer' }).uncheck();
+            await box.getByRole('checkbox', { name: 'Plakate' }).check();
+            await box.getByRole('checkbox', { name: 'Werbetechnik' }).check();
+            await page.locator('#save-post').click();
+            await expect(page.locator('#message')).toBeVisible();
+
+            expect(cli('post', 'term', 'list', id, 'stiqon_design_medium', '--field=slug').split('\n').sort()).toEqual(['plakate', 'werbetechnik']);
+
+            // Ticking none takes every medium away.
+            await box.getByRole('checkbox', { name: 'Plakate' }).uncheck();
+            await box.getByRole('checkbox', { name: 'Werbetechnik' }).uncheck();
+            await page.locator('#save-post').click();
+            await expect(page.locator('#message')).toBeVisible();
+
+            expect(cli('post', 'term', 'list', id, 'stiqon_design_medium', '--format=count')).toBe('0');
+        } finally {
+            cli('post', 'delete', id, '--force');
+            cli('term', 'delete', 'stiqon_design_medium', stray);
+        }
     });
 });
 

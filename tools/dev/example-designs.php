@@ -1,8 +1,9 @@
 <?php
 /**
- * Example designs for development, tests and previews: six designs across both
- * media (Werbemittel) and three occasions, and two that the shop must not show –
- * one published without its release, one released without its preview image.
+ * Example designs for development, tests and previews: eight designs across four
+ * media (Werbemittel – Sticker, Flyer, Plakate, Textilien, areas of the shop) and
+ * three occasions, and two that the shop must not show – one published without
+ * its release, one released without its preview image.
  *
  *   tools/dev/wp.sh eval-file tools/dev/example-designs.php
  *
@@ -38,7 +39,8 @@ const STIQON_EXAMPLE_DRAWINGS = 'v1';
 // --- Terms -------------------------------------------------------------------------
 
 $terms = [
-    Designs::MEDIUM => ['sticker' => 'Sticker', 'flyer' => 'Flyer'],
+    // The plugin makes a medium for every area the theme names; these are only made where it has not.
+    Designs::MEDIUM => ['sticker' => 'Sticker', 'flyer' => 'Flyer', 'plakate' => 'Plakate', 'textilien' => 'Textilien'],
     Designs::OCCASION => ['eroeffnung' => 'Eröffnung', 'feier' => 'Feier', 'rabattaktion' => 'Rabattaktion'],
 ];
 
@@ -205,6 +207,25 @@ $drawings = [
             imagefilledellipse($image, $x, $y, 140, 140, $paper);
         }
     }],
+    // Rings like sound around a dark circle, on a night-blue sheet – a poster.
+    // Flat colours and few shapes: the picture stays small (the budget of the list).
+    'sommerkonzert' => [1000, 1414, '#14213d', static function (GdImage $image) use ($colour): void {
+        foreach ([[1500, '#ffd84d'], [1260, '#14213d'], [1020, '#ff6b4a'], [780, '#14213d'], [540, '#fff4e0']] as [$size, $fill]) {
+            imagefilledellipse($image, 1000, 1300, $size, $size, $colour($image, $fill));
+        }
+
+        imagefilledellipse($image, 1000, 1300, 300, 300, $colour($image, '#141414'));
+        imagefilledrectangle($image, 0, 2560, 2000, 2828, $colour($image, '#ffd84d'));
+    }],
+    // A round badge with a star and two stripes, for the team's shirts.
+    'eroeffnungsteam' => [1000, 1000, null, static function (GdImage $image) use ($colour, $star): void {
+        imagefilledellipse($image, 1000, 1000, 1840, 1840, $colour($image, '#2fb36d'));
+        imagefilledellipse($image, 1000, 1000, 1560, 1560, $colour($image, '#ffffff'));
+        imagefilledellipse($image, 1000, 1000, 1420, 1420, $colour($image, '#2fb36d'));
+        imagefilledrectangle($image, 300, 1180, 1700, 1260, $colour($image, '#ffffff'));
+        imagefilledrectangle($image, 380, 1330, 1620, 1410, $colour($image, '#ffffff'));
+        imagefilledpolygon($image, $star(1000, 820, 330, 140, 5), $colour($image, '#ffd84d'));
+    }],
     // Leaves – for the design that is published but not released.
     'herbstmarkt' => [1000, 1414, '#fbeee0', static function (GdImage $image) use ($colour, $turned, $sequence): void {
         $next = $sequence(11);
@@ -247,6 +268,9 @@ $designs = [
     ['gartenfest', 'Gartenfest', 'flyer', 'feier', 'Luftballons unter einer Wimpelkette – für das Fest im Hof oder im Verein.', 'gartenfest', true],
     ['prozente', 'Prozente', 'sticker', 'rabattaktion', 'Ein Prozentzeichen auf Blau: auf Ware, Kasse und Tür.', 'prozente', true],
     ['wochenangebot', 'Wochenangebot', 'flyer', 'rabattaktion', 'Ein gelbes Band über dunklem Grund, darüber das Prozentzeichen.', 'wochenangebot', true],
+    // Two of the other areas, so the list offers more than two media.
+    ['sommerkonzert', 'Sommerkonzert', 'plakate', 'feier', 'Ringe wie Klang um einen dunklen Kreis – ein Plakat für Konzert und Hoffest.', 'sommerkonzert', true],
+    ['eroeffnungsteam', 'Eröffnungsteam', 'textilien', 'eroeffnung', 'Ein rundes Abzeichen mit Stern für die Shirts des Teams am ersten Tag.', 'eroeffnungsteam', true],
     // Not shown: published, with its picture, but nobody has released it.
     ['herbstmarkt', 'Herbstmarkt', 'flyer', 'feier', 'Bunte Blätter – noch nicht geprüft.', 'herbstmarkt', false],
     // Not shown: released, but its picture is missing.

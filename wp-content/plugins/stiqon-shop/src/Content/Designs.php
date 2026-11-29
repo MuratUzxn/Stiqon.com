@@ -2,6 +2,7 @@
 
 namespace Stiqon\Shop\Content;
 
+use Stiqon\Shop\Catalog\Areas;
 use WP_Error;
 use WP_Post;
 use WP_Query;
@@ -15,8 +16,8 @@ use WP_Term;
  * "Sites".
  *
  * Each design has a preview image, a medium it is made for ("Werbemittel":
- * sticker or flyer – the terms carry the slugs of the area pages) and an
- * occasion ("Anlass"). They are listed at /design/, filtered by query arguments
+ * one of the shop's areas – Sticker, Flyer, Plakate … –, the terms carry the
+ * slugs of the area pages) and an occasion ("Anlass"). They are listed at /design/, filtered by query arguments
  * (?werbemittel=…&anlass=…) so the filters are plain links, and each has a page
  * of its own at /design/<name>/.
  *
@@ -32,7 +33,10 @@ final class Designs
 
     public const ARCHIVE = 'design';
 
-    /** Werbemittel: the slugs are those of the area pages, "sticker" and "flyer". */
+    /**
+     * Werbemittel: one term per area of the shop (Catalog\Areas::all()), with the
+     * slug of its page. A term that is no area is kept but counts nowhere.
+     */
     public const MEDIUM = 'stiqon_design_medium';
 
     public const OCCASION = 'stiqon_design_occasion';
@@ -66,6 +70,9 @@ final class Designs
 
     private const RULES_OPTION = 'stiqon_shop_design_rules';
 
+    /** Which areas the media were last made for; changes when the theme names others. */
+    private const MEDIA_OPTION = 'stiqon_shop_design_media';
+
     private const NONCE = 'stiqon_design_provenance';
 
     /** @var list<int>|null */
@@ -77,6 +84,7 @@ final class Designs
     public static function register(): void
     {
         add_action('init', [self::class, 'types']);
+        add_action('init', [self::class, 'media'], 11);
         add_action('init', [self::class, 'learnAddresses'], 99);
         add_action('after_setup_theme', [self::class, 'imageSize']);
         add_filter('the_posts', [self::class, 'onlyShown'], 10, 2);
@@ -129,7 +137,7 @@ final class Designs
                 'item_published' => 'Design veröffentlicht.',
                 'item_updated' => 'Design aktualisiert.',
             ],
-            'description' => 'Vorlagen, die Besucher auf Stickern und Flyern ausprobieren.',
+            'description' => 'Vorlagen, die Besucher auf den Produkten des Shops ausprobieren.',
             'public' => true,
             // The shop's search looks through the assortment, not through posts (README "Suche").
             'exclude_from_search' => true,
@@ -167,7 +175,13 @@ final class Designs
             'query_var' => false,
         ];
 
-        register_taxonomy(self::MEDIUM, self::TYPE, $taxonomy('Werbemittel', 'Werbemittel', 'Titelform der Bereichsseite: „Sticker“ oder „Flyer“.'));
+        register_taxonomy(self::MEDIUM, self::TYPE, [
+            // The areas to tick, instead of a box for any word: a medium the shop has no area for leads nowhere.
+            'meta_box_cb' => [self::class, 'mediaBox'],
+            'meta_box_sanitize_cb' => 'taxonomy_meta_box_sanitize_cb_checkboxes',
+            // Quick edit would offer the free box again.
+            'show_in_quick_edit' => false,
+        ] + $taxonomy('Werbemittel', 'Werbemittel', 'Einer der Bereiche des Shops.'));
         register_taxonomy(self::OCCASION, self::TYPE, $taxonomy('Anlässe', 'Anlass', 'Zum Beispiel „Eröffnung“ oder „Feier“.'));
     }
 
@@ -182,6 +196,56 @@ final class Designs
             flush_rewrite_rules(false);
             update_option(self::RULES_OPTION, self::RULES);
         }
+    }
+
+    /**
+     * There is a medium for every area of the shop, named like the area: the
+     * editor offers them to tick. Made once for the areas the theme names, and
+     * again when it names others; a medium that was renamed keeps its name.
+     */
+    public static function media(): void
+    {
+        $areas = Areas::all();
+        $made = md5((string) wp_json_encode($areas));
+
+        if ($areas === [] || get_option(self::MEDIA_OPTION) === $made) {
+            return;
+        }
+
+        foreach ($areas as $slug => $name) {
+            if (! term_exists($slug, self::MEDIUM)) {
+                wp_insert_term($name, self::MEDIUM, ['slug' => $slug]);
+            }
+        }
+
+        update_option(self::MEDIA_OPTION, $made);
+    }
+
+    /**
+     * The terms of a medium that are areas, in the areas' order; others are
+     * left out. Without a theme that names areas, every term counts, in the
+     * order given.
+     *
+     * @param  list<array{slug: string, name: string}>  $terms
+     * @param  array<string, string>  $areas  slug => name, as Catalog\Areas::all()
+     * @return list<array{slug: string, name: string}>
+     */
+    public static function inAreaOrder(array $terms, array $areas): array
+    {
+        if ($areas === []) {
+            return array_values($terms);
+        }
+
+        $bySlug = array_column($terms, null, 'slug');
+        $list = [];
+
+        foreach (array_keys($areas) as $slug) {
+            if (isset($bySlug[$slug])) {
+                $list[] = $bySlug[$slug];
+            }
+        }
+
+        return $list;
     }
 
     /**
@@ -362,8 +426,8 @@ final class Designs
 
     /**
      * Terms of a taxonomy that at least one shown design carries – what the
-     * filters and the explore block offer. Media in the order they were
-     * created (sticker before flyer, as the areas), occasions by name.
+     * filters and the explore block offer. Media only where they are areas, in
+     * the areas' order; occasions by name.
      *
      * @return list<array{slug: string, name: string}>
      */
@@ -382,9 +446,22 @@ final class Designs
             'orderby' => $taxonomy === self::MEDIUM ? 'term_id' : 'name',
         ]);
 
+        $list = self::plain(is_array($terms) ? $terms : []);
+
+        return $taxonomy === self::MEDIUM ? self::inAreaOrder($list, Areas::all()) : $list;
+    }
+
+    /**
+     * Terms as the theme gets them, each once.
+     *
+     * @param  array<int, mixed>  $terms
+     * @return list<array{slug: string, name: string}>
+     */
+    private static function plain(array $terms): array
+    {
         $list = [];
 
-        foreach (is_array($terms) ? $terms : [] as $term) {
+        foreach ($terms as $term) {
             if ($term instanceof WP_Term) {
                 $list[$term->slug] = ['slug' => $term->slug, 'name' => $term->name];
             }
@@ -434,9 +511,10 @@ final class Designs
     {
         $first = static function (string $taxonomy) use ($post): ?array {
             $terms = get_the_terms($post, $taxonomy);
-            $term = is_array($terms) ? reset($terms) : null;
+            $terms = self::plain(is_array($terms) ? $terms : []);
 
-            return $term instanceof WP_Term ? ['slug' => $term->slug, 'name' => $term->name] : null;
+            // Made for several media, a design is named by – and leads to – the first area in the shop's order.
+            return ($taxonomy === self::MEDIUM ? self::inAreaOrder($terms, Areas::all()) : $terms)[0] ?? null;
         };
 
         return [
@@ -452,16 +530,17 @@ final class Designs
     }
 
     /**
-     * Other shown designs for the same medium, newest first.
+     * Other shown designs for the same medium – any of its areas –, newest first.
      *
      * @return list<array>  cards as card() returns them
      */
     public static function beside(int $id, int $limit = 3): array
     {
-        $terms = wp_get_object_terms($id, self::MEDIUM, ['fields' => 'ids']);
+        $terms = wp_get_object_terms($id, self::MEDIUM);
+        $media = array_column(self::inAreaOrder(self::plain(is_array($terms) ? $terms : []), Areas::all()), 'slug');
         $others = array_values(array_diff(self::shownIds(), [$id]));
 
-        if ($others === [] || ! is_array($terms) || $terms === []) {
+        if ($others === [] || $media === []) {
             return [];
         }
 
@@ -472,7 +551,7 @@ final class Designs
             'numberposts' => $limit,
             'orderby' => 'date',
             'order' => 'DESC',
-            'tax_query' => [['taxonomy' => self::MEDIUM, 'terms' => $terms]],
+            'tax_query' => [['taxonomy' => self::MEDIUM, 'field' => 'slug', 'terms' => $media]],
         ]);
 
         self::primeImages($posts);
@@ -743,8 +822,77 @@ final class Designs
 
         echo '<p class="description" style="margin: 12px 0 0">'
             .'Ein Design erscheint im Shop erst, wenn es veröffentlicht ist, ein Vorschaubild hat und dieses Bild unter „Herkunft und Freigabe“ freigegeben ist. Ein neues Vorschaubild braucht eine neue Freigabe. '
-            .'Vorschaubild: rechts unter „Vorschaubild“, als PNG, JPEG oder WebP. Werbemittel: „sticker“ oder „flyer“ – wie die Bereichsseiten. Anlass: frei, etwa „Eröffnung“.'
+            .'Vorschaubild: rechts unter „Vorschaubild“, als PNG, JPEG oder WebP. '
+            .esc_html(self::mediaHint())
+            .' Anlass: frei, etwa „Eröffnung“.'
             .'</p>';
+    }
+
+    /**
+     * What the hint says about the medium: the areas by name, as the box offers them.
+     */
+    public static function mediaHint(): string
+    {
+        $names = array_values(Areas::all());
+
+        if ($names === []) {
+            return 'Werbemittel: wie die Bereichsseiten des Shops.';
+        }
+
+        $last = array_pop($names);
+
+        return sprintf(
+            'Werbemittel: rechts unter „Werbemittel“ den Bereich des Shops ankreuzen, für den das Design gemacht ist – %s. Bei mehreren führt „Als Motiv ausprobieren“ zum ersten in dieser Reihenfolge.',
+            $names === [] ? $last : implode(', ', $names).' oder '.$last,
+        );
+    }
+
+    /**
+     * The box for the medium: one checkbox per area, in the shop's order. A
+     * term the design carries that is no area is named – saving takes it away.
+     */
+    public static function mediaBox(WP_Post $post): void
+    {
+        $areas = Areas::all();
+        $carried = wp_get_object_terms($post->ID, self::MEDIUM);
+        $carried = is_array($carried) ? $carried : [];
+        $chosen = array_map(static fn (WP_Term $term): int => $term->term_id, array_filter($carried, static fn (mixed $term): bool => $term instanceof WP_Term));
+
+        if ($areas === []) {
+            // No theme names the areas: whatever media there are.
+            $terms = get_terms(['taxonomy' => self::MEDIUM, 'hide_empty' => false, 'orderby' => 'term_id']);
+            $offered = array_values(array_filter(is_array($terms) ? $terms : [], static fn (mixed $term): bool => $term instanceof WP_Term));
+        } else {
+            $offered = [];
+
+            foreach (array_keys($areas) as $slug) {
+                $term = get_term_by('slug', $slug, self::MEDIUM);
+
+                if ($term instanceof WP_Term) {
+                    $offered[] = $term;
+                }
+            }
+        }
+
+        // Ticking none and saving takes every medium away; without this field nothing would be sent.
+        echo '<input type="hidden" name="tax_input['.esc_attr(self::MEDIUM).'][]" value="0">';
+        echo '<fieldset><legend class="screen-reader-text">Werbemittel</legend><ul style="margin: 0">';
+
+        foreach ($offered as $term) {
+            echo '<li><label><input type="checkbox" name="tax_input['.esc_attr(self::MEDIUM).'][]" value="'.esc_attr((string) $term->term_id).'"'
+                .checked(in_array($term->term_id, $chosen, true), true, false).'> '.esc_html($term->name).'</label></li>';
+        }
+
+        echo '</ul></fieldset>';
+
+        $strays = array_filter($carried, static fn (mixed $term): bool => $term instanceof WP_Term && $areas !== [] && ! isset($areas[$term->slug]));
+
+        if ($strays !== []) {
+            echo '<p class="description">'.esc_html(sprintf(
+                'Kein Bereich des Shops und deshalb ohne Wirkung: %s. Beim Speichern fällt es weg.',
+                implode(', ', array_map(static fn (WP_Term $term): string => '„'.$term->name.'“', $strays)),
+            )).'</p>';
+        }
     }
 
     public static function metaBox(): void
