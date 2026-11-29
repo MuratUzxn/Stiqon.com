@@ -3,9 +3,9 @@
  * Opens every page: document head, skip link and the header with the two
  * registers of the site – "Design" and "Produkte", as mobbin.com has "Apps" and
  * "Sites" – the search, the motif button, account, cart and the menu for small
- * screens. Below it, on wide screens, the row of the shop's areas. On phones
- * the registers have a row of their own below the bar, and the menu lists the
- * areas under "Produkte".
+ * screens. Below it, on wide screens and on the pages of "Produkte", the row of
+ * the shop's areas. On phones the registers have a row of their own below the
+ * bar, and the menu lists the areas under "Produkte".
  */
 
 defined('ABSPATH') || exit;
@@ -136,20 +136,24 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
         </div>
     </nav>
 
-    <?php // The areas on wide screens, below the registers: one row under the logo that scrolls sideways when the window is too narrow for all of them, and fades out where it goes on. ?>
-    <nav aria-label="Bereiche" class="hidden md:block">
-        <?php // The first word lines up with the logo; the padding above keeps the focus ring inside the scrolling row. ?>
-        <ul class="bleed-row fade-edges -mt-3.5 gap-1 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] lg:-mt-5.5">
-            <?php foreach ($areas as $area) : ?>
-                <li class="shrink-0">
-                    <a
-                        href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
-                        class="<?php echo esc_attr(stiqon_classes([$link, 'underline' => $area['current']])); ?>"
-                    ><?php echo esc_html($area['label']); ?></a>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    </nav>
+    <?php // The areas are what lies within "Produkte": on wide screens they are the register's second row, as the model's "iOS | Web" belong to "Apps". ?>
+    <?php // One row under the logo that scrolls sideways when the window is too narrow for all of them, and fades out where it goes on. ?>
+    <?php // Under "Design" and on pages of no register the first row stands alone. ?>
+    <?php if (stiqon_current_register() === 'produkte') : ?>
+        <nav aria-label="Bereiche" class="hidden md:block">
+            <?php // The first word lines up with the logo; the padding above keeps the focus ring inside the scrolling row. ?>
+            <ul class="bleed-row fade-edges -mt-3.5 gap-1 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] lg:-mt-5.5">
+                <?php foreach ($areas as $area) : ?>
+                    <li class="shrink-0">
+                        <a
+                            href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
+                            class="<?php echo esc_attr(stiqon_classes([$link, 'underline' => $area['current']])); ?>"
+                        ><?php echo esc_html($area['label']); ?></a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </nav>
+    <?php endif; ?>
 </header>
 
 <main id="inhalt" class="flex-1">

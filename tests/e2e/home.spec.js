@@ -42,14 +42,14 @@ test.describe('home page', () => {
         await expect(page).toHaveURL(/\/sticker\/$/);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sticker');
 
-        // The area page marks itself in its switch between the areas …
-        const areas = page.getByRole('navigation', { name: 'Bereiche' });
-
-        await expect(areas.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
-        await expect(areas.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
-
         if (isMobile) {
             await page.locator('header summary').click();
+        } else {
+            // The area marks itself in the row of the areas below the registers …
+            const areas = page.getByRole('navigation', { name: 'Bereiche' });
+
+            await expect(areas.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
+            await expect(areas.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
         }
 
         // … and the header its register. Only one of the two header navigations
