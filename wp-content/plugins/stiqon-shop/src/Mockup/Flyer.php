@@ -76,21 +76,24 @@ final class Flyer implements Kind
     }
 
     /**
-     * Format from the product's name. Whether the paper is drawn as the
-     * stiffer sheet follows from its grammage (see Catalog\Guess::option()).
+     * Format from the product's name or from a chosen option ("DIN A5"); an
+     * option says "DIN lang", as "lang" alone could be anything. Whether the
+     * paper is drawn as the stiffer sheet follows from its grammage (see
+     * Catalog\Guess::option()).
      */
     public static function names(): array
     {
+        $formats = [
+            'quadrat' => 'quadrat|square',
+            'a6' => '\ba ?6\b',
+            'a5' => '\ba ?5\b',
+            'a4' => '\ba ?4\b',
+        ];
+
         return [
-            'form' => [
-                'lang' => 'din ?lang|\bdl\b|lang',
-                'quadrat' => 'quadrat|square',
-                'a6' => '\ba ?6\b',
-                'a5' => '\ba ?5\b',
-                'a4' => '\ba ?4\b',
-            ],
-            'options' => [],
-            'switches' => ['gloss' => ['gl[aä]nz|gloss', 'matt']],
+            'form' => ['lang' => 'din ?lang|\bdl\b|lang'] + $formats,
+            'options' => ['format' => ['lang' => 'din ?lang|\bdl\b'] + $formats],
+            'switches' => ['gloss' => ['(?:hoch|seiden)?gl[aä]nz|gloss', '[a-zäöüß]*matt']],
         ];
     }
 

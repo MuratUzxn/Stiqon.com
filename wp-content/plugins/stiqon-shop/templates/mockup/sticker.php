@@ -72,7 +72,8 @@ $classes = Html::classes([
             </linearGradient>
         <?php endif; ?>
 
-        <?php if ($material === 'kraft') : ?>
+        <?php // Fibres on kraft paper cut to a shape; a contour-cut sticker draws its margin without them. ?>
+        <?php if ($material === 'kraft' && ! $contour) : ?>
             <pattern id="<?php echo esc_attr($uid); ?>-fibre" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
                 <path d="M1 3h3M9 9h4M4 12h2" stroke="#8a6a45" stroke-width="0.3" stroke-opacity="0.2" stroke-linecap="round" />
                 <path d="M9 2h2M0 7h3" stroke="#f0d9ba" stroke-width="0.3" stroke-opacity="0.3" stroke-linecap="round" />

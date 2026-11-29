@@ -115,19 +115,22 @@ final class Leaflet implements Kind
     }
 
     /**
-     * Fold from the product's name. Whether the paper is drawn as the stiffer
-     * sheet follows from its grammage (see Catalog\Guess::option()).
+     * Fold from the product's name or from a chosen option ("Zickzackfalz").
+     * Whether the paper is drawn as the stiffer sheet follows from its
+     * grammage (see Catalog\Guess::option()).
      */
     public static function names(): array
     {
+        $folds = [
+            'wickel' => 'wickel',
+            'zickzack' => 'zickzack|leporello',
+            'einbruch' => 'einbruch|parallel|klapp',
+        ];
+
         return [
-            'form' => [
-                'wickel' => 'wickel',
-                'zickzack' => 'zickzack|leporello',
-                'einbruch' => 'einbruch|parallel|klapp',
-            ],
-            'options' => [],
-            'switches' => ['gloss' => ['gl[aä]nz', 'matt']],
+            'form' => $folds,
+            'options' => ['fold' => $folds],
+            'switches' => ['gloss' => ['(?:hoch|seiden)?gl[aä]nz', '[a-zäöüß]*matt']],
         ];
     }
 

@@ -155,13 +155,14 @@ final class Coaster implements Kind
     /**
      * Shape from the product's name or from a chosen option ("Rund 107 mm",
      * "Eckig 93 × 93 mm"). "Viereckig" is square too, though "eckig" does
-     * not start the word there.
+     * not start the word there, and so is "Rechteckig": a beer mat is drawn
+     * round or square.
      */
     public static function names(): array
     {
         $shapes = [
             'round' => 'rund|kreis|round|circle',
-            'square' => 'eckig|quadrat|viereck|square',
+            'square' => 'eckig|quadrat|viereck|rechteck|square',
         ];
 
         return [

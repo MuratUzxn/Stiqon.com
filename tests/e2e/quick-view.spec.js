@@ -175,20 +175,23 @@ test.describe('quick view', () => {
     });
 
     test('the open quick view has no accessibility violations and no id twice', async ({ page }) => {
-        await page.goto('/sticker/');
-        await shown(page).nth(5).click();
-        await expect(viewer(page)).toBeVisible();
+        // Every kind of drawing names its ids after itself: a sticker, a business card, a shirt, a roll-up.
+        for (const path of ['/sticker/', '/visitenkarten/', '/textilien/', '/werbetechnik/']) {
+            await page.goto(path);
+            await shown(page).nth(1).click();
+            await expect(viewer(page)).toBeVisible();
 
-        expect(await accessibilityViolations(page)).toEqual([]);
+            expect(await accessibilityViolations(page), path).toEqual([]);
 
-        // The drawing is a copy of the card's; its ids must not collide with the original's.
-        const twice = await page.evaluate(() => {
-            const seen = new Set();
+            // The drawing is a copy of the card's; its ids must not collide with the original's.
+            const twice = await page.evaluate(() => {
+                const seen = new Set();
 
-            return [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => seen.size === seen.add(id).size);
-        });
+                return [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => seen.size === seen.add(id).size);
+            });
 
-        expect(twice).toEqual([]);
+            expect(twice, path).toEqual([]);
+        }
     });
 });
 

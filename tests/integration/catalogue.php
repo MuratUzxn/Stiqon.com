@@ -33,6 +33,16 @@ foreach (stiqon_area_definitions() as $slug => $area) {
     $expect($category instanceof WP_Term && $category->count > 0, "The area {$slug} has no category with products.");
     $expect(isset($assortment['areas'][$slug]), "The example assortment does not know the area {$slug}.");
     $expect(Kinds::has($area['drawing']['type']), "The area {$slug} stands for itself with a drawing of the unknown kind {$area['drawing']['type']}.");
+
+    // The drawing stands in for the area's photo, so it is drawn here even where the photo is
+    // there: a wrong value would otherwise surface only on the day a photo goes missing.
+    try {
+        $drawn = str_contains(stiqon_mockup($area['drawing']['type'], $area['drawing']['spec']), 'data-mockup="'.$area['drawing']['type'].'"') ? null : 'nothing is drawn';
+    } catch (InvalidArgumentException $exception) {
+        $drawn = $exception->getMessage();
+    }
+
+    $expect($drawn === null, "The area {$slug} cannot be drawn for itself: {$drawn}");
 }
 
 /** What a drawing shows: without the ids that only make it unique on its page, and without its name for screen readers. */

@@ -138,19 +138,30 @@ final class Calendar implements Kind
     }
 
     /**
-     * The kind of calendar from the product's name. Checked in this order: a
-     * "Wandplaner" is a planner, not a wall calendar, and a calendar that
-     * names neither desk nor planner hangs on the wall ("Streifenkalender").
+     * The kind of calendar from the product's name or from a chosen option
+     * ("Tischkalender"). Checked in this order: a "Wandplaner" is a planner,
+     * not a wall calendar, and a calendar that names neither desk nor planner
+     * hangs on the wall ("Streifenkalender"). An option has to name the kind
+     * itself: "13 Monatsblätter" is no wall calendar, and a "Jahreszahl" no
+     * planner.
      */
     public static function names(): array
     {
+        $desk = '(?:schreib)?tisch|aufstell';
+
         return [
             'form' => [
-                'desk' => 'tisch|aufstell',
+                'desk' => $desk,
                 'planner' => '[a-zäöüß]*planer|jahres',
                 'wall' => 'wand|monat|[a-zäöüß]*kalender',
             ],
-            'options' => [],
+            'options' => [
+                'variant' => [
+                    'desk' => $desk,
+                    'planner' => '[a-zäöüß]*planer',
+                    'wall' => 'wand|[a-zäöüß]*kalender',
+                ],
+            ],
             'switches' => [],
         ];
     }

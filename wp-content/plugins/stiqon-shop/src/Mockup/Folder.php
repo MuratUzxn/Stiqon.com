@@ -91,16 +91,21 @@ final class Folder implements Kind
     /**
      * Every folder takes A4 sheets, so a name that says "Mappe" is enough for
      * the format. Whether the cover shines follows from its finish: a gloss
-     * laminate or cellophane does, a matt laminate or none does not.
+     * laminate or cellophane does, a matt laminate or none does not. "Ohne"
+     * says so only with the finish: "ohne Visitenkartenschlitz" says nothing
+     * about the cover.
      */
     public static function names(): array
     {
         return [
             'form' => [
-                'a4' => 'a ?4|[a-zäöüß]*mappe',
+                'a4' => 'a ?4(?!\d)|[a-zäöüß]*mappe',
             ],
             'options' => [],
-            'switches' => ['gloss' => ['gl[aä]nz|cellophan', 'matt|ohne']],
+            'switches' => ['gloss' => [
+                '(?:hoch|seiden)?gl[aä]nz|(?<!ohne )cellophan',
+                '[a-zäöüß]*matt|ohne (?:vered|cellophan|lack)',
+            ]],
         ];
     }
 

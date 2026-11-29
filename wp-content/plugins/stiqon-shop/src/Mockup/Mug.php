@@ -31,8 +31,8 @@ final class Mug implements Kind
 
     public const COLORS = ['white', 'black'];
 
-    /** The colours by their German names, for the description. */
-    public const COLOR_NAMES = ['white' => 'Weiß', 'black' => 'Schwarz'];
+    /** The colours by their German names, for the description: adjectives, as "T-Shirt, schwarz". */
+    public const COLOR_NAMES = ['white' => 'weiß', 'black' => 'schwarz'];
 
     /** How far the viewer looks down onto the mug: the rim's height as a share of its width. */
     public const VIEW = 0.19;
@@ -186,8 +186,9 @@ final class Mug implements Kind
     }
 
     /**
-     * Style from the product's name, colour from the chosen option. Enamel is
-     * asked first: an "Emaillebecher" is a "Becher" as well.
+     * Style from the product's name, colour from the chosen option, also where
+     * it ends a longer word ("Mattschwarz"). Enamel is asked first: an
+     * "Emaillebecher" is a "Becher" as well.
      */
     public static function names(): array
     {
@@ -198,8 +199,8 @@ final class Mug implements Kind
             ],
             'options' => [
                 'color' => [
-                    'white' => 'wei[sß]|white',
-                    'black' => 'schwarz|black',
+                    'white' => '[a-zäöüß]*(?<!sch)weiß|white',
+                    'black' => '[a-zäöüß]*schwarz|black',
                 ],
             ],
             'switches' => [],

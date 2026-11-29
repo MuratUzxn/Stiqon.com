@@ -12,6 +12,11 @@ defined('ABSPATH') || exit;
 $areas = [];
 
 foreach (stiqon_area_definitions() as $slug => $area) {
+    // An area without its page yet (the administration says so) has nothing to lead to.
+    if (! stiqon_page_published($slug)) {
+        continue;
+    }
+
     $photo = $area['photo'] ?? null;
 
     // A picture that is not there (yet) is replaced by the drawing.
@@ -19,14 +24,13 @@ foreach (stiqon_area_definitions() as $slug => $area) {
         $photo = null;
     }
 
-    $category = get_term_by('slug', $slug, 'product_cat');
-
     $areas[] = [
         'name' => $area['label'],
         'url' => stiqon_page_url($slug),
         'photo' => $photo,
         'drawing' => $area['drawing'],
-        'products' => $category instanceof WP_Term ? (int) $category->count : 0,
+        // What the area's page lists: a category's own count also holds hidden products.
+        'products' => stiqon_area_count($slug),
     ];
 }
 
@@ -58,7 +62,8 @@ $enquiry = $email !== '' && is_email($email) ? 'mailto:'.antispambot($email).'?s
                         </div>
                     <?php endif; ?>
                 </div>
-                <p class="mt-3 flex flex-wrap items-baseline justify-between gap-x-2 px-1">
+                <?php // The count under the name: beside it, long names pushed it onto a line of its own on phones, short ones did not. ?>
+                <p class="mt-3 flex flex-col px-1">
                     <?php // The name is the link, stretched over the whole tile. ?>
                     <a href="<?php echo esc_url($area['url']); ?>" class="text-heading rounded-sm after:absolute after:inset-0"><?php echo esc_html($area['name']); ?></a>
                     <span class="text-label text-muted"><?php echo esc_html(match ($area['products']) {

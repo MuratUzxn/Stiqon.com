@@ -5,6 +5,7 @@ namespace Stiqon\Shop\Admin;
 use Stiqon\Shop\Catalog\Guess;
 use Stiqon\Shop\Catalog\ProductView;
 use Stiqon\Shop\Catalog\Spec;
+use Stiqon\Shop\Catalog\SupplierCatalogue;
 use Stiqon\Shop\Mockup\Kinds;
 use Stiqon\Shop\Mockup\Sticker;
 use WC_Product;
@@ -87,8 +88,7 @@ final class ProductPreview
         // phpcs:enable
 
         $stored = $product->get_meta(ProductView::META);
-        $kept = array_diff_key(is_array($stored) ? $stored : [], array_flip(self::decided()));
-        $chosen = self::chosen($sent, $product->get_name(), self::categories($product)) + $kept;
+        $chosen = self::saved($sent, self::name($product), self::categories($product), is_array($stored) ? $stored : []);
 
         if ($chosen === []) {
             $product->delete_meta_data(ProductView::META);
@@ -97,12 +97,41 @@ final class ProductPreview
         }
     }
 
+    /**
+     * What is stored for a product once the tab is saved: what its fields
+     * chose (see chosen()), and whatever else was stored for the drawing. The
+     * tab decides the kind, the motif and the form – of the kind the product
+     * was drawn as and of the kind it is saved as. Anything else stays: a
+     * card's fold, for which the tab has no field, is not the leaflet's form
+     * that happens to be called "fold" too.
+     *
+     * @param  array<string, string>  $sent  as for chosen()
+     * @param  list<string>  $categories  names of the product's categories
+     * @param  array<string, mixed>  $stored  what was stored for the drawing until now
+     * @return array<string, mixed>
+     */
+    public static function saved(array $sent, string $name, array $categories, array $stored): array
+    {
+        $chosen = self::chosen($sent, $name, $categories);
+        $guessed = Guess::type($name, ...$categories);
+        $was = is_string($stored['type'] ?? null) && Kinds::has($stored['type']) ? $stored['type'] : $guessed;
+        $is = $chosen['type'] ?? $guessed;
+
+        $decided = ['type', 'motif'];
+
+        foreach (array_filter([$was, $is]) as $kind) {
+            $decided[] = Kinds::of($kind)::form()['key'];
+        }
+
+        return $chosen + array_diff_key($stored, array_flip($decided));
+    }
+
     public static function panel(): void
     {
         global $product_object;
 
         $product = $product_object instanceof WC_Product ? $product_object : new WC_Product();
-        $name = $product->get_name('edit');
+        $name = self::name($product, 'edit');
         $stored = $product->get_meta(ProductView::META);
         $stored = is_array($stored) ? $stored : [];
 
@@ -252,16 +281,6 @@ final class ProductPreview
     }
 
     /**
-     * What the fields of the tab decide; anything else stored for the drawing is left alone.
-     *
-     * @return list<string>
-     */
-    private static function decided(): array
-    {
-        return array_values(array_unique(['type', 'motif', ...array_map(static fn (string $type): string => Kinds::of($type)::form()['key'], Kinds::types())]));
-    }
-
-    /**
      * A motif's name in the field. "(Kontur)" says that a sticker with this
      * motif is cut along its outline – on every other kind it is just a picture.
      */
@@ -272,6 +291,15 @@ final class ProductPreview
         }
 
         return ['eroeffnung' => 'Eröffnung', 'cafe' => 'Café'][$motif] ?? ucfirst($motif);
+    }
+
+    /**
+     * The name the drawing is read from: a supplier's draft without the
+     * supplier's name (see Catalog\SupplierCatalogue::name()).
+     */
+    private static function name(WC_Product $product, string $context = 'view'): string
+    {
+        return SupplierCatalogue::name($product->get_name($context), (string) $product->get_meta(SupplierCatalogue::PROVIDER_META));
     }
 
     /**

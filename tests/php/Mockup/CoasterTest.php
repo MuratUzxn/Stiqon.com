@@ -315,6 +315,8 @@ final class CoasterTest extends TestCase
         $this->assertSame(['shape' => 'round'], Guess::option('coaster', 'Rund 107 mm'));
         $this->assertSame(['shape' => 'square'], Guess::option('coaster', 'Eckig 93 × 93 mm'));
         $this->assertSame([], Guess::option('coaster', '500 Stück'));
+        // A beer mat is drawn round or square: a rectangle is the square one.
+        $this->assertSame(['shape' => 'square'], Guess::option('coaster', 'Rechteckig 110 × 90 mm'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void
@@ -352,12 +354,14 @@ final class CoasterTest extends TestCase
         $shapes = ['rund-107' => 'round', 'eckig-93' => 'square'];
 
         $this->assertNotEmpty($mats);
+        $this->assertSame('Zuschnitt', $assortment['attributes']['zuschnitt'][0]);
 
         foreach ($mats as $product) {
             $this->assertSame('coaster', Guess::type($product['name']), $product['name']);
 
-            foreach ($product['offers']['format'] as $format) {
-                $options = [['name' => $terms['format'][$format]], ['name' => $terms['auflage'][$product['offers']['auflage'][0]]]];
+            // A beer mat is offered by the shape it is cut to, not by a format.
+            foreach ($product['offers']['zuschnitt'] as $format) {
+                $options = [['name' => $terms['zuschnitt'][$format]], ['name' => $terms['auflage'][$product['offers']['auflage'][0]]]];
                 $resolved = Spec::resolve(['name' => $product['name'], 'stored' => $product['drawing']], $options);
                 $what = "{$product['name']}, {$format}";
 

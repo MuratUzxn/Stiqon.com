@@ -41,7 +41,7 @@ $count = $shown === $total ? sprintf('%d Ausführungen', $total) : sprintf('%d v
             <li aria-current="page" class="text-ink"><?php echo esc_html($args['name']); ?></li>
         </ol>
     </nav>
-    <h1 class="text-display mt-4"><?php echo esc_html($args['name']); ?></h1>
+    <h1 class="text-display mt-4 hyphens-auto wrap-break-word"><?php echo esc_html($args['name']); ?></h1>
     <p class="text-lead mx-auto mt-6 max-w-xl text-muted"><?php echo esc_html($args['lead']); ?></p>
     <div class="mt-8 flex flex-wrap items-center justify-center gap-2">
         <?php echo stiqon_motif_button('Motiv wählen'); ?>
@@ -72,7 +72,8 @@ $count = $shown === $total ? sprintf('%d Ausführungen', $total) : sprintf('%d v
 
             <?php if ($axis !== null) : ?>
                 <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="<?php echo esc_attr('Nach '.$axis['label'].' filtern'); ?>">
-                    <?php echo stiqon_chip('Jedes '.$axis['label'], ['href' => $with('option', ''), 'active' => $selection['option'] === null, 'attributes' => ['data-filter' => 'option', 'data-value' => '', 'x-on:click' => 'choose']]); ?>
+                    <?php // "Jedes Material" was right for neuter labels only: "Jedes Farbe", "Jedes Größe". ?>
+                    <?php echo stiqon_chip($axis['label'].': alle', ['href' => $with('option', ''), 'active' => $selection['option'] === null, 'attributes' => ['data-filter' => 'option', 'data-value' => '', 'x-on:click' => 'choose']]); ?>
                     <?php foreach ($axis['options'] as $option) : ?>
                         <?php echo stiqon_chip($option['name'], ['href' => $with('option', $option['slug']), 'active' => $selection['option'] === $option['slug'], 'attributes' => ['data-filter' => 'option', 'data-value' => $option['slug'], 'x-on:click' => 'choose']]); ?>
                     <?php endforeach; ?>

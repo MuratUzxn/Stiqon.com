@@ -185,8 +185,8 @@ $tone = [
 
         <?php
         // The samples are printed straight onto the cloth, without a ground of
-        // their own: in dark ink on white and grey cloth, in light ink on black
-        // and navy (Shirt::motifVars()). A visitor's logo gets no backing either,
+        // their own: in dark ink on white cloth, in deep ink on grey melange, in
+        // light ink on black and navy (Shirt::motifVars()). A visitor's logo gets no backing either,
         // so the cloth shows where it is transparent. The ink lets a little of
         // the cloth through.
         Template::output('mockup/parts/motif', [

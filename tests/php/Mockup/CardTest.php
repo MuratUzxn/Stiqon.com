@@ -136,14 +136,18 @@ final class CardTest extends TestCase
         $this->assertSame('Postkarte DIN A6', Card::fromArray(['format' => 'postkarte'])->describe());
         $this->assertSame('Quadratische Karte', Card::fromArray(['format' => 'quadrat'])->describe());
         $this->assertSame('Karte DIN lang', Card::fromArray(['format' => 'lang'])->describe());
-        $this->assertSame('Klappkarte, Postkarte DIN A6', Card::fromArray(['format' => 'postkarte', 'fold' => true])->describe());
+        // A folded card is named as the shop names it, not as "Klappkarte, Visitenkarte".
+        $this->assertSame('Klappkarte DIN A6', Card::fromArray(['format' => 'postkarte', 'fold' => true])->describe());
+        $this->assertSame('Klappvisitenkarte', Card::fromArray(['fold' => true])->describe());
+        $this->assertSame('Klappkarte DIN lang', Card::fromArray(['format' => 'lang', 'fold' => true])->describe());
+        $this->assertSame('Klappvisitenkarte mit Goldprägung', Card::fromArray(['fold' => true, 'finish' => 'gold'])->describe());
         $this->assertSame('Visitenkarte, Stapel', Card::fromArray(['stack' => true])->describe());
         $this->assertSame('Visitenkarte mit Goldprägung', Card::fromArray(['finish' => 'gold'])->describe());
         $this->assertSame('Visitenkarte mit Silberprägung', Card::fromArray(['finish' => 'silver'])->describe());
         $this->assertSame('Karte DIN lang mit Soft-Touch-Folie, Stapel', Card::fromArray(['format' => 'lang', 'finish' => 'softtouch', 'stack' => true])->describe());
         $this->assertSame('Unsere Karte', Card::fromArray(['label' => 'Unsere Karte', 'finish' => 'gold'])->describe());
 
-        $this->assertStringContainsString('aria-label="Klappkarte, Quadratische Karte"', stiqon_mockup('card', ['format' => 'quadrat', 'fold' => true]));
+        $this->assertStringContainsString('aria-label="Quadratische Klappkarte"', stiqon_mockup('card', ['format' => 'quadrat', 'fold' => true]));
         $this->assertStringContainsString('aria-label="Ihr Logo &amp; mehr"', stiqon_mockup('card', ['label' => 'Ihr Logo & mehr']));
     }
 
@@ -308,6 +312,15 @@ final class CardTest extends TestCase
             'Einladungskarten DIN lang' => 'lang',
             'Grußkarten' => 'postkarte',
             'Karten A6' => 'postkarte',
+            // Any card is a postcard, unless it is one of the cards in a business card's size.
+            'Weihnachtskarten' => 'postkarte',
+            'Dankeskarten' => 'postkarte',
+            'Glückwunschkarten' => 'postkarte',
+            'Hochzeitskarten' => 'postkarte',
+            'Speisekarten' => 'postkarte',
+            'Bonuskarten' => 'visitenkarte',
+            'Stempelkarten' => 'visitenkarte',
+            'Terminkarten' => 'visitenkarte',
         ] as $name => $format) {
             $this->assertSame('card', Guess::type($name), $name);
             $this->assertSame(['format' => $format], Guess::product('card', $name), $name);
@@ -325,6 +338,18 @@ final class CardTest extends TestCase
         $this->assertSame(['finish' => 'plain'], Guess::option('card', 'ohne Veredelung'));
         $this->assertSame(['fold' => true], Guess::option('card', 'Klappkarte'));
         $this->assertSame([], Guess::option('card', '4/4-farbig'));
+        // "ohne" names no finish unless it says which.
+        $this->assertSame([], Guess::option('card', 'ohne Abrundung'));
+        $this->assertSame([], Guess::option('card', 'ohne Druck'));
+        $this->assertSame(['finish' => 'plain'], Guess::option('card', 'ohne Veredlung'));
+        $this->assertSame(['gloss' => true], Guess::option('card', '300 g Bilderdruck hochglänzend'));
+        $this->assertSame(['gloss' => false], Guess::option('card', '300 g Bilderdruck seidenmatt'));
+        // An option may name the format.
+        $this->assertSame(['format' => 'lang'], Guess::option('card', 'DIN lang'));
+        $this->assertSame(['format' => 'quadrat'], Guess::option('card', 'Quadratisch 148 × 148 mm'));
+        $this->assertSame(['format' => 'postkarte'], Guess::option('card', 'DIN A6'));
+        $this->assertSame(['format' => 'visitenkarte'], Guess::option('card', '85 × 55 mm'));
+        $this->assertSame([], Guess::option('card', 'Lange Lieferzeit'));
     }
 
     public function test_a_product_and_its_options_resolve_to_a_drawing(): void
@@ -337,6 +362,11 @@ final class CardTest extends TestCase
         $this->assertFalse($resolved['spec']['gloss']);
         $this->assertContains($resolved['spec']['motif'], Card::motifs());
         $this->assertWellFormed(Kinds::draw('card', $resolved['spec'] + ['label' => 'Visitenkarten mit Goldprägung']), 'resolved product');
+
+        // A later "ohne" in another option leaves the foil, a format option the format.
+        $this->assertSame('gold', Spec::resolve(['name' => 'Visitenkarten'], [['name' => 'Heißfolienprägung Gold'], ['name' => 'ohne Abrundung']])['spec']['finish']);
+        $this->assertSame('softtouch', Spec::resolve(['name' => 'Visitenkarten'], [['name' => 'Soft-Touch-Folie'], ['name' => 'ohne Druck']])['spec']['finish']);
+        $this->assertSame('lang', Spec::resolve(['name' => 'Postkarten'], [['name' => 'DIN lang']])['spec']['format']);
     }
 
     private function assertInBox(float $x, float $y, string $what): void

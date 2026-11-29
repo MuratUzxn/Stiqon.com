@@ -59,6 +59,8 @@ test.describe('products of the new kinds', () => {
         await expect(shownView(page)).toHaveAttribute('data-view', 'schwarz');
         await expect(shownView(page).getByRole('img', { name: 'T-Shirts, Schwarz' })).toBeVisible();
         await expect(shownView(page).locator('svg[data-mockup="shirt"]')).toHaveCount(1);
+        // Black cloth, not white.
+        expect(await shownView(page).locator('svg[data-mockup="shirt"] [fill="#1f1f1f"]').count()).toBeGreaterThan(0);
 
         await page.getByRole('button', { name: 'In den Warenkorb' }).click();
         await expect(page.getByText('wurde Ihrem Warenkorb hinzugefügt')).toBeVisible();
@@ -67,10 +69,10 @@ test.describe('products of the new kinds', () => {
 
         const row = page.locator('.woocommerce-cart-form .cart_item').filter({ hasText: 'T-Shirts' });
 
-        await expect(row.locator('.product-name')).toContainText('Schwarz');
-        await expect(row.locator('.product-name')).toContainText('L');
-        await expect(row.locator('.product-name')).toContainText('10 Stück');
+        // The chosen values themselves: the cell also holds the delivery time, which has an "L" of its own.
+        await expect(row.locator('.product-name dl.variation dd')).toHaveText(['Schwarz', 'L', '10 Stück']);
         await expect(row.locator('.product-thumbnail svg[data-mockup="shirt"]')).toBeVisible();
+        expect(await row.locator('.product-thumbnail svg[data-mockup="shirt"] [fill="#1f1f1f"]').count()).toBeGreaterThan(0);
     });
 
     test('business cards switch their drawing with the paper, and a search finds them', async ({ page }) => {

@@ -277,6 +277,9 @@ final class ToteTest extends TestCase
         $this->assertSame(['handles' => 'long'], Guess::option('tote', 'Lange Henkel'));
         $this->assertSame(['handles' => 'short'], Guess::option('tote', 'Kurze Henkel'));
         $this->assertSame([], Guess::option('tote', '100 Stück'));
+        // A colour may end a longer word.
+        $this->assertSame(['color' => 'black'], Guess::option('tote', 'Tiefschwarz'));
+        $this->assertSame(['color' => 'white'], Guess::option('tote', 'Reinweiß'));
     }
 
     public function test_whatever_is_resolved_can_be_drawn(): void

@@ -29,7 +29,7 @@ $cy = $y + ($h + $dy) / 2;
 
 // Strip and ruling keep their size in millimetres; $mm turns millimetres into the sheet's units.
 $mm = $mockup->unitsPerMillimetre();
-$strip = 7 * $mm;
+$strip = round(7 * $mm, 2);
 $logo = 25;
 $header = $strip + 5 + $logo + 5;
 $bottom = 141.4 - 6 * $mm;
@@ -62,7 +62,7 @@ if ($ruling === 'grid') {
 
 // Sheets underneath, from the board at the back to the sheet just under the top one.
 $layers = [[1.0, '#b6afa2'], [0.8, '#e8e6e0'], [0.6, '#eeede8'], [0.4, '#f3f2ee'], [0.2, '#f8f7f4']];
-$band = $strip * $w / 100;
+$band = round($strip * $w / 100, 2);
 ?>
 <svg
     viewBox="0 0 120 120"

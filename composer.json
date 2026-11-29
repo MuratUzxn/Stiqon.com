@@ -1,6 +1,6 @@
 {
     "name": "stiqon/shop",
-    "description": "Stiqon: WordPress theme and plugin for the sticker and flyer shop. Composer only provides the tools for the unit tests; nothing here is needed to run the shop.",
+    "description": "Stiqon: WordPress theme and plugin for the shop of printed advertising material. Composer only provides the tools for the unit tests; nothing here is needed to run the shop.",
     "type": "project",
     "license": "proprietary",
     "require": {

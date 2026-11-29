@@ -23,12 +23,14 @@ final class Svg
     }
 
     /**
-     * A box for the printed surface (see templates/mockup/parts/motif.php).
+     * A box for the printed surface (see templates/mockup/parts/motif.php),
+     * to a hundredth: a box worked out in millimetres would otherwise reach
+     * the markup with a dozen decimals.
      *
      * @return array{x: float, y: float, width: float, height: float}
      */
     public static function box(float $x, float $y, float $width, float $height): array
     {
-        return ['x' => $x, 'y' => $y, 'width' => $width, 'height' => $height];
+        return ['x' => round($x, 2), 'y' => round($y, 2), 'width' => round($width, 2), 'height' => round($height, 2)];
     }
 }

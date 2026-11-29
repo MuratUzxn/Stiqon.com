@@ -95,9 +95,9 @@ final class Notepad implements Kind
     public static function names(): array
     {
         $formats = [
-            'a5' => 'a ?5',
-            'a6' => 'a ?6',
-            'a4' => 'a ?4',
+            'a5' => 'a ?5(?!\d)',
+            'a6' => 'a ?6(?!\d)',
+            'a4' => 'a ?4(?!\d)',
         ];
 
         return [

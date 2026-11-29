@@ -35,8 +35,8 @@ final class Bottle implements Kind
 
     public const COLORS = ['silver', 'black', 'white'];
 
-    /** The colours by their German names, for the description. */
-    public const COLOR_NAMES = ['silver' => 'Silber', 'black' => 'Schwarz', 'white' => 'Weiß'];
+    /** The colours by their German names, for the description: adjectives, as "T-Shirt, schwarz". */
+    public const COLOR_NAMES = ['silver' => 'silber', 'black' => 'schwarz', 'white' => 'weiß'];
 
     /** The screw cap: the same on every size. */
     public const CAP = ['width' => 18.4, 'height' => 11.2];
@@ -184,8 +184,9 @@ final class Bottle implements Kind
     /**
      * Size from the product's name or from a chosen option ("500 ml",
      * "0,75 l"), not from a larger volume that ends in the same digits
-     * ("1500 ml"). Colour from the option. Black and white are asked first:
-     * a black bottle is of stainless steel as well ("Edelstahlflasche, schwarz").
+     * ("1500 ml"). Colour from the option, also where it ends a longer word
+     * ("Mattschwarz"). Black and white are asked first: a black bottle is of
+     * stainless steel as well ("Edelstahlflasche, schwarz").
      */
     public static function names(): array
     {
@@ -199,8 +200,8 @@ final class Bottle implements Kind
             'options' => [
                 'size' => $sizes,
                 'color' => [
-                    'black' => 'schwarz|black',
-                    'white' => 'wei[sß]|white',
+                    'black' => '[a-zäöüß]*schwarz|black',
+                    'white' => '[a-zäöüß]*(?<!sch)weiß|white',
                     'silver' => 'silber|silver|edelstahl|alu|stainless',
                 ],
             ],

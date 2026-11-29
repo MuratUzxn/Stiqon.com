@@ -43,7 +43,9 @@ interface Kind
      * How the names of products and of their options say what the drawing
      * looks like (see Catalog\Guess). Patterns are regular expressions without
      * delimiters, matched case-insensitively at the start of a word: "rund"
-     * finds "Runde", not "abgerundet". The first value whose pattern matches wins.
+     * finds "Runde", not "abgerundet". An umlaut in a pattern also finds it
+     * written out: "gl[aä]nz" finds "glaenzend", "weiß" finds "Weiss". The
+     * first value whose pattern matches wins.
      *
      *   form:     value of the form key => pattern in the product's name
      *   options:  key => (value => pattern) in the name of a chosen option

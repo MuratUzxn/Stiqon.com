@@ -56,6 +56,26 @@ $expect(array_column($found['areas'], 'name') === ['Flyer'] && count($found['car
 $found = Index::find('sticker', 3);
 $expect($found['total'] === 6 && count($found['areas']) + count($found['cards']) === 3, 'A limit of 3 does not cut the list but keep the total.');
 
+// Every value a product is sold in finds it, not only those its cards show: a size, a model, a quantity, a format.
+foreach (['t-shirt xl' => 'T-Shirts', 'roll-up premium' => 'Roll-ups', 'tassen 36' => 'Tassen', 'kalender a3' => 'Wandkalender'] as $query => $name) {
+    $found = Index::find($query, 48);
+    $expect(($names($found)[0] ?? null) === $name, "\"{$query}\" does not find {$name} first: ".implode('; ', $names($found)));
+}
+
+// A value its cards show names the card, and the product is not listed beside it.
+$found = Index::find('plakat a1', 48);
+$expect($names($found) === ['Plakate · DIN A1', 'Poster auf Fotopapier · DIN A1', 'Kundenstopper · DIN A1'], '"plakat a1" finds: '.implode('; ', $names($found)));
+
+// A variant is not found by the other values of its option: holographic foil is no transparent foil.
+$found = Index::find('holografische folie', 48);
+$expect(count($found['cards']) === 5 && array_unique(array_column($found['cards'], 'subtitle')) === ['Holografische Folie'], '"holografische folie" finds: '.implode('; ', $names($found)));
+
+// Business cards on matt and on glossy paper, not the business cards a third time for the sentence
+// about them; and the posters, whose paper is one of their options but not what their cards show.
+$found = Index::find('bilderdruck', 48);
+$products = array_column(array_filter($found['cards'], static fn (array $card): bool => $card['option'] === null), 'slug');
+$expect($products === ['plakate'], '"bilderdruck" finds these products, not one of their variants: '.implode(', ', $products));
+
 // The entries are kept, and gathered again when a product changes.
 $product = wc_get_product(wc_get_product_id_by_sku('beispiel-runde-sticker'));
 $name = $product->get_name();

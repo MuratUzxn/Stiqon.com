@@ -80,16 +80,17 @@ return [
             '200x100' => '200 × 100 cm',
             '300x100' => '300 × 100 cm',
             '400x100' => '400 × 100 cm',
+        ]],
+        // What a box or bag holds, a bottle holds and a beer mat is cut to is no format.
+        'verpackungsgroesse' => ['Größe', [
             's' => 'S (25 × 18 × 10 cm)',
             'm' => 'M (35 × 25 × 15 cm)',
             'l' => 'L (45 × 35 × 20 cm)',
             'klein' => 'Klein (24 × 10 × 32 cm)',
             'gross' => 'Groß (32 × 12 × 41 cm)',
-            '500-ml' => '500 ml',
-            '750-ml' => '750 ml',
-            'rund-107' => 'Rund 107 mm',
-            'eckig-93' => 'Eckig 93 × 93 mm',
         ]],
+        'fuellmenge' => ['Füllmenge', ['500-ml' => '500 ml', '750-ml' => '750 ml']],
+        'zuschnitt' => ['Zuschnitt', ['rund-107' => 'Rund 107 mm', 'eckig-93' => 'Eckig 93 × 93 mm']],
         'umfang' => ['Umfang', ['8-seiten' => '8 Seiten', '12-seiten' => '12 Seiten', '16-seiten' => '16 Seiten', '24-seiten' => '24 Seiten', '48-seiten' => '48 Seiten', '64-seiten' => '64 Seiten', '96-seiten' => '96 Seiten']],
         'blatt' => ['Blattzahl', ['25-blatt' => '25 Blatt', '50-blatt' => '50 Blatt']],
         'fenster' => ['Fenster', ['mit-fenster' => 'mit Fenster', 'ohne-fenster' => 'ohne Fenster']],
@@ -248,11 +249,11 @@ return [
 
             // --- Verpackungen -----------------------------------------------------------
             ['area' => 'verpackungen', 'slug' => 'versandkartons', 'name' => 'Versandkartons', 'summary' => 'Wellpappe mit Ihrem Logo – in drei Größen.', 'description' => 'Einwellige Wellpappe, außen einfarbig oder farbig bedruckt, flach geliefert.',
-                'drawing' => ['type' => 'box', 'motif' => 'siegel'], 'offers' => ['farbe' => ['braun', 'weiss'], 'format' => ['s', 'm', 'l'], 'auflage' => ['50', '100', '250', '500']],
-                'price' => ['base' => ['50' => 89.0, '100' => 139.0, '250' => 289.0, '500' => 489.0], 'by' => ['farbe' => ['braun' => 1.0, 'weiss' => 1.15], 'format' => ['s' => 1.0, 'm' => 1.35, 'l' => 1.8]]]],
+                'drawing' => ['type' => 'box', 'motif' => 'siegel'], 'offers' => ['farbe' => ['braun', 'weiss'], 'verpackungsgroesse' => ['s', 'm', 'l'], 'auflage' => ['50', '100', '250', '500']],
+                'price' => ['base' => ['50' => 89.0, '100' => 139.0, '250' => 289.0, '500' => 489.0], 'by' => ['farbe' => ['braun' => 1.0, 'weiss' => 1.15], 'verpackungsgroesse' => ['s' => 1.0, 'm' => 1.35, 'l' => 1.8]]]],
             ['area' => 'verpackungen', 'slug' => 'papiertragetaschen', 'name' => 'Papiertragetaschen', 'summary' => 'Mit gedrehten Papierkordeln – für Laden, Messe und Geschenk.', 'description' => 'Kraftpapier in Braun oder Weiß, mit Ihrem Logo auf der Vorderseite.',
-                'drawing' => ['type' => 'bag', 'motif' => 'wellen'], 'offers' => ['farbe' => ['braun', 'weiss'], 'format' => ['klein', 'gross'], 'auflage' => ['50', '100', '250', '500']],
-                'price' => ['base' => ['50' => 69.0, '100' => 109.0, '250' => 219.0, '500' => 379.0], 'by' => ['farbe' => ['braun' => 1.0, 'weiss' => 1.1], 'format' => ['klein' => 1.0, 'gross' => 1.3]]]],
+                'drawing' => ['type' => 'bag', 'motif' => 'wellen'], 'offers' => ['farbe' => ['braun', 'weiss'], 'verpackungsgroesse' => ['klein', 'gross'], 'auflage' => ['50', '100', '250', '500']],
+                'price' => ['base' => ['50' => 69.0, '100' => 109.0, '250' => 219.0, '500' => 379.0], 'by' => ['farbe' => ['braun' => 1.0, 'weiss' => 1.1], 'verpackungsgroesse' => ['klein' => 1.0, 'gross' => 1.3]]]],
 
             // --- Textilien --------------------------------------------------------------
             ['area' => 'textilien', 'slug' => 't-shirts', 'name' => 'T-Shirts', 'summary' => 'Gekämmte Baumwolle, bedruckt auf der Brust.', 'description' => 'Rundhals, 180 g/m², im Direktdruck mit Ihrem Motiv.',
@@ -270,11 +271,11 @@ return [
                 'drawing' => ['type' => 'mug', 'style' => 'classic', 'motif' => 'monogramm'], 'offers' => ['farbe' => ['weiss', 'schwarz'], 'auflage' => ['12', '36', '72', '144']],
                 'price' => ['base' => ['12' => 79.0, '36' => 179.0, '72' => 319.0, '144' => 569.0], 'by' => ['farbe' => ['weiss' => 1.0, 'schwarz' => 1.15]]]],
             ['area' => 'werbeartikel', 'slug' => 'trinkflaschen', 'name' => 'Trinkflaschen', 'summary' => 'Edelstahl, doppelwandig – Ihr Logo bleibt mit unterwegs.', 'description' => 'Hält Getränke 12 Stunden warm und 24 Stunden kalt.',
-                'drawing' => ['type' => 'bottle', 'motif' => 'blatt'], 'offers' => ['farbe' => ['silber', 'schwarz', 'weiss'], 'format' => ['500-ml', '750-ml'], 'auflage' => ['25', '50', '100']],
-                'price' => ['base' => ['25' => 299.0, '50' => 529.0, '100' => 949.0], 'by' => ['farbe' => ['silber' => 1.0, 'schwarz' => 1.05, 'weiss' => 1.05], 'format' => ['500-ml' => 1.0, '750-ml' => 1.2]]]],
+                'drawing' => ['type' => 'bottle', 'motif' => 'blatt'], 'offers' => ['farbe' => ['silber', 'schwarz', 'weiss'], 'fuellmenge' => ['500-ml', '750-ml'], 'auflage' => ['25', '50', '100']],
+                'price' => ['base' => ['25' => 299.0, '50' => 529.0, '100' => 949.0], 'by' => ['farbe' => ['silber' => 1.0, 'schwarz' => 1.05, 'weiss' => 1.05], 'fuellmenge' => ['500-ml' => 1.0, '750-ml' => 1.2]]]],
             ['area' => 'werbeartikel', 'slug' => 'bierdeckel', 'name' => 'Bierdeckel', 'summary' => 'Saugfähiger Karton, beidseitig bedruckt.', 'description' => '1,4 mm Holzschliffpappe, rund oder eckig.',
-                'drawing' => ['type' => 'coaster', 'motif' => 'sprechblase'], 'offers' => ['format' => ['rund-107', 'eckig-93'], 'auflage' => ['500', '1000', '2500', '5000']],
-                'price' => ['base' => ['500' => 79.0, '1000' => 119.0, '2500' => 229.0, '5000' => 389.0], 'by' => ['format' => $same(['rund-107', 'eckig-93'])]]],
+                'drawing' => ['type' => 'coaster', 'motif' => 'sprechblase'], 'offers' => ['zuschnitt' => ['rund-107', 'eckig-93'], 'auflage' => ['500', '1000', '2500', '5000']],
+                'price' => ['base' => ['500' => 79.0, '1000' => 119.0, '2500' => 229.0, '5000' => 389.0], 'by' => ['zuschnitt' => $same(['rund-107', 'eckig-93'])]]],
         ];
     })(),
 ];

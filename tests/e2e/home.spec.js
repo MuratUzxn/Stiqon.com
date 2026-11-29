@@ -22,7 +22,7 @@ test.describe('home page', () => {
         await expect(main.getByRole('button', { name: 'Motiv wählen' }).first()).toBeVisible();
         await expect(main.getByRole('link', { name: 'Sortiment ansehen' }).first()).toHaveAttribute('href', /\/#werbemittel$/);
 
-        for (const title of ['Erst ansehen, dann bestellen.', 'Eine Auswahl aus dem Sortiment', 'Unser Sortiment', 'In drei Schritten zum fertigen Werbemittel', 'Gut zu wissen']) {
+        for (const title of ['Erst ansehen, dann bestellen.', 'Beliebte Produkte', 'Unser Sortiment', 'In drei Schritten zum fertigen Werbemittel', 'Gut zu wissen']) {
             await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
         }
     });
@@ -266,6 +266,40 @@ test.describe('mobile navigation', () => {
 
         // Links are set in the text colour. (A type style once shared its name with a colour and greyed them.)
         await expect(link).toHaveCSS('color', await page.evaluate(() => getComputedStyle(document.body).color));
+
+        // The row ends on the column's line, under the cart: it does not stick out past the icons above it.
+        const row = await navigation.locator('ul').boundingBox();
+        const last = await areaLinks.last().boundingBox();
+        const cart = await page.locator('header a[data-cart-count]').first().boundingBox();
+
+        expect(Math.round(last.x + last.width)).toBeLessThanOrEqual(Math.round(cart.x + cart.width) + 1);
+        expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+        expect(row.x).toBeGreaterThanOrEqual(0);
+    });
+
+    test('on a tablet or a small laptop every area can be reached with a mouse', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop viewport only.');
+
+        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+        const areaLinks = navigation.getByRole('link').filter({ hasNotText: 'Referenzen' });
+
+        // Too narrow for one row: the areas take a second line instead of hiding beyond the edge.
+        for (const width of [1024, 820]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/');
+
+            await expect(page.locator('header summary')).toBeHidden();
+
+            for (const area of await areaLinks.all()) {
+                await expect(area, `${width} px`).toBeInViewport({ ratio: 1 });
+            }
+
+            expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth), `${width} px`).toBe(0);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} px`).toBeLessThanOrEqual(0);
+        }
+
+        await areaLinks.filter({ hasText: 'Werbeartikel' }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werbeartikel');
     });
 });
 

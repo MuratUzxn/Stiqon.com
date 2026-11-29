@@ -116,21 +116,22 @@ final class Poster implements Kind
     /**
      * Format from the product's name or from a chosen option ("DIN A1"). A
      * City-Light-Poster is larger than A0 and is drawn as the largest format.
-     * Photo paper and gloss show as a band of light, matt paper does not.
+     * Photo paper and gloss show as a band of light, matt paper does not:
+     * "hochglänzend" and "seidenglänzend" shine, "seidenmatt" does not.
      */
     public static function names(): array
     {
         $formats = [
-            'a3' => 'a ?3',
-            'a2' => 'a ?2',
-            'a1' => 'a ?1',
-            'a0' => 'a ?0|city[ -]?light',
+            'a3' => 'a ?3(?!\d)',
+            'a2' => 'a ?2(?!\d)',
+            'a1' => 'a ?1(?!\d)',
+            'a0' => 'a ?0(?!\d)|city[ -]?light',
         ];
 
         return [
             'form' => $formats,
             'options' => ['format' => $formats],
-            'switches' => ['gloss' => ['gl[aä]nz|foto', 'matt']],
+            'switches' => ['gloss' => ['(?:hoch|seiden)?gl[aä]nz|foto', '[a-zäöüß]*matt']],
         ];
     }
 
