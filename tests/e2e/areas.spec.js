@@ -42,8 +42,9 @@ test.describe('every area of the shop', () => {
         });
     }
 
-    test('a new area passes the same checks as the others', async ({ page }) => {
-        for (const slug of ['visitenkarten', 'werbetechnik', 'textilien']) {
+    test('every new area passes the same checks as stickers and flyers', async ({ page }) => {
+        // Stickers and flyers are checked in quality.spec.js.
+        for (const slug of Object.keys(areas).filter((slug) => !['sticker', 'flyer'].includes(slug))) {
             await page.goto(`/${slug}/`);
             expect(await accessibilityViolations(page), slug).toEqual([]);
         }
@@ -87,6 +88,20 @@ test.describe('products of the new kinds', () => {
 
         await page.goto('/?s=visitenkarte');
         await expect(page.locator('[data-card]').filter({ hasText: 'Visitenkarten mit Goldprägung' }).first()).toBeVisible();
+    });
+
+    test('a product of every new kind passes the same checks as the shop pages', async ({ page }) => {
+        // One product per kind of drawing, besides stickers and flyers.
+        const products = [
+            'faltblatt-wickelfalz', 'visitenkarten', 'briefbogen', 'briefumschlaege-din-lang', 'notizbloecke', 'praesentationsmappen',
+            'broschueren-rueckstichheftung', 'plakate', 'wandkalender', 'roll-ups', 'pvc-banner', 'kundenstopper', 'versandkartons',
+            'papiertragetaschen', 't-shirts', 'baumwolltaschen', 'tassen', 'trinkflaschen', 'bierdeckel',
+        ];
+
+        for (const slug of products) {
+            await page.goto(`/produkt/${slug}/`);
+            expect(await accessibilityViolations(page), slug).toEqual([]);
+        }
     });
 });
 
