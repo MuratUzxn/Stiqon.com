@@ -620,9 +620,11 @@
     text-align: left;
 }
 
+/* A field on a grey surface is white, so it still reads as a place to type. */
 .woocommerce .shipping-calculator-form .input-text,
 .woocommerce .shipping-calculator-form select,
-.woocommerce-checkout #order_review .input-text {
+.woocommerce-checkout #order_review .input-text,
+.woocommerce #customer_login .input-text {
     background-color: var(--color-paper);
 }
 
@@ -718,11 +720,24 @@
     display: none;
 }
 
-/* A voucher, an account: lines that open a field or two. */
+/* A voucher, an account: lines that open a field or two. Most buyers need
+   neither, so they are plain lines above the form and not two bars that
+   outweigh its first heading. The second keeps close to the first. */
 .woocommerce-form-coupon-toggle .shop-notice,
 .woocommerce-form-login-toggle .shop-notice {
-    padding-block: 0.75rem;
+    background-color: transparent;
+    padding: 0;
+    color: var(--color-muted);
     font-size: 0.9375rem;
+}
+
+.woocommerce-form-coupon-toggle .shop-notice a,
+.woocommerce-form-login-toggle .shop-notice a {
+    color: var(--color-ink);
+}
+
+.woocommerce-form-login-toggle ~ .woocommerce-form-coupon-toggle {
+    margin-top: -1rem;
 }
 
 .woocommerce form.checkout_coupon,
@@ -1138,6 +1153,29 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     gap: 2.5rem;
+}
+
+/* Two forms are two ways in: each stands on a card of its own, with its one
+   button across the card. */
+.woocommerce #customer_login {
+    gap: 1rem;
+}
+
+.woocommerce #customer_login > div {
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.woocommerce #customer_login button[type='submit'] {
+    width: 100%;
+    height: 3rem;
+}
+
+/* "Stay logged in" and the button share a paragraph in WooCommerce's markup:
+   without room of its own the button touches the box above it. */
+.woocommerce .woocommerce-form-login__rememberme ~ .woocommerce-form-login__submit {
+    margin-top: 1rem;
 }
 
 .woocommerce form.woocommerce-form-login,

@@ -616,6 +616,11 @@ test.describe('the account', () => {
         expect(await accessibilityViolations(page)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
+        // WooCommerce prints the box to stay logged in and the button into one paragraph: they keep apart.
+        const [box, button] = await Promise.all([page.locator('.woocommerce-form-login__rememberme'), page.getByRole('button', { name: 'Anmelden', exact: true })].map((part) => part.boundingBox()));
+
+        expect(button.y - (box.y + box.height)).toBeGreaterThanOrEqual(12);
+
         // The password's end stays clear of the eye, and the eye says whether it shows the password.
         const password = page.locator('#password');
         const eye = page.locator('.show-password-input').first();
