@@ -57,9 +57,15 @@ get_header();
                 <p class="text-lead mt-3 text-muted">
                     <?php
                     $links = [];
+                    // Said for a screen reader's list of links, where "Plakate" would read like the button "Plakate ansehen":
+                    // these lead to the designs, filtered. The name ends with the word that is seen, so a spoken command finds it.
+                    $purpose = ['werbemittel' => 'Alle Designs für ', 'anlass' => 'Alle Designs zum Anlass '];
 
                     foreach ($terms as $filter => $term) {
-                        $links[] = '<a href="'.esc_url(stiqon_designs_url([$filter => $term['slug']])).'" class="rounded-sm underline decoration-1 underline-offset-4 transition-colors hover:text-ink">'.esc_html($term['name']).'</a>';
+                        // The line keeps its look; a finger gets 44 px through a pseudo-element, as on the filter chips.
+                        $links[] = '<a href="'.esc_url(stiqon_designs_url([$filter => $term['slug']])).'" aria-label="'.esc_attr($purpose[$filter].$term['name']).'"'
+                            .' class="relative rounded-sm underline decoration-1 underline-offset-4 transition-colors after:absolute after:inset-x-0 after:-inset-y-3 hover:text-ink">'
+                            .esc_html($term['name']).'</a>';
                     }
 
                     echo implode(' · ', $links); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above

@@ -596,7 +596,7 @@ test.describe('media that are no area, and designs for several', () => {
 
         const main = page.getByRole('main');
 
-        await expect(main.getByRole('link', { name: 'Messe', exact: true })).toHaveCount(0);
+        await expect(main.getByRole('link', { name: /Messe$/ })).toHaveCount(0);
         await expect(main.getByRole('link', { name: 'Zu den Produkten' })).toHaveAttribute('href', /127\.0\.0\.1:\d+\/$/);
         await expect(main.locator('[x-data="designMotif"]')).toHaveAttribute('data-target', /127\.0\.0\.1:\d+\/$/);
     });
@@ -611,7 +611,7 @@ test.describe('media that are no area, and designs for several', () => {
             const main = page.getByRole('main');
 
             await expect(main.getByRole('link', { name: 'Sticker ansehen' })).toHaveAttribute('href', /\/sticker\/$/);
-            await expect(main.getByRole('link', { name: 'Sticker', exact: true })).toHaveAttribute('href', /\/design\/\?werbemittel=sticker$/);
+            await expect(main.getByRole('link', { name: 'Alle Designs für Sticker', exact: true })).toHaveAttribute('href', /\/design\/\?werbemittel=sticker$/);
 
             // Listed under each of its areas.
             for (const medium of ['sticker', 'plakate', 'textilien']) {
@@ -667,7 +667,7 @@ test.describe('the list without designs to show', () => {
 
             await expect(cards(page)).toHaveCount(0);
             await expect(page.getByRole('main')).toContainText('Zu dieser Auswahl gibt es noch kein Design.');
-            await page.getByRole('main').getByRole('link', { name: 'Alle Designs' }).click();
+            await page.getByRole('main').getByRole('link', { name: 'Alle Designs', exact: true }).click();
             await expect(titles(page)).toHaveCount(shown.length - 1);
         } finally {
             release(gartenfest);
@@ -685,9 +685,11 @@ test.describe('a design\'s page', () => {
 
         const main = page.getByRole('main');
 
-        await expect(main.getByRole('link', { name: 'Alle Designs' })).toHaveAttribute('href', /\/design\/$/);
-        await expect(main.getByRole('link', { name: 'Sticker', exact: true })).toHaveAttribute('href', /\/design\/\?werbemittel=sticker$/);
-        await expect(main.getByRole('link', { name: 'Eröffnung', exact: true })).toHaveAttribute('href', /\/design\/\?anlass=eroeffnung$/);
+        await expect(main.getByRole('link', { name: 'Alle Designs', exact: true })).toHaveAttribute('href', /\/design\/$/);
+        // Medium and occasion lead to the designs, and say so – "Sticker" alone would read like "Sticker ansehen".
+        await expect(main.getByRole('link', { name: 'Alle Designs für Sticker', exact: true })).toHaveAttribute('href', /\/design\/\?werbemittel=sticker$/);
+        await expect(main.getByRole('link', { name: 'Alle Designs zum Anlass Eröffnung', exact: true })).toHaveAttribute('href', /\/design\/\?anlass=eroeffnung$/);
+        await expect(main.getByRole('link', { name: 'Alle Designs für Sticker' })).toHaveText('Sticker');
         await expect(main).toContainText('Ein Strahlenkranz mit Stern');
         // The way to the area is worded like an area page's button to its related area.
         await expect(main.getByRole('link', { name: 'Sticker ansehen' })).toHaveAttribute('href', /\/sticker\/$/);
@@ -714,9 +716,38 @@ test.describe('a design\'s page', () => {
 
             await expect(main.getByRole('link', { name: `${area} ansehen` })).toHaveAttribute('href', new RegExp(`/${path}/$`));
             await expect(main.locator('[x-data="designMotif"]')).toHaveAttribute('data-target', new RegExp(`/${path}/$`));
-            await expect(main.getByRole('link', { name: area, exact: true })).toHaveAttribute('href', new RegExp(`/design/\\?werbemittel=${path}$`));
+            await expect(main.getByRole('link', { name: `Alle Designs für ${area}`, exact: true })).toHaveAttribute('href', new RegExp(`/design/\\?werbemittel=${path}$`));
         });
     }
+
+    test('gives a finger 44 px on medium and occasion, without changing the line', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Phone width.');
+
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.goto('/design/beispiel-sommerkonzert/');
+
+        const main = page.getByRole('main');
+
+        for (const name of ['Alle Designs für Plakate', 'Alle Designs zum Anlass Feier']) {
+            const link = main.getByRole('link', { name, exact: true });
+
+            await link.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+
+            const box = await link.boundingBox();
+            const x = box.x + box.width / 2;
+            const y = box.y + box.height / 2;
+
+            // The text stays a line of its own size …
+            expect(box.height, name).toBeLessThan(30);
+
+            // … and a tap 20 px above or below its middle still lands on the link.
+            for (const offset of [-20, 20]) {
+                expect(await page.evaluate(([px, py, label]) => document.elementFromPoint(px, py)?.closest('a')?.getAttribute('aria-label') === label, [x, y + offset, name]), `${name} ${offset}`).toBe(true);
+            }
+        }
+
+        expect(await noScroll(page)).toBe(0);
+    });
 
     test('a poster design becomes the motif of the posters', async ({ page }) => {
         await page.goto('/design/beispiel-sommerkonzert/');
