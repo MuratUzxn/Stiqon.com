@@ -1,4 +1,4 @@
-import { test, expect, accessibilityViolations } from './fixtures.js';
+import { test, expect, accessibilityViolations, cli } from './fixtures.js';
 
 /**
  * The shop's areas beyond stickers and flyers: every area page shows its
@@ -46,8 +46,9 @@ test.describe('every area of the shop', () => {
         });
     }
 
-    test('a new area passes the same checks as the others', async ({ page }) => {
-        for (const slug of ['visitenkarten', 'werbetechnik', 'textilien']) {
+    test('every new area passes the same checks as stickers and flyers', async ({ page }) => {
+        // Stickers and flyers are checked in quality.spec.js.
+        for (const slug of Object.keys(areas).filter((slug) => !['sticker', 'flyer'].includes(slug))) {
             await page.goto(`/${slug}/`);
             expect(await accessibilityViolations(page), slug).toEqual([]);
         }
@@ -93,5 +94,91 @@ test.describe('products of the new kinds', () => {
 
         await page.goto('/?s=visitenkarte');
         await expect(page.locator('[data-card]').filter({ hasText: 'Visitenkarten mit Goldprägung' }).first()).toBeVisible();
+    });
+
+    test('a product of every new kind passes the same checks as the shop pages', async ({ page }) => {
+        // One product per kind of drawing, besides stickers and flyers.
+        const products = [
+            'faltblatt-wickelfalz', 'visitenkarten', 'briefbogen', 'briefumschlaege-din-lang', 'notizbloecke', 'praesentationsmappen',
+            'broschueren-rueckstichheftung', 'plakate', 'wandkalender', 'roll-ups', 'pvc-banner', 'kundenstopper', 'versandkartons',
+            'papiertragetaschen', 't-shirts', 'baumwolltaschen', 'tassen', 'trinkflaschen', 'bierdeckel',
+        ];
+
+        for (const slug of products) {
+            await page.goto(`/produkt/${slug}/`);
+            expect(await accessibilityViolations(page), slug).toEqual([]);
+        }
+    });
+});
+
+test.describe('controls a finger can hit', () => {
+    test('the filter chips of an area take a tap above and below their pill, 44 px in all', async ({ page }) => {
+        await page.goto('/textilien/');
+
+        const chips = page.locator('a[data-filter]');
+
+        expect(await chips.count()).toBeGreaterThan(5);
+
+        // The pill is 36 px high; the area that takes a tap reaches 4 px above and below it.
+        // Asked a little inside that edge: rows of chips can sit half a pixel off the grid.
+        const missed = await chips.evaluateAll((links) => links.flatMap((link) => {
+            const box = link.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            const hits = (y) => document.elementFromPoint(x, y)?.closest('a[data-filter]') === link;
+
+            return box.width >= 44 && hits(box.top - 2.5) && hits(box.bottom + 2.5) ? [] : [link.textContent.trim()];
+        }));
+
+        expect(missed).toEqual([]);
+    });
+
+    test('the options of a product are at least 44 px in both directions, a size such as "S" too', async ({ page }) => {
+        await page.goto('/produkt/t-shirts/');
+
+        const options = page.locator('form.variations_form fieldset label');
+
+        expect(await options.count()).toBeGreaterThan(5);
+
+        const small = await options.evaluateAll((labels) => labels
+            .map((label) => [label.textContent.trim(), label.getBoundingClientRect()])
+            .filter(([, box]) => box.width < 44 || box.height < 44)
+            .map(([name, box]) => `${name} ${Math.round(box.width)}×${Math.round(box.height)}`));
+
+        expect(small).toEqual([]);
+    });
+});
+
+test.describe('an area with a single card', () => {
+    // The calendars are three products without an option that shows in the drawing:
+    // one card each. With two of them taken off the shop, one card is left.
+    let hidden = [];
+
+    test.beforeAll(() => {
+        hidden = ['tischkalender', 'jahresplaner'].map((slug) => cli('post', 'list', '--post_type=product', `--name=${slug}`, '--field=ID'));
+
+        for (const id of hidden) {
+            cli('post', 'update', id, '--post_status=draft');
+        }
+    });
+
+    test.afterAll(() => {
+        for (const id of hidden) {
+            cli('post', 'update', id, '--post_status=publish');
+        }
+    });
+
+    test('counts it in the singular, as written by the server and by the filter in place', async ({ page }) => {
+        await page.goto('/kalender/');
+        await expect(page.locator('[data-count]')).toHaveText('1 Ausführung');
+
+        // The page's script filters without loading the page again; it writes the count itself.
+        let loads = 0;
+        page.on('load', () => { loads += 1; });
+
+        await page.locator('a[data-filter]').getByText('Wandkalender', { exact: true }).click();
+
+        await expect(page).toHaveURL(/\?produkt=wandkalender$/);
+        await expect(page.locator('[data-count]')).toHaveText('1 Ausführung');
+        expect(loads).toBe(0);
     });
 });
