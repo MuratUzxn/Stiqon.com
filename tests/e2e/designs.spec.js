@@ -80,6 +80,16 @@ test.describe('the registers in the header', () => {
         });
     }
 
+    test('mark none on the withdrawal form, a legal page like the others', async ({ page }) => {
+        // Its address is the page Germanized uses, as for the footer's button.
+        const path = cli('eval', 'echo wp_make_link_relative(eu_owb_get_withdrawal_page_permalink());');
+
+        expect(path).toMatch(/^\/[a-z-]+\/$/);
+        await page.goto(path);
+        expect(await registers(page)).toEqual([['Design', null], ['Produkte', null]]);
+        await expect(page.locator('header nav[aria-label="Bereiche"]')).toHaveCount(0);
+    });
+
     test('lead to the start of each register, and the areas are a click away', async ({ page, isMobile }) => {
         await page.goto('/sticker/');
 

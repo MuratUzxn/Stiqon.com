@@ -138,7 +138,8 @@ Der Kopf jeder Seite nennt die zwei Register der Website, wie mobbin.com „Apps
 Das Register der Seite steht in Schwarz, das andere in Grau, ohne Unterstrich
 (`stiqon_registers()` in `inc/site.php`). Zu „Design“ gehören die Liste und die Seiten der
 Designs; zu „Produkte“ Startseite, Bereiche, Produkte, Suche, Warenkorb, Kasse und Kundenkonto.
-Rechtstexte, Referenzen, „nicht gefunden“ und die Ankündigung gehören zu keinem. Die Startseite
+Rechtstexte (auch das Formular „Vertrag widerrufen“), Referenzen, „nicht gefunden“ und die
+Ankündigung gehören zu keinem. Die Startseite
 eines Registers trägt `aria-current="page"`, jede andere Seite darin `aria-current="true"`.
 Die zwölf Bereiche sind der Inhalt von „Produkte“: Ab 768 px stehen sie auf dessen Seiten als
 zweite Zeile unter den Registern (Navigation „Bereiche“), die seitlich rollt, wenn das Fenster zu

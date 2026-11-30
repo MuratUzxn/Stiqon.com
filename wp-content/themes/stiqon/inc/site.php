@@ -239,7 +239,7 @@ function stiqon_navigation(): array
  * header switches between "Apps" and "Sites": "design" for the list of designs
  * and a design's page; "produkte" for everything that sells – the home page,
  * the areas, products, search, cart, checkout and account. Null for pages of
- * neither: written pages, the references, "not found", and the announcement
+ * neither: written pages and the withdrawal form, the references, "not found", and the announcement
  * while it stands in for a page of the shop.
  */
 function stiqon_current_register(): ?string
@@ -257,8 +257,11 @@ function stiqon_current_register(): ?string
         return 'design';
     }
 
+    // Cart, checkout and account – not Germanized's withdrawal form, which WooCommerce's markup draws as
+    // well (stiqon_is_woocommerce_page()), but which is a legal page like the others the footer names.
     if (is_front_page() || is_page(array_keys(stiqon_required_pages()))
-        || (function_exists('is_product') && is_product()) || stiqon_is_woocommerce_page()) {
+        || (function_exists('is_product') && is_product())
+        || (function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page()))) {
         return 'produkte';
     }
 
