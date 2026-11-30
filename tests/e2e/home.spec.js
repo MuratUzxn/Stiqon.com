@@ -243,6 +243,35 @@ test.describe('mobile navigation', () => {
         await expect(navigation).toBeHidden();
     });
 
+    // A small phone, and a phone held sideways: the menu is taller than the window below the header,
+    // and scrolls inside. Its end must be inside the window, or the last entries cannot be reached.
+    for (const [width, height] of [[360, 640], [740, 360]]) {
+        test(`reaches its last entry in a window of ${width}x${height}`, async ({ page, isMobile }) => {
+            test.skip(!isMobile, 'The menu only exists on small screens.');
+
+            await page.setViewportSize({ width, height });
+            await page.goto('/');
+            await page.locator('header summary').click();
+
+            const panel = page.locator('header details > div');
+            const header = await page.locator('header').boundingBox();
+            const box = await panel.boundingBox();
+
+            // The panel opens right below the whole header and ends at the window's edge.
+            expect(Math.round(box.y)).toBe(Math.round(header.y + header.height));
+            expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(height);
+
+            await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+
+            // From 640 px the header has the motif button itself; the menu's own is hidden then.
+            const last = panel.locator('a:visible, button:visible').last();
+
+            await expect(last).toBeInViewport({ ratio: 1 });
+            await expect(panel.locator('a, button').filter({ hasText: 'Kundenkonto' })).toBeInViewport({ ratio: 1 });
+            expect(await last.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height);
+        });
+    }
+
     test('works without JavaScript', async ({ browser, isMobile, baseURL }) => {
         test.skip(!isMobile, 'The menu only exists on small screens.');
 

@@ -41,7 +41,9 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
     class="text-action sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-paper"
 >Zum Inhalt springen</a>
 
-<header class="relative z-40 bg-paper">
+<?php // How tall the header is on a phone – the bar (h-18) and the register row below it (-mt-2 h-12): 4.5 + 3 − 0.5 rem. ?>
+<?php // The menu's panel opens below both and takes the rest of the window; change the three together. ?>
+<header class="relative z-40 bg-paper [--phone-header:7rem]">
     <div class="wrap flex h-18 items-center gap-3 lg:h-23 lg:gap-6">
         <a href="<?php echo esc_url(home_url('/')); ?>" class="shrink-0 rounded-sm" aria-label="Stiqon – zur Startseite">
             <?php echo stiqon_logo(['class' => 'h-8 w-auto']); ?>
@@ -89,8 +91,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
                     <?php echo stiqon_icon('menu', 'group-open/menu:hidden'); ?>
                     <?php echo stiqon_icon('x', 'hidden group-open/menu:block'); ?>
                 </summary>
-                <?php // As high as the window allows; a longer list scrolls inside. ?>
-                <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
+                <?php // As high as the window below the header allows (--phone-header, see above); a longer list scrolls inside. ?>
+                <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
                     <nav aria-label="Hauptnavigation" class="wrap flex flex-col gap-1 pt-1 pb-4">
                         <?php // The registers first, large, as in the header – both in ink here, the current one marked by a dot; ?>
                         <?php // a grey "Produkte" above its own areas would look as if it were out of use. ?>
@@ -130,7 +132,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
     </div>
 
     <?php // Below 768 px the registers do not fit beside search, cart and menu with room to tap: a row of their own, so every page names them. ?>
-    <nav aria-label="Register" class="wrap -mt-2 flex items-center gap-1 pb-1 md:hidden">
+    <?php // Its height is part of --phone-header on the header: the menu's panel ends at the window's edge only while the two agree. ?>
+    <nav aria-label="Register" class="wrap -mt-2 flex h-12 items-start md:hidden">
         <div class="-ml-2.5 flex items-center gap-1">
             <?php echo implode('', array_map($register, $registers)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in $register ?>
         </div>
