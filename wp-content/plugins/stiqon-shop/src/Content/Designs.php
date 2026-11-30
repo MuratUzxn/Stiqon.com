@@ -85,6 +85,8 @@ final class Designs
     {
         add_action('init', [self::class, 'types']);
         add_action('init', [self::class, 'media'], 11);
+        add_action('delete_'.self::MEDIUM, [self::class, 'forgetMedia']);
+        add_action('edited_'.self::MEDIUM, [self::class, 'forgetMedia']);
         add_action('init', [self::class, 'learnAddresses'], 99);
         add_action('after_setup_theme', [self::class, 'imageSize']);
         add_filter('the_posts', [self::class, 'onlyShown'], 10, 2);
@@ -201,7 +203,8 @@ final class Designs
     /**
      * There is a medium for every area of the shop, named like the area: the
      * editor offers them to tick. Made once for the areas the theme names, and
-     * again when it names others; a medium that was renamed keeps its name.
+     * again when it names others or a medium was deleted or given another slug
+     * (forgetMedia()); a medium that was renamed keeps its name.
      */
     public static function media(): void
     {
@@ -213,12 +216,24 @@ final class Designs
         }
 
         foreach ($areas as $slug => $name) {
-            if (! term_exists($slug, self::MEDIUM)) {
+            // By slug alone: term_exists() would also take a medium of the same name whose slug was changed.
+            if (! get_term_by('slug', $slug, self::MEDIUM) instanceof WP_Term) {
                 wp_insert_term($name, self::MEDIUM, ['slug' => $slug]);
             }
         }
 
         update_option(self::MEDIA_OPTION, $made);
+    }
+
+    /**
+     * A medium deleted, or given another slug, under Designs › Werbemittel: its
+     * area would be missing from every design's box for good, because the terms
+     * are made only when the areas change. Forgetting what was made has the next
+     * request make it again – under the area's name and slug.
+     */
+    public static function forgetMedia(): void
+    {
+        delete_option(self::MEDIA_OPTION);
     }
 
     /**

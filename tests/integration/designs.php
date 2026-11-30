@@ -56,6 +56,37 @@ foreach (Areas::all() as $slug => $name) {
     $expect(get_term_by('slug', $slug, Designs::MEDIUM) instanceof WP_Term, "There is no medium for the area {$name}.");
 }
 
+// An editor may delete a medium, or give it another slug, under Designs › Werbemittel. The
+// next request makes the area's term again, or the area could never be ticked again.
+$calendar = get_term_by('slug', 'kalender', Designs::MEDIUM);
+
+if ($calendar instanceof WP_Term) {
+    try {
+        wp_delete_term($calendar->term_id, Designs::MEDIUM);
+        Designs::media();
+
+        $again = get_term_by('slug', 'kalender', Designs::MEDIUM);
+
+        $expect($again instanceof WP_Term && $again->name === 'Kalender', 'A deleted medium of an area is not made again.');
+
+        if ($again instanceof WP_Term) {
+            wp_update_term($again->term_id, Designs::MEDIUM, ['slug' => 'wandkalender']);
+            Designs::media();
+            $expect(get_term_by('slug', 'kalender', Designs::MEDIUM) instanceof WP_Term, 'A medium of an area that was given another slug is not made again.');
+        }
+    } finally {
+        $renamed = get_term_by('slug', 'wandkalender', Designs::MEDIUM);
+
+        if ($renamed instanceof WP_Term) {
+            wp_delete_term($renamed->term_id, Designs::MEDIUM);
+        }
+
+        Designs::media();
+    }
+
+    $expect(count(get_terms(['taxonomy' => Designs::MEDIUM, 'hide_empty' => false, 'slug' => array_keys(Areas::all())])) === count(Areas::all()), 'After deleting and renaming, the areas do not have one medium each.');
+}
+
 $expect(get_taxonomy(Designs::MEDIUM)->meta_box_cb === [Designs::class, 'mediaBox'], 'The editor does not offer the areas to tick as Werbemittel.');
 
 // WordPress answers to the addresses: the list, its pages, and a design.
