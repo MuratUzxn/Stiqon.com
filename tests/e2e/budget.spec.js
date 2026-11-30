@@ -25,8 +25,9 @@ const pages = {
     // 5000 px ahead – where a phone on 4G waits until they are about 1250 px away.
     // Its document shows the whole range drawn inline: a shirt, a tote, a calendar, a roll-up
     // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all.
-    // Measured: document 20.6, images 69.3, all 173.8 kB in 15 requests, 1117 elements.
-    '/': { document: 21, total: 180, elements: 1170, image: 73, requests: 16 },
+    // Since pull request #8 the areas' own pictures carry a motif each: 0.6 kB more.
+    // Measured: document 21.2, images 69.3, all 174.8 kB in 15 requests, 1122 elements.
+    '/': { document: 21.6, total: 180, elements: 1170, image: 73, requests: 16 },
     // Twenty cards, each an inline drawing: about 800 elements. On top of what the
     // home page loads come the gallery's own script and the serif face of the samples.
     // Every page carries about 0.3 kB for a header that knows when it is older than
@@ -63,13 +64,13 @@ const pages = {
     // what its cart and checkout run on: jQuery (30 kB), the script behind the
     // select fields (21 kB), its own scripts and Germanized's. The classic pages,
     // that is – the ones built from blocks weighed 1,5 MB each.
-    // Measured: document 10.3, stylesheets 17.3, scripts 90.9, all 211.3 kB in 20 requests, 339 elements.
-    '/warenkorb/': { withCart: true, document: 10.7, total: 218, elements: 350, stylesheet: 17.8, script: 94, requests: 21 },
+    // Measured: document 10.4, stylesheets 17.7, scripts 90.9, all 211.8 kB in 20 requests, 339 elements.
+    '/warenkorb/': { withCart: true, document: 10.7, total: 218, elements: 350, stylesheet: 18.2, script: 94, requests: 21 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
     // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results.
-    // Measured: document 13.3, stylesheets 18.6, scripts 104.6, all 232.2 kB in 27 requests, 523 elements.
-    '/kasse/': { withCart: true, document: 13.7, total: 238, elements: 540, stylesheet: 19, script: 108, requests: 28 },
+    // Measured: document 13.3, stylesheets 19.0, scripts 104.6, all 232.7 kB in 27 requests, 523 elements.
+    '/kasse/': { withCart: true, document: 13.7, total: 238, elements: 540, stylesheet: 19.5, script: 108, requests: 28 },
 };
 
 // Scripts: the theme's own script with Alpine bundled in.
