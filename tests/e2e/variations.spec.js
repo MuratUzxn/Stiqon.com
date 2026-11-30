@@ -131,6 +131,8 @@ test.describe('a product with more variations than WooCommerce writes into the p
         await option(page, 'Holografische Folie').check();
         await expect(price(page)).toHaveText('43,90 €');
         await expect(net(page)).toHaveText('36,89 € netto');
+        // The price beside the button repeats what stands under the title, wherever that came from.
+        await expect(page.locator('[data-choice-price]')).toHaveText('43,90 €');
         await expect(shownView(page)).toHaveAttribute('data-view', 'holografisch');
 
         expect(await chosen(page)).toEqual(['Holografische Folie', '5 cm', '250 Stück']);
