@@ -21,7 +21,7 @@ $register = static fn (array $item): string => '<a href="'.esc_url($item['url'])
     .' class="'.esc_attr(stiqon_classes(['text-action inline-flex h-11 items-center rounded-full px-2.5 text-[1.0625rem] transition-colors duration-200 ease-soft', 'text-ink' => $item['current'] !== null, 'text-muted hover:text-ink' => $item['current'] === null])).'">'
     .esc_html($item['label']).'</a>';
 
-// The areas' row: plain words like the registers, only smaller; the current area is underlined.
+// The areas' row: plain words like the registers, only smaller; the current area – or a product's – is underlined.
 $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9375rem] whitespace-nowrap underline-offset-[6px] decoration-2 transition-opacity duration-200 hover:opacity-60';
 ?>
 <!DOCTYPE html>
@@ -107,8 +107,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
                                     <?php foreach ($areas as $area) : ?>
                                         <li>
                                             <a
-                                                href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
-                                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'], 'hover:bg-mist' => ! $area['current']])); ?>"
+                                                href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] !== null ? ' aria-current="'.esc_attr($area['current']).'"' : ''; ?>
+                                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'] !== null, 'hover:bg-mist' => $area['current'] === null])); ?>"
                                             ><?php echo esc_html($area['label']); ?></a>
                                         </li>
                                     <?php endforeach; ?>
@@ -153,8 +153,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
                 <?php foreach ($areas as $area) : ?>
                     <li class="shrink-0">
                         <a
-                            href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] ? ' aria-current="page"' : ''; ?>
-                            class="<?php echo esc_attr(stiqon_classes([$link, 'underline' => $area['current']])); ?>"
+                            href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] !== null ? ' aria-current="'.esc_attr($area['current']).'"' : ''; ?>
+                            class="<?php echo esc_attr(stiqon_classes([$link, 'underline' => $area['current'] !== null])); ?>"
                         ><?php echo esc_html($area['label']); ?></a>
                     </li>
                 <?php endforeach; ?>

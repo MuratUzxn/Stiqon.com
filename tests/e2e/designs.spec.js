@@ -80,6 +80,33 @@ test.describe('the registers in the header', () => {
         });
     }
 
+    test('mark the area of a product, as its path does, inside the register', async ({ page, isMobile }) => {
+        await page.goto('/produkt/runde-sticker/');
+        await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link')).toHaveText(['Start', 'Sticker']);
+
+        // In the row of areas – underlined like the area's own page – and in the menu, on grey.
+        // "true", not "page": the page is the product's, inside its area.
+        const row = page.locator('header nav[aria-label="Bereiche"] a[aria-current]');
+        const menu = page.locator('header details nav li a[aria-current]');
+
+        await expect(row).toHaveText(['Sticker']);
+        await expect(row).toHaveAttribute('aria-current', 'true');
+        await expect(menu).toHaveText(['Sticker']);
+        await expect(menu).toHaveAttribute('aria-current', 'true');
+
+        if (isMobile) {
+            await page.locator('header summary').click();
+            await expect(menu).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+        } else {
+            await expect(row).toHaveCSS('text-decoration-line', 'underline');
+        }
+
+        // On the area's own page it is the page itself.
+        await page.goto('/sticker/');
+        await expect(row).toHaveText(['Sticker']);
+        await expect(row).toHaveAttribute('aria-current', 'page');
+    });
+
     test('mark none on the withdrawal form, a legal page like the others', async ({ page }) => {
         // Its address is the page Germanized uses, as for the footer's button.
         const path = cli('eval', 'echo wp_make_link_relative(eu_owb_get_withdrawal_page_permalink());');

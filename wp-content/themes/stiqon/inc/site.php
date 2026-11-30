@@ -194,11 +194,17 @@ function stiqon_page_published(string $slug): bool
  * that has not created the page of a new area yet (the administration says so)
  * shows the others, instead of links that lead nowhere.
  *
- * @return list<array{slug: string, label: string, url: string, current: bool}>
+ * "current" is the value of aria-current, as for the registers: "page" on the
+ * area's own page, "true" on a product of it – the area its path names
+ * (stiqon_product_area()) –, null elsewhere.
+ *
+ * @return list<array{slug: string, label: string, url: string, current: ?string}>
  */
 function stiqon_areas(): array
 {
     $areas = [];
+    $product = function_exists('is_product') && is_product() && function_exists('stiqon_product_area') ? wc_get_product(get_queried_object_id()) : null;
+    $within = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;
 
     foreach (stiqon_required_pages() as $slug => $label) {
         if (! stiqon_page_published($slug)) {
@@ -209,7 +215,7 @@ function stiqon_areas(): array
             'slug' => $slug,
             'label' => $label,
             'url' => stiqon_page_url($slug),
-            'current' => is_page($slug),
+            'current' => is_page($slug) ? 'page' : ($slug === $within ? 'true' : null),
         ];
     }
 
@@ -220,7 +226,7 @@ function stiqon_areas(): array
  * What the footer and the menu for small screens link to below the registers:
  * the areas and, once there is one to show, the references.
  *
- * @return list<array{slug: string, label: string, url: string, current: bool}>
+ * @return list<array{slug: string, label: string, url: string, current: string|bool|null}>
  */
 function stiqon_navigation(): array
 {
