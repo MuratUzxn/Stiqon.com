@@ -11,12 +11,11 @@ $links = stiqon_legal_links();
 $withdrawal = stiqon_withdrawal_link();
 $legal = $links !== [] || $withdrawal !== null;
 
-// The site's overview: the register of designs first, then what lies within the products and beside them.
+// The site's overview: the register of designs first, on a line of its own – among the areas it would
+// read like a thirteenth and push every area one cell along –, then what lies within the products and beside them.
+$designs = post_type_exists('stiqon_design') ? stiqon_designs_url() : null;
 $overview = stiqon_navigation();
-
-if (post_type_exists('stiqon_design')) {
-    array_unshift($overview, ['slug' => 'design', 'label' => 'Designs', 'url' => stiqon_designs_url(), 'current' => is_post_type_archive('stiqon_design')]);
-}
+$plain = 'text-action inline-flex h-11 items-center rounded-sm transition-opacity hover:opacity-60';
 ?>
 </main>
 
@@ -42,10 +41,16 @@ if (post_type_exists('stiqon_design')) {
 
             <nav aria-labelledby="footer-areas">
                 <h2 id="footer-areas" class="text-label text-on-night-muted">Übersicht</h2>
+                <?php if ($designs !== null) : ?>
+                    <ul class="mt-3">
+                        <li><a href="<?php echo esc_url($designs); ?>" class="<?php echo esc_attr($plain); ?>">Designs</a></li>
+                    </ul>
+                <?php endif; ?>
                 <?php // Two columns where the footer's middle column has room for them; between md and lg it has not. ?>
-                <ul class="mt-3 grid grid-cols-2 gap-x-6 md:grid-cols-1 lg:grid-cols-2">
+                <?php // In pairs as in the phone's menu: Sticker | Flyer, Visitenkarten | Karten … ?>
+                <ul class="<?php echo esc_attr(stiqon_classes(['grid grid-cols-2 gap-x-6 md:grid-cols-1 lg:grid-cols-2', 'mt-3' => $designs === null])); ?>">
                     <?php foreach ($overview as $area) : ?>
-                        <li><a href="<?php echo esc_url($area['url']); ?>" class="text-action inline-flex h-11 items-center rounded-sm transition-opacity hover:opacity-60"><?php echo esc_html($area['label']); ?></a></li>
+                        <li><a href="<?php echo esc_url($area['url']); ?>" class="<?php echo esc_attr($plain); ?>"><?php echo esc_html($area['label']); ?></a></li>
                     <?php endforeach; ?>
                 </ul>
             </nav>

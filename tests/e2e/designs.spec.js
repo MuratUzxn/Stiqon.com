@@ -249,6 +249,21 @@ test.describe('the registers in the header', () => {
         const overview = page.getByRole('navigation', { name: 'Übersicht' });
 
         await expect(overview.getByRole('link')).toHaveText(['Designs', ...areas]);
+
+        // "Designs" on a line of its own above the areas, which pair up as in the phone's menu: Sticker | Flyer.
+        const box = async (name) => overview.getByRole('link', { name, exact: true }).boundingBox();
+        const [designs, sticker, flyer, cards] = [await box('Designs'), await box('Sticker'), await box('Flyer'), await box('Visitenkarten')];
+
+        expect(designs.y + designs.height).toBeLessThanOrEqual(sticker.y + 1);
+        expect(Math.round(flyer.y)).toBe(Math.round(sticker.y));
+        expect(flyer.x).toBeGreaterThan(sticker.x);
+        expect(cards.y).toBeGreaterThan(sticker.y);
+        expect(Math.round(cards.x)).toBe(Math.round(sticker.x));
+
+        for (const link of await overview.getByRole('link').all()) {
+            expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        }
+
         await overview.getByRole('link', { name: 'Designs' }).click();
         await expect(page).toHaveURL(/\/design\/$/);
     });
