@@ -221,6 +221,30 @@ add_filter('woocommerce_account_menu_items', static function (mixed $items): mix
 add_filter('woocommerce_return_to_shop_redirect', static fn (): string => home_url('/#werbemittel'));
 add_filter('woocommerce_return_to_shop_text', static fn (): string => 'Sortiment ansehen');
 
+/**
+ * An empty cart is a dead end unless it shows the ways on. Between WooCommerce's
+ * sentence and its button the shop names its areas, as the search does where it
+ * finds nothing. Printed inside WooCommerce's own block, so it is also there
+ * when its script empties the cart without loading the page.
+ */
+add_action('woocommerce_cart_is_empty', static function (): void {
+    $areas = stiqon_areas();
+
+    if ($areas === []) {
+        return;
+    }
+
+    echo '<div class="mx-auto max-w-2xl text-center">';
+    echo '<p class="text-label text-muted">Sehen Sie sich in einem Bereich um:</p>';
+    echo '<ul class="mt-3 flex flex-wrap items-center justify-center gap-2">';
+
+    foreach ($areas as $area) {
+        echo '<li>'.stiqon_button(esc_html($area['label']), ['variant' => 'secondary', 'href' => $area['url']]).'</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- finished markup
+    }
+
+    echo '</ul></div>';
+}, 20);
+
 add_action('init', function (): void {
     // The drawing takes the place of product photos.
     remove_action('woocommerce_before_single_product_summary', 'woocommerce_show_product_sale_flash', 10);

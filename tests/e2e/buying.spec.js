@@ -102,6 +102,14 @@ test.describe('cart', () => {
         await expect(cartLink(page)).toHaveAccessibleName('Warenkorb, leer');
         await expect(cartLink(page).locator('span')).toBeHidden();
 
+        // An empty cart names the ways on – also when WooCommerce's script emptied it in place:
+        // the twelve areas, and below them the whole assortment.
+        const areas = page.locator('.woocommerce').getByRole('listitem').getByRole('link');
+
+        await expect(areas).toHaveCount(12);
+        await expect(areas.first()).toHaveText('Sticker');
+        await expect(areas.filter({ hasText: 'Visitenkarten' })).toHaveAttribute('href', /\/visitenkarten\/$/);
+
         // From the empty cart the way leads to the products – not to WooCommerce's own list page.
         await page.getByRole('link', { name: 'Sortiment ansehen' }).click();
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
