@@ -61,6 +61,10 @@ Gut zu wissen:
   Shops erneut.
 - Die lokale Installation ruft nichts von außen ab (`WP_HTTP_BLOCK_EXTERNAL`) und aktualisiert
   sich nicht selbst.
+- Datum und Uhrzeit stellt das Skript auf die deutschen Formate („30. November 2026“, „14:30“).
+  Eine Installation im Browser übernimmt sie aus der gewählten Sprache; die von der Kommandozeile
+  lässt WordPress' englische Vorgaben stehen, und die Bestellbestätigung nannte ihr Datum als
+  „November 30, 2026“. Auf dem echten Shop stehen sie unter Einstellungen › Allgemein.
 - Sie verschickt auch keine E-Mails: Was WordPress senden würde, liegt als je eine JSON-Datei in
   `sites/<name>.mails` neben der Installation (`tools/dev/mu-plugins/stiqon-dev-mail.php`). Dort
   lesen die Tests – und wer sehen will, was eine Kundin bekäme.
