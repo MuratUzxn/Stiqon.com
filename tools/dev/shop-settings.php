@@ -144,6 +144,24 @@ if (! get_option('woocommerce_gzd_default_delivery_time') && taxonomy_exists('pr
     }
 }
 
+// --- Germanized's setup wizard ----------------------------------------------------------
+// This script makes the settings the wizard would ask for. Germanized still sends whoever
+// first opens the administration within an hour of installing it to the wizard – a shop
+// manager to a page they are not allowed to open. Not on these sites.
+
+delete_transient('_wc_gzd_setup_wizard_redirect');
+delete_transient('_wc_gzd_activation_redirect');
+
+// --- Script compression ------------------------------------------------------------------
+// WordPress tests once, from the first page of the administration anybody opens, whether the
+// server compresses its scripts – and answers that test with an error for everyone who may not
+// change settings. Settled here (the local server does not compress), so that a shop manager's
+// first page of the administration is as quiet as an administrator's.
+
+if (get_option('can_compress_scripts') === false) {
+    update_option('can_compress_scripts', 0, true);
+}
+
 // --- Payment in advance ------------------------------------------------------------------
 
 if ((get_option('woocommerce_bacs_settings')['enabled'] ?? 'no') !== 'yes') {

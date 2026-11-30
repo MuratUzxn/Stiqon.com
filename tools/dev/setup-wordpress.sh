@@ -126,6 +126,7 @@ fetch "https://downloads.wordpress.org/release/wordpress-$WORDPRESS_VERSION.zip"
 fetch "https://downloads.wordpress.org/plugin/woocommerce.$WOOCOMMERCE_VERSION.zip" "$DOWNLOADS/woocommerce.$WOOCOMMERCE_VERSION.zip" sha256 "$WOOCOMMERCE_SHA256"
 fetch "https://downloads.wordpress.org/plugin/woocommerce-germanized.$GERMANIZED_VERSION.zip" "$DOWNLOADS/woocommerce-germanized.$GERMANIZED_VERSION.zip" sha256 "$GERMANIZED_SHA256"
 fetch "https://downloads.wordpress.org/plugin/mollie-payments-for-woocommerce.$MOLLIE_VERSION.zip" "$DOWNLOADS/mollie-payments-for-woocommerce.$MOLLIE_VERSION.zip" sha256 "$MOLLIE_SHA256"
+fetch "https://downloads.wordpress.org/plugin/two-factor.$TWO_FACTOR_VERSION.zip" "$DOWNLOADS/two-factor.$TWO_FACTOR_VERSION.zip" sha256 "$TWO_FACTOR_SHA256"
 
 # --- Start over, if asked ---------------------------------------------------------
 
@@ -285,6 +286,7 @@ install_plugin() { # slug version
 install_plugin woocommerce "$WOOCOMMERCE_VERSION"
 install_plugin woocommerce-germanized "$GERMANIZED_VERSION"
 install_plugin mollie-payments-for-woocommerce "$MOLLIE_VERSION"
+install_plugin two-factor "$TWO_FACTOR_VERSION"
 
 # --- This repository's theme and plugin -------------------------------------------
 
@@ -303,6 +305,12 @@ link_into_site "$REPO/wp-content/plugins/stiqon-shop" "$SITE_DIR/wp-content/plug
 # A local site sends no mail: what it would send is written to $SITE_MAILS instead.
 as_site_user mkdir -p "$SITE_DIR/wp-content/mu-plugins"
 link_into_site "$REPO/tools/dev/mu-plugins/stiqon-dev-mail.php" "$SITE_DIR/wp-content/mu-plugins/stiqon-dev-mail.php"
+
+# The site's own administrator logs in with the password alone; every other account that may
+# do more than a customer sets up a second factor, as in the shop. And tests may say which
+# address a login comes from, so that the login brake keeps them apart.
+link_into_site "$REPO/tools/dev/mu-plugins/stiqon-dev-login.php" "$SITE_DIR/wp-content/mu-plugins/stiqon-dev-login.php"
+wp user meta update "$ADMIN_USER" stiqon_dev_without_second_factor 1 --quiet
 
 [ -f "$REPO/wp-content/themes/stiqon/assets/build/manifest.json" ] || fail "The theme is not built yet. Run: npm ci && npm run build"
 

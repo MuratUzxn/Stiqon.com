@@ -23,6 +23,10 @@ final class Plugin
         Catalog\SupplierCataloguePage::register();
         Search\Index::register();
         Security\LoginMessages::register();
+        Security\LoginThrottle::register();
+        Security\Headers::register();
+        Security\Hardening::register();
+        Security\TwoFactorRequired::register();
         Content\References::register();
 
         if (is_admin()) {
