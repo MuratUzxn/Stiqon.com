@@ -480,6 +480,18 @@
     padding-top: 0;
 }
 
+/* Where there is room, the drawing is larger: it is what a row is recognised by. */
+@media (min-width: 40rem) {
+    .woocommerce-cart-form__contents tr.cart_item {
+        grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+        column-gap: 1.25rem;
+    }
+
+    .woocommerce-cart-form__contents .product-thumbnail span {
+        width: 100%;
+    }
+}
+
 .woocommerce-cart-form__contents td {
     display: block;
     padding: 0;
