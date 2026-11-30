@@ -413,6 +413,29 @@ test.describe('the list of designs', () => {
         await expect(media.getByRole('link', { name: 'Plakate' })).toHaveAttribute('aria-current', 'page');
     });
 
+    test('keeps the occasions on one line on a phone of 360 px', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Phone width.');
+
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.goto('/design/');
+
+        const tabs = page.getByRole('group', { name: 'Anlass' }).getByRole('link');
+
+        await expect(tabs).toHaveText(['Alle Anlässe', 'Eröffnung', 'Feier', 'Rabattaktion']);
+
+        const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON()));
+
+        // One line: a last tab alone below the others would read like a stray label.
+        expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
+
+        for (const box of boxes) {
+            expect(box.height).toBeGreaterThanOrEqual(44);
+            expect(box.right).toBeLessThanOrEqual(360);
+        }
+
+        expect(await noScroll(page)).toBe(0);
+    });
+
     test('takes an unknown filter for none', async ({ page }) => {
         await page.goto('/design/?werbemittel=plakat&anlass=%3Cb%3E');
 

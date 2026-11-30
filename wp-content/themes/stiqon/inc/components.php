@@ -207,11 +207,13 @@ function stiqon_chip_links(array $items, string $label, string $class = '', bool
  */
 function stiqon_tabs(array $items, string $label, string $class = '', bool $landmark = true): string
 {
-    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-5', $class]));
+    // On a phone a little closer and smaller, so a handful of tabs keeps to one line: a last word alone
+    // on a second line reads like a stray label. Wrapping stays for lists longer than a phone holds.
+    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-3 sm:gap-x-5', $class]));
 
     foreach ($items as $item) {
         $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
-            .' class="text-action relative inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-md text-[0.9375rem] text-muted transition-colors duration-200 ease-soft hover:text-ink focus-visible:outline-offset-0'
+            .' class="text-action relative inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-md text-sm text-muted sm:text-[0.9375rem] transition-colors duration-200 ease-soft hover:text-ink focus-visible:outline-offset-0'
             .' aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-1 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-ink">'
             .esc_html($item['label']).'</a>';
     }
