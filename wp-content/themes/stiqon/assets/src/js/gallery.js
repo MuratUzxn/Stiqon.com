@@ -109,9 +109,12 @@ export default function register(Alpine) {
                 chip.href = this.address({ ...chosen, [chip.dataset.filter]: chip.dataset.value });
             });
 
+            // The noun follows the total, as on the server (template-parts/area.php).
+            const noun = cards.length === 1 ? 'Ausführung' : 'Ausführungen';
+
             this.$root.querySelector('[data-count]').textContent = shown === cards.length
-                ? `${cards.length} Ausführungen`
-                : `${shown} von ${cards.length} Ausführungen`;
+                ? `${cards.length} ${noun}`
+                : `${shown} von ${cards.length} ${noun}`;
             this.$root.querySelector('[data-empty]').hidden = shown > 0;
         },
 

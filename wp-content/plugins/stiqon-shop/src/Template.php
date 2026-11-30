@@ -62,18 +62,29 @@ final class Template
     /**
      * Names of the templates directly inside a directory, sorted.
      *
+     * Every kind of drawing asks for its sample motifs this way, several times
+     * per card of a gallery (Spec, Guess and the drawing each check a motif
+     * against the list). The files do not change while a page is made, so each
+     * directory is read once per request.
+     *
      * @return list<string>
      */
     public static function names(string $directory): array
     {
-        $names = array_map(
-            static fn (string $file): string => basename($file, '.php'),
-            glob(dirname(__DIR__).'/templates/'.$directory.'/*.php') ?: [],
-        );
+        static $read = [];
 
-        sort($names);
+        if (! isset($read[$directory])) {
+            $names = array_map(
+                static fn (string $file): string => basename($file, '.php'),
+                glob(dirname(__DIR__).'/templates/'.$directory.'/*.php') ?: [],
+            );
 
-        return $names;
+            sort($names);
+
+            $read[$directory] = $names;
+        }
+
+        return $read[$directory];
     }
 
     private static function file(string $name): string

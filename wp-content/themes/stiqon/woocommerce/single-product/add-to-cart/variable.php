@@ -46,7 +46,8 @@ do_action('woocommerce_before_add_to_cart_form'); ?>
                                     name="<?php echo esc_attr($group['name']); ?>" value="<?php echo esc_attr($value); ?>"
                                     data-select="<?php echo esc_attr($group['key']); ?>" data-group="<?php echo esc_attr($group['label']); ?>" data-label="<?php echo esc_attr($label); ?>" <?php checked($group['chosen'], (string) $value); ?>
                                 >
-                                <span class="text-action inline-flex h-11 items-center rounded-full bg-ink/8 px-4 transition-colors duration-200 ease-soft peer-checked:bg-ink peer-checked:text-paper peer-hover:bg-ink/14 peer-checked:peer-hover:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink">
+                                <?php // At least as wide as it is high: a size such as "S" would otherwise be narrower than a finger. ?>
+                                <span class="text-action inline-flex h-11 min-w-11 items-center justify-center rounded-full bg-ink/8 px-4 transition-colors duration-200 ease-soft peer-checked:bg-ink peer-checked:text-paper peer-hover:bg-ink/14 peer-checked:peer-hover:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink">
                                     <?php echo esc_html($label); ?>
                                 </span>
                             </label>

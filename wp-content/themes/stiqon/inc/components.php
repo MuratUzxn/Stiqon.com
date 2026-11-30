@@ -137,6 +137,11 @@ function stiqon_button(string $content, array $options = []): string
  * it is the chosen one is said by aria-current (or aria-pressed) alone, and the
  * look follows that attribute – so a script only has to change the attribute.
  *
+ * The pill keeps the model's 36 px, but a finger gets 44 px: the area that takes
+ * a tap reaches 4 px above and below the pill, into half of the 8 px between two
+ * rows of chips, so neighbouring chips never share a spot. A chip with a very
+ * short name is as wide as that, too.
+ *
  * @param  array{active?: bool, href?: ?string, class?: string, attributes?: array<string, string|int|bool|null>}  $options
  */
 function stiqon_chip(string $label, array $options = []): string
@@ -147,7 +152,9 @@ function stiqon_chip(string $label, array $options = []): string
     // Class names are written out in full: the stylesheet is built from the names
     // found in these files, and a name put together at run time is not found.
     $classes = stiqon_classes([
-        'text-action inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm transition-colors duration-200 ease-soft',
+        'text-action relative inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm transition-colors duration-200 ease-soft',
+        // The 44 px for a finger (see above). A pseudo-element, not a wrapper: the chip stays the element that carries its text and its state.
+        'after:absolute after:inset-x-0 after:-inset-y-1',
         'bg-ink/8 text-ink hover:bg-ink/14',
         'aria-[current=true]:bg-ink aria-[current=true]:text-paper' => $link,
         'aria-pressed:bg-ink aria-pressed:text-paper' => ! $link,
