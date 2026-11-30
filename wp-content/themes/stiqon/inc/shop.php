@@ -258,11 +258,15 @@ add_action('init', function (): void {
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_meta', 40);
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_sharing', 50);
 
-    // Below: the description as plain text instead of tabs, and the area's other products.
+    // The description as plain text instead of tabs: below the button, in the column that
+    // says what the product is. Under the drawing it stood alone in half a page. After
+    // everything WooCommerce and its extensions hook into the summary.
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_upsell_display', 15);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_related_products', 20);
-    add_action('woocommerce_after_single_product_summary', 'stiqon_product_description', 10);
+    add_action('woocommerce_single_product_summary', 'stiqon_product_description', 70);
+
+    // Below both columns: the area's other products.
     add_action('woocommerce_after_single_product_summary', 'stiqon_product_siblings', 20);
 
     // In the cart WooCommerce lists the "cross-sells" of what is in it: its own cards with
@@ -461,7 +465,8 @@ function stiqon_product_description(): void
         return;
     }
 
-    echo '<section class="mt-16 max-w-2xl lg:mt-24" aria-labelledby="beschreibung">';
+    // A hairline sets it off from the button above, as the rows of the cart are set off from each other.
+    echo '<section class="mt-10 border-t border-line pt-8" aria-labelledby="beschreibung">';
     echo '<h2 id="beschreibung" class="text-heading">Beschreibung</h2>';
     echo '<div class="prose mt-3 text-muted">';
     the_content();
