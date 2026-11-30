@@ -198,7 +198,8 @@ function stiqon_references_url(): ?string
 
 /**
  * What the list of designs offers and shows: the media and occasions that have
- * a shown design (for the explore block and the filters), which of them the
+ * a shown design within the other filter's choice (for the explore block and
+ * the filters; the current ones always), which of them the
  * request asks for, the designs of this page of the list, and whether they are
  * examples of a local site. See Content\Designs.
  *
@@ -220,10 +221,13 @@ function stiqon_designs(): array
 
     Designs::primeImages($posts);
 
+    $selection = Designs::selection();
+
     return $designs = [
-        'media' => Designs::terms(Designs::MEDIUM),
-        'occasions' => Designs::terms(Designs::OCCASION),
-        'selection' => Designs::selection(),
+        // Within the other filter's choice: no entry leads to an empty list (the explore block, unfiltered, has them all).
+        'media' => Designs::offered(Designs::MEDIUM, $selection),
+        'occasions' => Designs::offered(Designs::OCCASION, $selection),
+        'selection' => $selection,
         'designs' => array_map([Designs::class, 'card'], array_values($posts)),
         'any' => Designs::shownIds() !== [],
         'examples' => Designs::examples(),

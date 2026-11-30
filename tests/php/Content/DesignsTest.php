@@ -83,4 +83,33 @@ final class DesignsTest extends TestCase
 
         $this->assertSame($terms, Designs::inAreaOrder($terms, []));
     }
+
+    public function test_a_filter_offers_only_what_leads_to_a_design_within_the_other(): void
+    {
+        $term = static fn (string $slug, string $name): array => ['slug' => $slug, 'name' => $name];
+        $occasions = [$term('eroeffnung', 'Eröffnung'), $term('feier', 'Feier'), $term('rabattaktion', 'Rabattaktion')];
+        $media = [$term('sticker', 'Sticker'), $term('flyer', 'Flyer'), $term('plakate', 'Plakate')];
+        // The shown designs: a sticker and a flyer for each occasion, a poster for a party – and one for posters and stickers alike.
+        $designs = [
+            ['stiqon_design_medium' => ['sticker'], 'stiqon_design_occasion' => ['eroeffnung']],
+            ['stiqon_design_medium' => ['flyer'], 'stiqon_design_occasion' => ['rabattaktion']],
+            ['stiqon_design_medium' => ['plakate'], 'stiqon_design_occasion' => ['feier']],
+            ['stiqon_design_medium' => ['plakate', 'sticker'], 'stiqon_design_occasion' => ['feier']],
+            // Without an occasion: it counts for none.
+            ['stiqon_design_medium' => ['flyer']],
+        ];
+        $within = static fn (array $terms, string $taxonomy, string $other, ?string $chosen, ?string $current = null): array => Designs::within($terms, $designs, $taxonomy, $other, $chosen, $current);
+
+        // Nothing chosen in the other filter: everything.
+        $this->assertSame($occasions, $within($occasions, 'stiqon_design_occasion', 'stiqon_design_medium', null));
+        // Posters: only the party.
+        $this->assertSame([$term('feier', 'Feier')], $within($occasions, 'stiqon_design_occasion', 'stiqon_design_medium', 'plakate'));
+        // Stickers, through the design for both, also the party.
+        $this->assertSame([$term('eroeffnung', 'Eröffnung'), $term('feier', 'Feier')], $within($occasions, 'stiqon_design_occasion', 'stiqon_design_medium', 'sticker'));
+        $this->assertSame([$term('sticker', 'Sticker'), $term('plakate', 'Plakate')], $within($media, 'stiqon_design_medium', 'stiqon_design_occasion', 'feier'));
+        // The current entry stays, even where the two lead to nothing together.
+        $this->assertSame([$term('eroeffnung', 'Eröffnung'), $term('feier', 'Feier')], $within($occasions, 'stiqon_design_occasion', 'stiqon_design_medium', 'plakate', 'eroeffnung'));
+        // A term no shown design carries is never offered by way of the other.
+        $this->assertSame([], $within($occasions, 'stiqon_design_occasion', 'stiqon_design_medium', 'textilien'));
+    }
 }

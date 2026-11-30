@@ -339,6 +339,28 @@ test.describe('the list of designs', () => {
         await context.close();
     });
 
+    test('offers no choice that leads to an empty list, and keeps the current one', async ({ page }) => {
+        const media = page.getByRole('group', { name: 'Werbemittel' });
+        const occasions = page.getByRole('group', { name: 'Anlass' });
+
+        // The only poster is for a party; the sales are a sticker and a flyer. Unshown designs count for nothing.
+        await page.goto('/design/?werbemittel=plakate');
+        await expect(occasions.getByRole('link')).toHaveText(['Alle Anlässe', 'Feier']);
+        await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Plakate', 'Textilien']);
+
+        await page.goto('/design/?anlass=rabattaktion');
+        await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer']);
+        await expect(occasions.getByRole('link')).toHaveText(['Alle Anlässe', 'Eröffnung', 'Feier', 'Rabattaktion']);
+
+        // Opened by its address all the same, an empty choice still names both of its entries as the current ones.
+        await page.goto('/design/?werbemittel=plakate&anlass=eroeffnung');
+        await expect(page.getByRole('main')).toContainText('Zu dieser Auswahl gibt es noch kein Design.');
+        await expect(occasions.getByRole('link')).toHaveText(['Alle Anlässe', 'Eröffnung', 'Feier']);
+        await expect(occasions.getByRole('link', { name: 'Eröffnung' })).toHaveAttribute('aria-current', 'page');
+        await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Plakate', 'Textilien']);
+        await expect(media.getByRole('link', { name: 'Plakate' })).toHaveAttribute('aria-current', 'page');
+    });
+
     test('takes an unknown filter for none', async ({ page }) => {
         await page.goto('/design/?werbemittel=plakat&anlass=%3Cb%3E');
 

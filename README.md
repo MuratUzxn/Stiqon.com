@@ -238,7 +238,9 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
   Felds für beliebige Wörter; der Hinweis unter dem Titel nennt sie. Ein Begriff, dessen Kürzel kein
   Bereich ist, zählt nirgends: Die Filter bieten ihn nicht an, die Karten und die Designseite nennen
   ihn nicht, und der Editor sagt, dass er beim Speichern wegfällt. Liste und Filter zeigen nur
-  Werbemittel, die ein gezeigtes Design trägt, in der Reihenfolge der Bereiche. Die Designseite führt
+  Werbemittel, die ein gezeigtes Design trägt, in der Reihenfolge der Bereiche. Ist ein Anlass
+  gewählt, bietet der Filter nur die Werbemittel an, zu denen es für diesen Anlass ein Design
+  gibt, und umgekehrt – keine Wahl führt zu einer leeren Liste; die gewählte bleibt immer stehen. Die Designseite führt
   mit „<Bereich> ansehen“ und mit „Als Motiv ausprobieren“ zum Bereich ihres Werbemittels; hat sie
   mehrere, zum ersten in der Reihenfolge der Bereiche, ohne Bereich mit „Zu den Produkten“ zur
   Startseite.

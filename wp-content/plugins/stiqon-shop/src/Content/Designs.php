@@ -81,6 +81,9 @@ final class Designs
     /** @var array{designs: list<int>, images: list<int>}|null */
     private static ?array $hidden = null;
 
+    /** @var list<array<string, list<string>>>|null */
+    private static ?array $shownTerms = null;
+
     public static function register(): void
     {
         add_action('init', [self::class, 'types']);
@@ -372,6 +375,7 @@ final class Designs
     {
         self::$shownIds = null;
         self::$hidden = null;
+        self::$shownTerms = null;
     }
 
     /**
@@ -464,6 +468,84 @@ final class Designs
         $list = self::plain(is_array($terms) ? $terms : []);
 
         return $taxonomy === self::MEDIUM ? self::inAreaOrder($list, Areas::all()) : $list;
+    }
+
+    /**
+     * The terms of a filter that lead somewhere within the other filter's
+     * choice: with an occasion chosen, the media its shown designs are made
+     * for, and the other way round. A choice that would show no design is not
+     * offered; the current entry always is, so it never vanishes from under the
+     * visitor. Read from the terms of all shown designs, fetched once.
+     *
+     * @param  array{werbemittel?: ?string, anlass?: ?string}  $selection
+     * @return list<array{slug: string, name: string}>
+     */
+    public static function offered(string $taxonomy, array $selection): array
+    {
+        $argument = array_search($taxonomy, self::FILTERS, true);
+
+        if ($argument === false) {
+            return [];
+        }
+
+        $other = $argument === 'werbemittel' ? 'anlass' : 'werbemittel';
+
+        return self::within(self::terms($taxonomy), self::shownTerms(), $taxonomy, self::FILTERS[$other], $selection[$other] ?? null, $selection[$argument] ?? null);
+    }
+
+    /**
+     * See offered(): the terms that shown designs carry together with the
+     * other filter's term, and the current one.
+     *
+     * @param  list<array{slug: string, name: string}>  $terms  what the filter offers without the other
+     * @param  list<array<string, list<string>>>  $designs  the slugs each shown design carries, by taxonomy
+     * @param  ?string  $within  the other filter's term; null offers every term
+     * @param  ?string  $current  this filter's term
+     * @return list<array{slug: string, name: string}>
+     */
+    public static function within(array $terms, array $designs, string $taxonomy, string $other, ?string $within, ?string $current): array
+    {
+        if ($within === null) {
+            return $terms;
+        }
+
+        $carried = [];
+
+        foreach ($designs as $design) {
+            if (in_array($within, $design[$other] ?? [], true)) {
+                $carried += array_fill_keys($design[$taxonomy] ?? [], true);
+            }
+        }
+
+        return array_values(array_filter(
+            $terms,
+            static fn (array $term): bool => isset($carried[$term['slug']]) || $term['slug'] === $current,
+        ));
+    }
+
+    /**
+     * The media and occasions of every shown design, in one query, remembered
+     * for the request like shownIds(). Nothing is asked per card.
+     *
+     * @return list<array<string, list<string>>>  per design: taxonomy => slugs
+     */
+    private static function shownTerms(): array
+    {
+        if (self::$shownTerms === null) {
+            $ids = self::shownIds();
+            $terms = $ids === [] ? [] : wp_get_object_terms($ids, array_values(self::FILTERS), ['fields' => 'all_with_object_id', 'update_term_meta_cache' => false]);
+            $designs = [];
+
+            foreach (is_array($terms) ? $terms : [] as $term) {
+                if ($term instanceof WP_Term) {
+                    $designs[(int) $term->object_id][$term->taxonomy][] = $term->slug;
+                }
+            }
+
+            self::$shownTerms = array_values($designs);
+        }
+
+        return self::$shownTerms;
     }
 
     /**
