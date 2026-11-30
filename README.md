@@ -218,6 +218,20 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
 - **Meldungen:** Die Fehlerliste bleibt die Liste, die WooCommerce druckt
   (`woocommerce/notices/error.php`) – sein Skript macht aus jeder Zeile einen Link zum Feld und
   wiederholt die Meldung dort.
+- **Leerer Warenkorb:** WooCommerces Satz steht als Aussage auf der Seite statt als Zeile in einem
+  grauen Balken. Darunter nennt der Shop seine Bereiche, wie es die Suche tut, wo sie nichts findet,
+  dann folgt WooCommerces Knopf zum Sortiment. Die Bereiche hängen an WooCommerces eigener Stelle
+  (`woocommerce_cart_is_empty`, `inc/shop.php`) und damit in seinem Block: Sie erscheinen auch,
+  wenn sein Skript den letzten Artikel herausnimmt, ohne die Seite neu zu laden.
+- **Vorkasse:** Die Bankverbindung ist eine Karte mit einer Zeile je Angabe. Zu Bank, IBAN und BIC
+  kommen der Betrag und der Verwendungszweck („Bestellung 123“) – alles, was eine Überweisung
+  verlangt, an einer Stelle statt über die Seite verteilt. Die beiden Zeilen stehen überall, wo
+  WooCommerce die Bankverbindung druckt: auf der Bestätigung, im Kundenkonto und in der E-Mail
+  (`woocommerce_bacs_account_fields`, `inc/shop.php`). Wer Zahlungen nach etwas anderem als der
+  Bestellnummer zuordnet, ändert den Verwendungszweck dort.
+- **Kasse und Anmeldung:** Die Fragen nach Kundenkonto und Gutschein sind zwei schlichte Zeilen
+  über dem Formular – die meisten brauchen keine von beiden. Anmelden und Registrieren stehen als
+  zwei Karten nebeneinander, jede mit ihrem einen Knopf über die ganze Breite.
 - **Recht:** Bestellknopf, Pflichtangaben, Checkboxen, Widerruf und die Rechtstexte in E-Mails
   kommen von Germanized. Der Fuß jeder Seite verlinkt die Rechtsseiten und trägt den Knopf
   „Vertrag widerrufen“; den zweiten, den Germanized selbst anhängen würde, lässt das Theme weg.
@@ -329,6 +343,20 @@ das für die Startseite fest).
   Oberfläche. Größen, Stärken und Farben sind dort gemessen. Abweichungen: Instrument Sans statt
   der kostenpflichtigen Schrift des Vorbilds, und ein etwas dunkleres Grau für Nebentexte, damit
   der Kontrast auch auf grauen Flächen reicht.
+- Wo eine Seite etwas anders löst als das Vorbild selbst, folgt sie Mustern aus Mobbins Sammlung
+  von Shop-Oberflächen (gesichtet am 30.11.2026): ein leerer Warenkorb als Aussage mit Wegen
+  weiter; die Bankverbindung als eine Liste aus Bezeichnung und Wert, Betrag und Verwendungszweck
+  eingeschlossen; der Preis der Auswahl direkt am Kaufknopf, der die Spalte füllt; die
+  Beschreibung in der Spalte neben der Zeichnung; Filter am Handy als Zeile zum Wischen. Übernommen
+  ist jeweils das Muster, nicht das Aussehen eines anderen Shops.
+- Auf der Produktseite steht der Preis der Auswahl ein zweites Mal direkt über dem Knopf
+  (`data-choice-price`): Am Handy ist der Preis unter dem Titel längst aus dem Bild, wenn die
+  letzte Option gewählt wird. `product.js` hält ihn mit dem Preis unter dem Titel gleich, wer
+  auch immer den ändert – WooCommerces Skript oder das von Germanized.
+- Am Handy steht jede Filtergruppe eines Bereichs in einer Zeile, die sich seitlich wischen lässt,
+  bis an beide Ränder des Bildschirms; die gewählte Pille rückt in die Mitte ihrer Zeile
+  (`gallery.js`). Umbrochen füllten die Pillen den ersten Bildschirm, bevor ein Produkt zu sehen
+  war. Ab 40rem Breite, wo eine Maus im Spiel sein kann, brechen sie um wie bisher.
 - Farben, Schrift, Radien und Typo-Stile stehen als Tokens in
   `wp-content/themes/stiqon/assets/src/css/app.css`. Schriften sind gebündelt; weder der Build noch
   der Browser fragt ein Schrift-CDN.
