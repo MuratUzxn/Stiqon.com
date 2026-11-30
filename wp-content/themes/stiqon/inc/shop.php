@@ -719,6 +719,29 @@ add_filter('woocommerce_ship_to_different_address_checked', static function (mix
 });
 
 /**
+ * Whoever pays in advance types a transfer into a banking app: to whom, the
+ * account, how much, and what it is for. WooCommerce lists the account; the
+ * amount and the order's number stand elsewhere on the page. Both join the
+ * list – on the confirmation, in the account and in the e-mail, which all
+ * print it – so that everything a transfer asks for is in one place.
+ */
+add_filter('woocommerce_bacs_account_fields', static function (mixed $fields, mixed $order_id = 0): mixed {
+    $order = function_exists('wc_get_order') ? wc_get_order($order_id) : null;
+
+    if (! is_array($fields) || ! $order instanceof WC_Order) {
+        return $fields;
+    }
+
+    // As plain text: the list also goes into e-mails that carry no markup.
+    $amount = html_entity_decode(wp_strip_all_tags(wc_price((float) $order->get_total(), ['currency' => $order->get_currency()])), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    $fields['amount'] = ['label' => 'Betrag', 'value' => $amount];
+    $fields['reference'] = ['label' => 'Verwendungszweck', 'value' => 'Bestellung '.$order->get_order_number()];
+
+    return $fields;
+}, 10, 2);
+
+/**
  * An order paid in advance that still waits for the money shows the bank
  * details in the account, too – not only on the confirmation and in the mail.
  */

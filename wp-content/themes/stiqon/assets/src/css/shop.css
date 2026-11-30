@@ -972,17 +972,47 @@
     overflow-wrap: anywhere;
 }
 
-/* Where to send the money. */
-.woocommerce .woocommerce-bacs-bank-details ul.bacs_details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+/* Where to send the money: one card with everything a transfer asks for, a line
+   each – to whom, the account, and (added in inc/shop.php) how much and what to
+   write as its purpose. The sentence that asks for the transfer leads into it. */
+.woocommerce p:has(+ .woocommerce-bacs-bank-details) {
+    margin-bottom: -1rem;
+    font-weight: 500;
+}
+
+.woocommerce .woocommerce-bacs-bank-details {
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(1.25rem, 3vw, 2rem);
 }
 
 .woocommerce .woocommerce-bacs-bank-details .wc-bacs-bank-details-account-name {
     margin-block: 0 0.75rem;
     font-size: 1rem;
     font-weight: 600;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details {
+    display: block;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+    border-radius: 0;
+    padding: 0.75rem 0;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li:last-child {
+    padding-bottom: 0;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li strong {
+    margin-top: 0;
 }
 
 .woocommerce table.woocommerce-table--order-details tbody td,

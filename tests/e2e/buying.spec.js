@@ -395,6 +395,9 @@ test.describe('an order by payment in advance', () => {
         await expect(page.locator('ul.woocommerce-order-overview')).toContainText('31,80 €');
         await expect(page.locator('ul.woocommerce-order-overview')).toContainText('Vorkasse (Überweisung)');
         await expect(page.locator('.woocommerce-bacs-bank-details')).toContainText('DE00 0000 0000 0000 0000 00');
+        // What a transfer asks for besides the account stands with it: how much, and for what.
+        await expect(page.locator('.woocommerce-bacs-bank-details li.amount')).toHaveText('Betrag: 31,80 €');
+        await expect(page.locator('.woocommerce-bacs-bank-details li.reference')).toHaveText(`Verwendungszweck: Bestellung ${id}`);
         await expect(page.locator('.woocommerce-order-details')).toContainText('Runde Sticker');
         await expect(page.locator('.woocommerce-order-details')).toContainText('Kraftpapier');
         await expect(page.locator('.woocommerce-customer-details')).toContainText('Musterstraße 1');
@@ -428,6 +431,7 @@ test.describe('an order by payment in advance', () => {
 
         expect(text).toContain('Guten Tag Erika Mustermann,');
         expect(text).toContain('DE00 0000 0000 0000 0000 00');
+        expect(text).toContain(`Verwendungszweck: Bestellung ${id}`);
         expect(text).toContain('Runde Sticker');
         expect(text).toContain('Kraftpapier');
         expect(text).toContain('Lieferzeit: 3–5 Werktage (Beispiel)');
