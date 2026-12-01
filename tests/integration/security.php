@@ -323,6 +323,26 @@ foreach ([" \u{200B}", "\u{00A0}\u{200B}", " \u{2060}", "\u{3000}\u{FEFF}", " \u
 
 $expect($locked(wp_authenticate($hidden->user_login, $hiddenPassword)), 'A space followed by an ignored character at the end of a name gets past the brake.');
 
+// A collation that weighs several levels (uca1400, accent- or case-sensitive) leaves no space to weigh:
+// the end of a name is taken off by the database's own comparison there. Tried by pointing the brake at
+// such a collation for a moment.
+if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_uca1400_as_ci'") !== null) {
+    $collationOf = new ReflectionProperty(LoginThrottle::class, 'collation');
+    $spaceOf = new ReflectionProperty(LoginThrottle::class, 'space');
+    $keyOf = new ReflectionMethod(LoginThrottle::class, 'nameKey');
+    [$wasCollation, $wasSpace] = [$collationOf->getValue(), $spaceOf->getValue()];
+    $collationOf->setValue(null, ['utf8mb4', 'utf8mb4_uca1400_as_ci']);
+    $spaceOf->setValue(null, null);
+    $keys = static fn (array $spellings): int => count(array_unique(array_map(static fn (string $spelling): string => $keyOf->invoke(null, $spelling), $spellings)));
+
+    $expect($keys(['kunde3', "kunde\u{0663}", "kunde\u{06F3}", "kunde\u{0969}"]) === 1, 'Under a collation of several levels, digits of other scripts make new names.');
+    $expect($keys(['ab', "ab\u{0640}", "ab\u{0640}\u{0640}", "ab \u{200B}", "ab\u{00A0}"]) === 1, 'Under a collation of several levels, characters it ignores or fills up at the end make new names.');
+    $expect($keys(['ab', 'ac', 'abc']) === 3, 'Under a collation of several levels, different names share a key.');
+
+    $collationOf->setValue(null, $wasCollation);
+    $spaceOf->setValue(null, $wasSpace);
+}
+
 // A name of nothing but what the database ignores is still a name – not a free pass.
 $from($addresses[2]);
 

@@ -466,10 +466,25 @@ final class LoginThrottle
                 self::$space = $plain !== '' && strlen($spaced) > strlen($plain) && str_ends_with($spaced, $plain) ? substr($spaced, 0, -strlen($plain)) : '';
             }
 
-            // A database whose space cannot be weighed: the brake's own spelling rules, which take
-            // spaces at the end off themselves – rather than a weight that keeps them.
-            if (self::$space === '') {
-                $weight = null;
+            // A collation whose space cannot be weighed (one that weighs several levels, the uca1400
+            // ones accent- or case-sensitive): the end of the name is taken off by the database's own
+            // comparison instead – a last character without which the name is still the same name –
+            // and what is left weighed.
+            if (self::$space === '' && is_string($weight)) {
+                $same = static fn (string $one, string $other): bool => (string) $wpdb->get_var($wpdb->prepare("SELECT CONVERT(%s USING {$charset}) COLLATE {$collation} = CONVERT(%s USING {$charset}) COLLATE {$collation}", $one, $other)) === '1';
+                $trimmed = $name;
+
+                for ($step = 0; $step < 64 && $trimmed !== ''; $step++) {
+                    $shorter = mb_substr($trimmed, 0, -1, 'UTF-8');
+
+                    if (! $same($shorter, $trimmed)) {
+                        break;
+                    }
+
+                    $trimmed = $shorter;
+                }
+
+                $weight = $weigh($trimmed);
             }
 
             // The database compares names as if the shorter were filled up with spaces: whatever
