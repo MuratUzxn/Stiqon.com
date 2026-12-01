@@ -332,6 +332,32 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   stiqon-dev-login.php`, nur in der Umgebung `local` wirksam). Die Datei gehört nie auf einen
   echten Server.
 
+## Vor dem Start
+
+- **Go-Live-Prüfung** (Verwaltung → Stiqon; `src/Launch/` im Plugin): zehn Pflichtpunkte, ohne die
+  der Shop nicht eröffnen sollte – Rechtstexte ohne Platzhalter, Angaben zum Unternehmen und
+  Bankverbindung ohne Beispielwerte, echte Versandkosten und Lieferzeit, keine veröffentlichten
+  Beispielprodukte, eine Zahlungsart (Mollie, falls aktiv, im Live-Modus mit Schlüssel), der zweite
+  Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und fünf Empfehlungen:
+  Suchmaschinen, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
+  Datenschutz-Voreinstellungen. Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle,
+  an der es sich ändern lässt. Beispielwerte erkennt die Prüfung an den Markierungen der lokalen
+  Einrichtung („Beispiel…“, „Muster…“, `example.…`, eine IBAN aus Nullen), Rechtstexte an ihrem
+  Anfang „Platzhalter.“. Sie läuft bei jedem Aufruf der Seite neu.
+- **„Shop eröffnen“** steht dort, solange WooCommerce den Shop als „Demnächst verfügbar“
+  ankündigt, und schaltet die Ankündigung erst ab, wenn alle Pflichtpunkte erfüllt sind.
+  WooCommerces eigener Schalter (Einstellungen → Sichtbarkeit der Website) öffnet den Shop ohne
+  diese Prüfung; die Seite sagt es.
+- **Datenschutzhinweis:** An der Registrierung und an der Kasse steht, wofür die Angaben verwendet
+  werden, mit Link zur Datenschutzerklärung (`src/Legal/PrivacyNotes.php`). Es sind WooCommerces
+  eigene Sätze: Germanized nimmt sie heraus, das Plugin setzt sie wieder ein. Den Wortlaut ändert
+  man unter WooCommerce → Einstellungen → Konten & Datenschutz – so, wie der Rechtsberater es
+  vorgibt. Wer Germanizeds eigene Checkbox für die Registrierung einschaltet, bekommt dort diese
+  statt des Satzes.
+- **Plugin löschen** (nicht nur ausschalten) entfernt seine Einstellungen, das Suchverzeichnis
+  und die Zähler der Anmeldebremse (`uninstall.php`). Produkte mit ihren Einstellungen für die
+  Zeichnung, Referenzen und Bestellungen bleiben.
+
 ## Suche
 
 Die Suche durchsucht nicht Beiträge und Seiten, sondern ein eigenes Verzeichnis des Sortiments:

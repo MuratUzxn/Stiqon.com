@@ -25,6 +25,9 @@ done
 
 # What the shop closes, and the second factor for everyone who runs it.
 wp eval-file "$REPO/tests/integration/security.php" "$TWO_FACTOR_VERSION"
+# The check before opening the shop, and what deleting the plugin removes.
+wp eval-file "$REPO/tests/integration/launch.php"
+wp eval-file "$REPO/tests/integration/uninstall.php"
 
 # The theme while a plugin it builds on is switched off – for this one command only.
 wp --skip-plugins=stiqon-shop eval-file "$REPO/tests/integration/plugins-off.php" shop-plugin

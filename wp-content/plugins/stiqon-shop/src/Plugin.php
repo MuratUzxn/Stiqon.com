@@ -27,6 +27,8 @@ final class Plugin
         Security\Headers::register();
         Security\Hardening::register();
         Security\TwoFactorRequired::register();
+        Legal\PrivacyNotes::register();
+        Launch\Page::register();
         Content\References::register();
 
         if (is_admin()) {
