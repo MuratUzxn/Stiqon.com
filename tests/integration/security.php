@@ -224,18 +224,51 @@ for ($attempt = 1; $attempt <= Attempts::PER_ADDRESS; $attempt++) {
 $names[] = $fresh = 'neu-'.strtolower(wp_generate_password(8, false, false));
 $expect($locked(wp_authenticate($fresh, 'falsch')), 'After '.Attempts::PER_ADDRESS.' failed logins from one address, a new name from there is not locked.');
 
-// One name however it is written: capitals, an invisible character, full-width letters – the
-// database finds the same account under each, so each must count against it.
+// One name however it is written: every spelling under which the database finds the same account
+// must count against it – capitals, invisible characters, full-width letters, other digits, and
+// the name written in combining Latin letters (U+0363–U+036F), which the collation reads as the
+// plain letters. The account's login is made of exactly the letters those exist for.
 $from($addresses[4]);
-[$spelled, $spelledPassword] = $account('customer');
-$fullWidth = static fn (string $text): string => implode('', array_map(static fn (string $character): string => ord($character) >= 0x21 && ord($character) <= 0x7E ? mb_chr(ord($character) + 0xFEE0, 'UTF-8') : $character, str_split($text)));
-$spellings = [$spelled->user_login, strtoupper($spelled->user_login), "\u{200B}".$spelled->user_login, $fullWidth($spelled->user_login), ' '.$spelled->user_login."\u{00AD}"];
+$combining = ['a' => "\u{0363}", 'e' => "\u{0364}", 'i' => "\u{0365}", 'o' => "\u{0366}", 'u' => "\u{0367}", 'c' => "\u{0368}", 'd' => "\u{0369}", 'h' => "\u{036A}", 'm' => "\u{036B}", 'r' => "\u{036C}", 't' => "\u{036D}", 'v' => "\u{036E}", 'x' => "\u{036F}"];
+$letters = array_keys($combining);
+$login = implode('', array_map(static fn (): string => $letters[random_int(0, count($letters) - 1)], range(1, 12)));
+$spelledPassword = wp_generate_password(24, false, false);
+$spelledId = wp_insert_user(['user_login' => $login, 'user_pass' => $spelledPassword, 'user_email' => $login.'@example.com', 'role' => 'customer']);
 
-foreach (array_slice($spellings, 0, Attempts::PER_NAME) as $spelling) {
-    wp_authenticate($spelling, 'falsch');
+if (is_wp_error($spelledId)) {
+    WP_CLI::error('Could not create the account for the spellings: '.$spelledId->get_error_message());
 }
 
-$expect($locked(wp_authenticate($spelled->user_login, $spelledPassword)), 'Writing a name differently each time gets past the brake.');
+$accounts[] = $spelledId;
+$fullWidth = static fn (string $text): string => implode('', array_map(static fn (string $character): string => ord($character) >= 0x21 && ord($character) <= 0x7E ? mb_chr(ord($character) + 0xFEE0, 'UTF-8') : $character, str_split($text)));
+$spellings = [strtr($login, $combining), strtoupper($login), "\u{200B}".$login, $fullWidth($login), ucfirst($login)];
+
+foreach ($spellings as $attempt => $spelling) {
+    // Each of them a way into the account – or the check would prove nothing about it.
+    $expect(get_user_by('login', sanitize_user($spelling))?->ID === $spelledId, 'The database does not find the account under spelling '.($attempt + 1).': '.bin2hex($spelling).'.');
+    $expect($failed(wp_authenticate($spelling, 'falsch')), 'Spelling '.($attempt + 1).' of a name is not answered as a failed login.');
+}
+
+$expect($locked(wp_authenticate($login, $spelledPassword)), 'Writing a name differently each time gets past the brake.');
+
+// Digits the database reads as the same digits: Arabic-Indic, Devanagari, full-width.
+$names[] = $digits = 'ziffer-'.strtolower(wp_generate_password(6, false, false)).'-12';
+
+foreach (['-12', "-\u{0661}\u{0662}", "-\u{0967}\u{0968}", "-\u{FF11}\u{FF12}", "-1\u{06F2}"] as $ending) {
+    wp_authenticate(substr($digits, 0, -3).$ending, 'falsch');
+}
+
+$expect($locked(wp_authenticate($digits, 'falsch')), 'Writing the digits of a name in another script gets past the brake.');
+
+// A name of nothing but what the database ignores is still a name – not a free pass.
+$from($addresses[2]);
+
+for ($attempt = 1; $attempt <= Attempts::PER_NAME; $attempt++) {
+    wp_authenticate(str_repeat("\u{200B}", $attempt), 'falsch');
+}
+
+$expect($locked(wp_authenticate("\u{2060}", 'falsch')), 'Names of nothing but invisible characters get past the brake.');
+$from($addresses[4]);
 
 // A refused login is refused before the password is checked: it costs nothing, and how long it
 // takes does not tell whether the account exists. WordPress checks passwords again afterwards.
@@ -247,13 +280,26 @@ $counter = static function (mixed $check) use (&$checked): mixed {
 };
 
 add_filter('check_password', $counter);
-wp_authenticate($spelled->user_login, $spelledPassword);
+wp_authenticate($login, $spelledPassword);
 $expect($checked === 0, 'A locked login still has its password checked.');
 $from($addresses[2]);
-wp_authenticate($spelled->user_login, $spelledPassword);
+wp_authenticate($login, $spelledPassword);
 $expect($checked === 1, 'After a refused login, the next login does not have its password checked.');
 remove_filter('check_password', $counter);
 $expect(has_filter('authenticate', 'wp_authenticate_username_password') === 20 && has_filter('authenticate', 'wp_authenticate_email_password') === 20, 'After a refused login WordPress\' password checks are not back in place.');
+
+// A login with an empty password is no failed login to WordPress and nothing to count – but the
+// lock of the connection must not stay with it for the rest of the page.
+$connectionLock = static function (): ?string {
+    global $wpdb;
+
+    return $wpdb->get_var($wpdb->prepare('SELECT IS_USED_LOCK(%s)', 'stiqon_login_'.wp_hash('connection '.LoginThrottle::address())));
+};
+
+$from($addresses[3]);
+wp_authenticate('leer-'.strtolower(wp_generate_password(6, false, false)), '');
+$expect($connectionLock() === null, 'A login with an empty password keeps the lock of the connection.');
+$from($addresses[4]);
 
 // The count is kept under a lock of the database, taken before the password is checked: logins
 // from one connection sent all at once are checked one after the other.
@@ -287,6 +333,51 @@ $from(sprintf('2001:db8:%x:2::1', $base));
 $expect($failed(wp_authenticate($six, 'falsch')), 'Another IPv6 network is locked along with the one that was tried.');
 $from('::ffff:'.$addresses[0]);
 $expect(LoginThrottle::address() === $addresses[0], 'An IPv4 address written as IPv6 is a connection of its own.');
+
+// With a second factor, a login is finished at the right code – not at the password. So the
+// password does not forgive the failures of the name, a locked name gets no code checked, and the
+// right code forgives.
+if (TwoFactorRequired::available()) {
+    $from($addresses[0]);
+    [$staffer, $stafferPassword] = $account('shop_manager');
+    $names[] = $staffer->user_login;
+    Two_Factor_Totp::get_instance()->set_user_totp_key($staffer->ID, Two_Factor_Totp::generate_key());
+    Two_Factor_Core::enable_provider_for_user($staffer->ID, 'Two_Factor_Totp');
+
+    for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
+        wp_authenticate($staffer->user_login, 'falsch');
+    }
+
+    $expect(wp_authenticate($staffer->user_login, $stafferPassword) instanceof WP_User, 'The right password of an account with a second factor is refused before the limit.');
+    LoginThrottle::forgive($staffer->user_login, $staffer);
+    // Two Factor reports a wrong code like a failed login: this one is the name's fifth failure.
+    do_action('wp_login_failed', $staffer->user_login, new WP_Error('invalid_code', 'Code'));
+    $expect($locked(wp_authenticate($staffer->user_login, $stafferPassword)), 'The right password forgives the failures of an account whose login is finished only with the code.');
+
+    $dying = static fn (): Closure => static function (string $message): never {
+        throw new RuntimeException($message);
+    };
+    $_REQUEST['wp-auth-id'] = (string) $staffer->ID;
+    add_filter('wp_die_handler', $dying);
+
+    try {
+        LoginThrottle::refuseCode();
+        $expect(false, 'The code of a locked name is checked.');
+    } catch (RuntimeException $refusal) {
+        $expect(str_contains($refusal->getMessage(), 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is turned away without saying why: '.$refusal->getMessage());
+    }
+
+    LoginThrottle::forgiveCode($staffer);
+
+    try {
+        LoginThrottle::refuseCode();
+    } catch (RuntimeException $refusal) {
+        $expect(false, 'After the right code the name is still locked.');
+    }
+
+    remove_filter('wp_die_handler', $dying);
+    unset($_REQUEST['wp-auth-id']);
+}
 
 // --- Tidying up --------------------------------------------------------------------
 
