@@ -181,9 +181,9 @@ jobs:
     name: Packages (built, installed, tested)
     runs-on: ubuntu-latest
     # The shop is installed from two packages (Design → Themes → Theme hochladen,
-    # Plugins → Plugin hochladen). This builds them, offers them for download, and
-    # tests a site installed from them – with WordPress' own installer, the one
-    # behind those forms – instead of from links into the repository.
+    # Plugins → Plugin hochladen). This builds them, tests a site installed from
+    # them – with WordPress' own installer, the one behind those forms – instead of
+    # from links into the repository, and offers the packages that pass for download.
     timeout-minutes: 30
 
     services:
@@ -227,13 +227,6 @@ jobs:
       - name: Build the packages
         run: bash tools/release/build-packages.sh
 
-      - name: Offer the packages for download
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: stiqon-packages
-          path: dist
-          retention-days: 30
-
       # A fresh site with theme and plugin installed from the packages (tests/e2e/server.sh),
       # tested where a broken package would show first: the pages render in the theme,
       # the check before opening works, and a customer can order with payment in advance.
@@ -245,7 +238,15 @@ jobs:
 
       - name: Check that the site runs on the packages
         timeout-minutes: 5
-        run: STIQON_SITE=e2e bash tools/dev/wp.sh eval-file tests/integration/packages.php
+        run: STIQON_SITE=e2e bash tools/dev/wp.sh eval-file tests/integration/packages.php "$GITHUB_WORKSPACE/dist"
+
+      # Only packages that passed the tests above are offered – a failed step ends the job before.
+      - name: Offer the packages for download
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stiqon-packages
+          path: dist
+          retention-days: 30
 
       - name: Upload test results
         if: failure()

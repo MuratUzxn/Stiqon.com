@@ -32,12 +32,20 @@ PORT=8200
 FRESH=0
 PACKAGES=""
 
+# An option that takes a value has to be given one.
+value() { # option [value]
+    if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == --* ]]; then
+        echo "$1 needs a value." >&2
+        exit 1
+    fi
+}
+
 while [ $# -gt 0 ]; do
     case "$1" in
-        --site) SITE_ARG="${2:-}"; shift 2 ;;
-        --port) PORT="${2:-}"; shift 2 ;;
+        --site) value "$@"; SITE_ARG="$2"; shift 2 ;;
+        --port) value "$@"; PORT="$2"; shift 2 ;;
         --fresh) FRESH=1; shift ;;
-        --from-packages) PACKAGES="${2:-}"; shift 2 ;;
+        --from-packages) value "$@"; PACKAGES="$2"; shift 2 ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
@@ -53,6 +61,12 @@ done
 if [ -n "$PACKAGES" ]; then
     [ -f "$PACKAGES/stiqon-theme.zip" ] && [ -f "$PACKAGES/stiqon-shop.zip" ] || fail "No packages in $PACKAGES. Build them: tools/release/build-packages.sh"
     PACKAGES="$(cd "$PACKAGES" && pwd)"
+
+    # WordPress' installer reads them as the site's user. Asked now, not when it fails – after
+    # --fresh has thrown the site away.
+    if ! as_site_user test -r "$PACKAGES/stiqon-theme.zip" || ! as_site_user test -r "$PACKAGES/stiqon-shop.zip"; then
+        fail "The site's user ($(as_site_user id -un)) cannot read the packages in $PACKAGES. Put them where it can – into the repository's dist directory, say."
+    fi
 fi
 
 URL="http://127.0.0.1:$PORT"
@@ -310,6 +324,10 @@ link_into_site() { # source target
     as_site_user ln -sfn "$1" "$2"
 }
 
+# Noted in the site while theme and plugin are copies from packages: a later run without
+# --from-packages puts links back in their place – and removes nothing it did not install.
+FROM_PACKAGES="$SITE_DIR/.stiqon-from-packages"
+
 if [ -n "$PACKAGES" ]; then
     # From the packages, with WordPress' own installer – the one behind the upload forms of
     # the administration. The site then holds copies, not links to this repository.
@@ -319,10 +337,23 @@ if [ -n "$PACKAGES" ]; then
         fi
     done
 
+    as_site_user touch "$FROM_PACKAGES"
     say "Installing theme and plugin from $PACKAGES"
     wp theme install "$PACKAGES/stiqon-theme.zip" --force --quiet
     wp plugin install "$PACKAGES/stiqon-shop.zip" --force --quiet
 else
+    if [ -f "$FROM_PACKAGES" ]; then
+        say "Replacing the copies from packages by links into this repository"
+
+        for copy in "$SITE_DIR/wp-content/themes/stiqon" "$SITE_DIR/wp-content/plugins/stiqon-shop"; do
+            if [ -d "$copy" ] && [ ! -L "$copy" ]; then
+                as_site_user rm -rf "$copy"
+            fi
+        done
+
+        as_site_user rm -f "$FROM_PACKAGES"
+    fi
+
     link_into_site "$REPO/wp-content/themes/stiqon" "$SITE_DIR/wp-content/themes/stiqon"
     link_into_site "$REPO/wp-content/plugins/stiqon-shop" "$SITE_DIR/wp-content/plugins/stiqon-shop"
 fi

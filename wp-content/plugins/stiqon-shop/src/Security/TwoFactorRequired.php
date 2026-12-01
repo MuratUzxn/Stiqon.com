@@ -184,8 +184,8 @@ final class TwoFactorRequired
 
         echo '<div class="notice notice-warning stiqon-two-factor-notice"><p><strong>Bitte richten Sie zuerst die Zwei-Faktor-Anmeldung ein.</strong> ',
             'Wer den Shop verwaltet, meldet sich mit dem Passwort und einem zweiten Faktor an: am besten mit einer ',
-            'Authenticator-App auf dem Handy (etwa Google Authenticator, Microsoft Authenticator oder 2FAS), dazu mit ',
-            'Ersatzcodes für den Fall, dass das Handy fehlt. Bis dahin sind die übrigen Seiten der Verwaltung gesperrt.</p>',
+            'Authentifizierungs-App auf dem Handy (etwa Google Authenticator, Microsoft Authenticator oder 2FAS), dazu mit ',
+            'Wiederherstellungscodes für den Fall, dass das Handy fehlt. Bis dahin sind die übrigen Seiten der Verwaltung gesperrt.</p>',
             '<p><a class="button button-primary" href="#two-factor-options">Jetzt einrichten</a></p></div>';
     }
 }
