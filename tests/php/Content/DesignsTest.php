@@ -112,4 +112,18 @@ final class DesignsTest extends TestCase
         // A term no shown design carries is never offered by way of the other.
         $this->assertSame([], $within($occasions, 'stiqon_design_occasion', 'stiqon_design_medium', 'textilien'));
     }
+
+    public function test_a_list_that_names_posts_loses_the_kept_ones_there(): void
+    {
+        // WordPress ignores "post__not_in" as soon as "post__in" names posts – the interface's ?include=….
+        $this->assertSame(['post__in' => [3]], Designs::without(['post__in' => [2, 3]], [2, 5]));
+        $this->assertSame(['post__in' => [3]], Designs::without(['post__in' => ['2', '3']], [2]));
+        // Nothing left: the post that does not exist, never an empty list, which would be no limit at all.
+        $this->assertSame(['post__in' => [0]], Designs::without(['post__in' => [2]], [2, 5]));
+        // A list that names none leaves them out.
+        $this->assertSame(['post__not_in' => [7, 2, 5]], Designs::without(['post__not_in' => [7]], [2, 5]));
+        $this->assertSame(['post__in' => [], 'post__not_in' => [2]], Designs::without(['post__in' => []], [2]));
+        // Nothing to leave out: the list as it was asked for.
+        $this->assertSame(['post__in' => [2]], Designs::without(['post__in' => [2]], []));
+    }
 }

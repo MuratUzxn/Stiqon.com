@@ -125,6 +125,61 @@ $imageless = $kept('beispiel-kaffeepause');
 $expect($unreleased !== null && $unreleased->post_status === 'publish' && has_post_thumbnail($unreleased) && ! Designs::isShown($unreleased->ID), 'There is no published design with its picture that waits for its release.');
 $expect($imageless !== null && $imageless->post_status === 'publish' && get_post_meta($imageless->ID, Designs::RELEASED, true) !== '' && ! has_post_thumbnail($imageless) && ! Designs::isShown($imageless->ID), 'There is no released design that waits for its picture.');
 
+// A visitor finds nothing of a design that is not shown – in no state – nor of its pictures: the
+// preview, also one chosen from the media library, which WordPress counts as published wherever
+// it is used, and what was uploaded for it. A picture a shown design uses is out there already.
+$made = [];
+$picture = static function (string $name, int $parent = 0) use (&$made): int {
+    $made[] = $id = (int) wp_insert_attachment(['post_title' => $name, 'post_name' => $name, 'post_mime_type' => 'image/png', 'post_status' => 'inherit'], false, $parent);
+
+    return $id;
+};
+$design = static function (string $status, int $preview) use (&$made): int {
+    $made[] = $id = (int) wp_insert_post(['post_type' => Designs::TYPE, 'post_title' => 'Prüfung '.$status, 'post_status' => $status, 'post_date' => $status === 'future' ? gmdate('Y-m-d H:i:s', time() + YEAR_IN_SECONDS) : '']);
+    // As the editor's box stores it; set_post_thumbnail() would want a file behind the picture.
+    update_post_meta($id, '_thumbnail_id', (string) $preview);
+
+    return $id;
+};
+$guest = static function (string $route, array $arguments = []): WP_REST_Response {
+    $request = new WP_REST_Request('GET', $route);
+    $request->set_query_params($arguments);
+
+    return rest_do_request($request);
+};
+$used = (int) get_post_thumbnail_id(Designs::shownIds()[0]);
+
+try {
+    $previews = [];
+    $designs = [];
+
+    foreach (['draft', 'pending', 'future', 'private', 'trash', 'auto-draft'] as $status) {
+        $previews[$status] = $picture('pruefung-'.$status);
+        $designs[$status] = $design($status, $previews[$status]);
+    }
+
+    $uploaded = $picture('pruefung-hochgeladen', $designs['draft']);
+    $shared = $design('draft', $used);
+    Designs::forgetShown();
+    wp_set_current_user(0);
+
+    foreach ($designs as $status => $id) {
+        $expect(get_post_status($id) === $status && in_array($id, Designs::hidden()['designs'], true), "A design in the state {$status} is not kept back.");
+        $expect(in_array($previews[$status], Designs::hidden()['images'], true), "The preview of a design in the state {$status}, chosen from the media library, is not kept back.");
+        $expect($guest('/wp/v2/media/'.$previews[$status])->get_status() === 404 && $guest('/wp/v2/media', ['include' => [$previews[$status]]])->get_data() === [], "The interface hands out the preview of a design in the state {$status}.");
+    }
+
+    $expect(in_array($uploaded, Designs::hidden()['images'], true), 'A picture uploaded for a draft is not kept back.');
+    $expect(in_array($shared, Designs::hidden()['designs'], true) && ! in_array($used, Designs::hidden()['images'], true), 'The preview of a shown design is kept back because a draft uses it as well.');
+    $expect($guest('/wp/v2/media/'.$used)->get_status() === 200, 'The preview of a shown design is no longer in the media library.');
+} finally {
+    foreach (array_reverse($made) as $id) {
+        wp_delete_post($id, true);
+    }
+
+    Designs::forgetShown();
+}
+
 // A design leads only to an area whose page is published, as the navigation does: with the
 // posters' page withdrawn, a poster leads to the products, a design for posters and shirts to the shirts.
 $posters = get_page_by_path('plakate');

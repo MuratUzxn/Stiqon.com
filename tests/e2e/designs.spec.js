@@ -1168,17 +1168,23 @@ test.describe('designs the shop does not show', () => {
                 expect(await response.text(), feed).not.toContain(title);
             }
 
-            // Nor the interface's search, which looks through all types itself.
+            // Nor the interface's search, which looks through all types itself – also where it
+            // is asked for the design by its number (?include=…), and a shown one beside it is found.
             const search = await page.request.get(`/wp-json/wp/v2/search?search=${encodeURIComponent(title)}`);
+            const found = async (query) => (await (await page.request.get(`/wp-json/wp/v2/search?${query}`)).json()).map((result) => result.title);
 
             expect(await search.json()).toEqual([]);
-            expect(await (await page.request.get(`/wp-json/wp/v2/search?search=${encodeURIComponent(title)}&subtype=stiqon_design`)).json()).toEqual([]);
+            expect(await found(`search=${encodeURIComponent(title)}&subtype=stiqon_design`)).toEqual([]);
+            expect(await found(`include=${id}`)).toEqual([]);
+            expect(await found(`include=${id}&subtype=stiqon_design`)).toEqual([]);
+            expect(await found(`include=${id},${designId('beispiel-konfetti')}`)).toEqual(['Konfetti']);
         });
     }
 
-    test('the picture under review is not in the media library', async ({ page }) => {
+    test('the picture under review is not in the media library', async ({ page, request }) => {
         const id = designId('beispiel-herbstmarkt');
         const picture = cli('post', 'meta', 'get', id, '_thumbnail_id');
+        const released = cli('post', 'meta', 'get', designId('beispiel-konfetti'), '_thumbnail_id');
 
         expect(await (await page.request.get(`/wp-json/wp/v2/media?parent=${id}`)).json()).toEqual([]);
         expect((await page.request.get(`/wp-json/wp/v2/media/${picture}`)).status()).toBe(404);
@@ -1189,8 +1195,23 @@ test.describe('designs the shop does not show', () => {
         expect(names).not.toContain('herbstmarkt');
         expect(names).toContain('konfetti');
 
+        // Nor when the list is asked for it by its number, where WordPress lets go of what else it
+        // leaves out (?include=…) – a released picture beside it is listed.
+        const included = async (numbers) => (await (await request.get(`/wp-json/wp/v2/media?include=${numbers}`)).json()).map((item) => String(item.id));
+
+        expect(await included(picture)).toEqual([]);
+        expect(await included(`${picture},${released}`)).toEqual([released]);
+
         // Its page would name it, and the redirect to its file as well.
         expect((await page.request.get(`/?attachment_id=${picture}`, { maxRedirects: 0 })).status()).toBe(404);
+
+        // No trackback address forwards to it.
+        for (const path of [`/design/?tb=1&z=/${picture}`, `/wp-trackback.php?z=/${picture}`]) {
+            const response = await request.get(path, { maxRedirects: 0 });
+
+            expect(response.status(), path).toBe(404);
+            expect(response.headers().location, path).toBeUndefined();
+        }
     });
 
     test('the interface counts the occasions of shown designs only', async ({ page }) => {

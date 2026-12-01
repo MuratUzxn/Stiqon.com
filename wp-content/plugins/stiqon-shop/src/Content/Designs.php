@@ -379,40 +379,59 @@ final class Designs
     }
 
     /**
-     * What WordPress would hand out to anybody but the shop does not show:
-     * published designs that are not shown, and the pictures that belong to
-     * them alone – uploaded for one of them, or its preview image. A picture
-     * still waits for the checks as long as its design does.
+     * What WordPress would hand out to anybody but the shop does not show: every
+     * design that is not shown, whatever its state – published and waiting for
+     * its release, a draft, one waiting for review or for its date, a private
+     * one, one in the bin –, and the pictures that belong to them alone: the
+     * preview of each and what was uploaded for it. A picture still waits for
+     * the checks as long as its design does. WordPress itself keeps back only
+     * the pictures uploaded for an unpublished post: one chosen from the media
+     * library counts as published wherever it is used.
+     *
+     * Remembered for the request (forgetShown()); anonymous requests of the
+     * interface, embeds and the pages of pictures ask. One query names the
+     * designs with the pictures uploaded for them, one reads their previews.
      *
      * @return array{designs: list<int>, images: list<int>}
      */
     public static function hidden(): array
     {
+        global $wpdb;
+
         if (self::$hidden === null) {
-            $published = array_map('intval', get_posts([
-                'post_type' => self::TYPE,
-                'post_status' => 'publish',
-                'numberposts' => -1,
-                'fields' => 'ids',
-            ]));
-            $designs = array_values(array_diff($published, self::shownIds()));
+            $shown = array_flip(self::shownIds());
+            $designs = [];
+            $uploaded = [];
+
+            // A row for each design in any state and each picture uploaded for it – or none.
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT design.ID AS design, picture.ID AS picture FROM {$wpdb->posts} AS design"
+                ." LEFT JOIN {$wpdb->posts} AS picture ON picture.post_parent = design.ID AND picture.post_type = 'attachment'"
+                .' WHERE design.post_type = %s',
+                self::TYPE,
+            ));
+
+            foreach (is_array($rows) ? $rows : [] as $row) {
+                if (! isset($shown[(int) $row->design])) {
+                    $designs[(int) $row->design] = (int) $row->design;
+
+                    if ($row->picture !== null) {
+                        $uploaded[] = (int) $row->picture;
+                    }
+                }
+            }
+
+            $designs = array_values($designs);
             $images = [];
 
             if ($designs !== []) {
                 update_meta_cache('post', [...$designs, ...self::shownIds()]);
 
-                $uploaded = get_posts([
-                    'post_type' => 'attachment',
-                    'post_status' => 'inherit',
-                    'post_parent__in' => $designs,
-                    'numberposts' => -1,
-                    'fields' => 'ids',
-                ]);
-                $previews = array_map(static fn (int $id): int => (int) get_post_meta($id, '_thumbnail_id', true), $designs);
+                $previews = array_map(static fn (int $id): int => self::image($id), $designs);
                 // A picture a shown design uses as well is out there already.
-                $used = array_map(static fn (int $id): int => (int) get_post_meta($id, '_thumbnail_id', true), self::shownIds());
+                $used = array_map(static fn (int $id): int => self::image($id), self::shownIds());
 
-                $images = array_values(array_diff(array_filter(array_unique([...array_map('intval', $uploaded), ...$previews])), $used));
+                $images = array_values(array_diff(array_unique(array_filter([...$uploaded, ...$previews])), $used));
             }
 
             self::$hidden = ['designs' => $designs, 'images' => $images];
@@ -817,24 +836,42 @@ final class Designs
      */
     public static function restSearch(array $arguments): array
     {
-        if (! self::seesAll() && self::hidden()['designs'] !== []) {
-            $arguments['post__not_in'] = [...array_map('intval', (array) ($arguments['post__not_in'] ?? [])), ...self::hidden()['designs']];
-        }
-
-        return $arguments;
+        return self::seesAll() ? $arguments : self::without($arguments, self::hidden()['designs']);
     }
 
     /**
      * The media library (/wp/v2/media) shows a picture to anybody whose post is
-     * published – a design waiting for its release included.
+     * published – a design waiting for its release included – and any picture
+     * of the library that no post was uploaded for.
      *
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
      */
     public static function restMedia(array $arguments): array
     {
-        if (! self::seesAll() && self::hidden()['images'] !== []) {
-            $arguments['post__not_in'] = [...array_map('intval', (array) ($arguments['post__not_in'] ?? [])), ...self::hidden()['images']];
+        return self::seesAll() ? $arguments : self::without($arguments, self::hidden()['images']);
+    }
+
+    /**
+     * The arguments of a list for WordPress (WP_Query), without some posts.
+     * WordPress ignores "post__not_in" as soon as "post__in" names posts – as
+     * the interface's ?include=… does –, so a list that names posts loses them
+     * there; with none left, it names the post that does not exist.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @param  list<int>  $ids
+     * @return array<string, mixed>
+     */
+    public static function without(array $arguments, array $ids): array
+    {
+        if ($ids === []) {
+            return $arguments;
+        }
+
+        if (! empty($arguments['post__in'])) {
+            $arguments['post__in'] = array_values(array_diff(array_map('intval', (array) $arguments['post__in']), $ids)) ?: [0];
+        } else {
+            $arguments['post__not_in'] = [...array_map('intval', (array) ($arguments['post__not_in'] ?? [])), ...$ids];
         }
 
         return $arguments;
