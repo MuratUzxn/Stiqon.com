@@ -95,5 +95,10 @@ test.describe('the note on personal data', () => {
         await expect(note).toHaveCount(1);
         await expect(note).toContainText('personenbezogenen Daten');
         await expect(note.getByRole('link', { name: 'Datenschutzerklärung' })).toHaveAttribute('href', /\/datenschutz\/$/);
+
+        // Beside the checkbox for the terms, not inside its row: there the note would end the row
+        // early, and the checkbox's error would have nowhere to go.
+        await expect(page.locator('.form-row #legal')).toHaveCount(1);
+        await expect(page.locator('.form-row .woocommerce-privacy-policy-text')).toHaveCount(0);
     });
 });

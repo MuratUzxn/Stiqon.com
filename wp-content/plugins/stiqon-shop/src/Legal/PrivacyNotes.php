@@ -37,8 +37,13 @@ final class PrivacyNotes
             add_action('woocommerce_register_form', 'wc_registration_privacy_policy_text', 20);
         }
 
-        if (has_action('woocommerce_checkout_terms_and_conditions', 'wc_checkout_privacy_policy_text') === false) {
-            add_action('woocommerce_checkout_terms_and_conditions', 'wc_checkout_privacy_policy_text', 20);
+        // Germanized draws the terms checkbox itself and fires WooCommerce's hook for the note
+        // inside the checkbox's paragraph (its templates/checkout/terms.php). The note is a
+        // <div>: there it would end the paragraph early and leave the checkbox outside its row,
+        // where WooCommerce cannot put the checkbox's error next to it. So it goes right before.
+        if (has_action('woocommerce_checkout_terms_and_conditions', 'wc_checkout_privacy_policy_text') === false
+            && has_action('woocommerce_checkout_before_terms_and_conditions', 'wc_checkout_privacy_policy_text') === false) {
+            add_action('woocommerce_checkout_before_terms_and_conditions', 'wc_checkout_privacy_policy_text', 20);
         }
     }
 
