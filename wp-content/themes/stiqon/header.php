@@ -93,7 +93,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
                 </summary>
                 <?php // As high as the window below the header allows (--phone-header, see above); a longer list scrolls inside. ?>
                 <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
-                    <nav aria-label="Hauptnavigation" class="wrap flex flex-col gap-1 pt-1 pb-4">
+                    <?php // Named after the control that opens it; "Hauptnavigation" is the registers' row, at every width. ?>
+                    <nav aria-label="Menü" class="wrap flex flex-col gap-1 pt-1 pb-4">
                         <?php // The registers first, large, as in the header – both in ink here, the current one marked by a dot; ?>
                         <?php // a grey "Produkte" above its own areas would look as if it were out of use. ?>
                         <?php // The areas follow in two columns below "Produkte", to which they belong; then what lies beside. ?>
@@ -133,7 +134,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
 
     <?php // Below 768 px the registers do not fit beside search, cart and menu with room to tap: a row of their own, so every page names them. ?>
     <?php // Its height is part of --phone-header on the header: the menu's panel ends at the window's edge only while the two agree. ?>
-    <nav aria-label="Register" class="wrap -mt-2 flex h-12 items-start md:hidden">
+    <?php // The same navigation as the bar's, by the same name: only one of the two is shown at a width. ?>
+    <nav aria-label="Hauptnavigation" class="wrap -mt-2 flex h-12 items-start md:hidden">
         <div class="-ml-2.5 flex items-center gap-1">
             <?php echo implode('', array_map($register, $registers)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in $register ?>
         </div>

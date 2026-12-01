@@ -18,18 +18,21 @@ const cards = (page) => page.locator('section[aria-labelledby="alle-designs"] li
 const titles = (page) => cards(page).locator('h3');
 
 /**
- * The registers as the header has them: [label, aria-current]. The bar's, the
- * phones' row below it and the menu's are read all – only one row is exposed at
- * a width – and must agree. In the menu the areas follow "Produkte".
+ * The registers as the header has them: [label, aria-current]. The bar's and
+ * the phones' row below it – both "Hauptnavigation", only one exposed at a
+ * width – and the menu's are read all, and must agree. In the menu the areas
+ * follow "Produkte".
  */
 async function registers(page) {
     const navigations = page.locator('header nav[aria-label="Hauptnavigation"]');
     const read = (links) => links.evaluateAll((elements) => elements.map((link) => [link.textContent.trim(), link.getAttribute('aria-current')]));
 
+    await expect(navigations).toHaveCount(2);
+
     const bar = await read(navigations.nth(0).locator('a'));
 
-    expect(await read(page.locator('header nav[aria-label="Register"] a'))).toEqual(bar);
-    expect(await read(navigations.nth(1).locator('a.text-heading'))).toEqual(bar);
+    expect(await read(navigations.nth(1).locator('a'))).toEqual(bar);
+    expect(await read(page.locator('header nav[aria-label="Menü"] a.text-heading'))).toEqual(bar);
 
     return bar;
 }
@@ -80,6 +83,28 @@ test.describe('the registers in the header', () => {
         });
     }
 
+    test('are the "Hauptnavigation" at every width, and the phone\'s menu is the "Menü"', async ({ page, isMobile }) => {
+        for (const width of isMobile ? [360, 390] : [1440, 820]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/sticker/');
+
+            // One navigation of that name is exposed, and it is the one that holds the registers.
+            const main = page.getByRole('navigation', { name: 'Hauptnavigation', exact: true });
+
+            await expect(main, `${width} px`).toHaveCount(1);
+            await expect(main.getByRole('link'), `${width} px`).toHaveText(['Design', 'Produkte']);
+
+            if (isMobile) {
+                await expect(page.getByRole('navigation', { name: 'Menü' })).toHaveCount(0);
+                await page.locator('header summary').click();
+                await expect(page.getByRole('navigation', { name: 'Menü', exact: true })).toBeVisible();
+                await expect(page.getByRole('navigation', { name: 'Menü' }).getByRole('link', { name: 'Werbeartikel' })).toBeVisible();
+            } else {
+                await expect(page.locator('header nav[aria-label="Menü"]')).toBeHidden();
+            }
+        }
+    });
+
     test('mark the area of a product, as its path does, inside the register', async ({ page, isMobile }) => {
         await page.goto('/produkt/runde-sticker/');
         await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link')).toHaveText(['Start', 'Sticker']);
@@ -120,7 +145,8 @@ test.describe('the registers in the header', () => {
     test('lead to the start of each register, and the areas are a click away', async ({ page, isMobile }) => {
         await page.goto('/sticker/');
 
-        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+        // The registers: in the bar, and on a phone in the menu, which holds them on top of the areas.
+        const navigation = page.getByRole('navigation', { name: isMobile ? 'Menü' : 'Hauptnavigation' });
         // On wide screens the areas are the second row of "Produkte"; on a phone they are in the menu, below it.
         const areaLinks = isMobile ? navigation.getByRole('link').filter({ hasText: new RegExp(`^(${areas.join('|')})$`) }) : page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link');
         const open = async () => {
@@ -175,7 +201,7 @@ test.describe('the registers in the header', () => {
         for (const path of ['/design/', '/design/beispiel-neu-eroeffnet/', '/impressum/', '/gibt-es-nicht/']) {
             await page.goto(path);
             await expect(page.locator('header nav[aria-label="Bereiche"]'), path).toHaveCount(0);
-            await expect(page.locator('header nav[aria-label="Hauptnavigation"]').last().getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
+            await expect(page.locator('header nav[aria-label="Menü"]').getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
         }
     });
 
@@ -202,7 +228,7 @@ test.describe('the registers in the header', () => {
         // The areas lead among themselves: the header's row, and on a phone the menu.
         if (isMobile) {
             await page.locator('header summary').click();
-            await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Textilien' }).click();
+            await page.getByRole('navigation', { name: 'Menü' }).getByRole('link', { name: 'Textilien' }).click();
         } else {
             await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Textilien' }).click();
         }
@@ -231,7 +257,7 @@ test.describe('the registers in the header', () => {
                 expect(await noScroll(page), path).toBe(0);
 
                 // Every page names both registers, without opening the menu, with room for a finger.
-                const row = page.getByRole('navigation', { name: 'Register' });
+                const row = page.getByRole('navigation', { name: 'Hauptnavigation' });
 
                 for (const name of ['Design', 'Produkte']) {
                     const link = row.getByRole('link', { name });
@@ -242,7 +268,7 @@ test.describe('the registers in the header', () => {
 
                 await page.locator('header summary').click();
 
-                const menu = page.getByRole('navigation', { name: 'Hauptnavigation' });
+                const menu = page.getByRole('navigation', { name: 'Menü' });
 
                 for (const name of ['Design', 'Produkte']) {
                     expect((await menu.getByRole('link', { name, exact: true }).boundingBox()).height, `${path} menu ${name}`).toBeGreaterThanOrEqual(44);
@@ -259,7 +285,7 @@ test.describe('the registers in the header', () => {
         await page.goto('/design/');
         await page.locator('header summary').click();
 
-        const menu = page.getByRole('navigation', { name: 'Hauptnavigation' });
+        const menu = page.getByRole('navigation', { name: 'Menü' });
         const ink = await page.evaluate(() => getComputedStyle(document.body).color);
         const products = await menu.getByRole('link', { name: 'Produkte' }).boundingBox();
         const sticker = await menu.getByRole('link', { name: 'Sticker' }).boundingBox();

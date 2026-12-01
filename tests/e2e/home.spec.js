@@ -61,8 +61,11 @@ test.describe('home page', () => {
 
         if (isMobile) {
             // The menu lists the areas below the registers, and marks this one.
-            await expect(navigation.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
-            await expect(navigation.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
+            const menu = page.getByRole('navigation', { name: 'Menü' });
+
+            await expect(menu.getByRole('link', { name: 'Produkte' })).toHaveAttribute('aria-current', 'true');
+            await expect(menu.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
+            await expect(menu.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
         }
     });
 
@@ -224,7 +227,7 @@ test.describe('mobile navigation', () => {
 
         const menu = page.locator('header details');
         const toggle = menu.locator('summary');
-        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+        const navigation = page.getByRole('navigation', { name: 'Menü' });
 
         await expect(toggle).toHaveAccessibleName('Menü');
         await expect(menu).not.toHaveAttribute('open');
@@ -280,7 +283,7 @@ test.describe('mobile navigation', () => {
 
         await page.goto('/');
         await page.locator('header summary').click();
-        await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Flyer' }).click();
+        await page.getByRole('navigation', { name: 'Menü' }).getByRole('link', { name: 'Flyer' }).click();
 
         await expect(page).toHaveURL(/\/flyer\/$/);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flyer');

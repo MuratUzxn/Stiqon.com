@@ -40,7 +40,7 @@ test.describe('accessibility (axe, WCAG 2.2 AA)', () => {
 
         await page.goto('/');
         await page.locator('header summary').click();
-        await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Menü' })).toBeVisible();
 
         expect(await accessibilityViolations(page)).toEqual([]);
     });

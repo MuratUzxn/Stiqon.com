@@ -75,7 +75,8 @@ test.describe('references', () => {
         await section.getByRole('link', { name: 'Alle Referenzen' }).click();
         await expect(page).toHaveURL(/\/referenzen\/$/);
         // The menu marks the list; no register claims it.
-        await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]')).toHaveText(['Referenzen']);
+        await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]')).toHaveCount(0);
+        await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveText(['Referenzen']);
     });
 
     test('the address of a single reference leads to the list', async ({ page }) => {
