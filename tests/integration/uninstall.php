@@ -1,12 +1,22 @@
 <?php
 /**
- * Deleting the plugin (its uninstall.php) removes what the plugin keeps for
- * itself – its settings, the search index, the login brake's counts – and
- * nothing that belongs to the shop. Afterwards the site is put back as it was.
+ * Switching the plugin off and deleting it, as the administration does: each
+ * step a request of its own, the deletion (uninstall.php) in one without the
+ * plugin. tests/integration/run.sh calls this file once per step:
  *
- *   tools/dev/wp.sh eval-file tests/integration/uninstall.php
+ *   before   with the plugin on: marks what has to go and what has to stay, and
+ *            changes one of the plugin's privacy defaults, as an owner may
+ *   off      after `wp plugin deactivate`: /referenzen/ is no address any more
+ *   deleted  after `wp plugin uninstall --skip-delete`: the plugin's own
+ *            settings, search index and login counts are gone; the shop's
+ *            products, references and settings are not
+ *   again    after `wp plugin activate`: the owner's change has survived, the
+ *            address is back – and the site is put back as it was
  */
 
+use Stiqon\Shop\Setup\Defaults;
+
+$step = $args[0] ?? '';
 $problems = [];
 
 $expect = static function (bool $holds, string $problem) use (&$problems): void {
@@ -15,51 +25,98 @@ $expect = static function (bool $holds, string $problem) use (&$problems): void 
     }
 };
 
-$own = ['stiqon_shop_defaults_applied', 'stiqon_shop_rules'];
-$kept = array_combine($own, array_map(static fn (string $option): mixed => get_option($option, null), $own));
-$brake = 'stiqon_login_'.wp_hash('uninstall check '.wp_generate_password(8, false, false));
+// Kept between the steps, which are requests of their own. Not the plugin's: deleting it
+// must leave this alone.
+$memo = 'stiqon_uninstall_check';
 
-set_transient('stiqon_search_index', ['probe'], 600);
-set_transient($brake, ['failures' => [time()], 'until' => 0], 600);
-set_transient('stiqon_loginless_probe', 'stays', 600);
+// The setting an owner changes against the plugin's default: profile pictures on.
+$choice = 'show_avatars';
 
-$shop = [
+$referenceRules = static function (): array {
+    return array_filter((array) get_option('rewrite_rules', []), static fn (mixed $query): bool => is_string($query) && str_contains($query, 'stiqon_referenz'));
+};
+
+$shop = static fn (): array => [
     'products' => (int) wp_count_posts('product')->publish,
-    'references' => (int) wp_count_posts('stiqon_referenz')->publish,
+    // Counted in the database: without the plugin WordPress no longer knows the type.
+    'references' => (int) $GLOBALS['wpdb']->get_var("SELECT COUNT(*) FROM {$GLOBALS['wpdb']->posts} WHERE post_type = 'stiqon_referenz' AND post_status = 'publish'"),
     'city' => get_option('woocommerce_store_city'),
-    'privacy' => get_option('show_avatars'),
 ];
 
-define('WP_UNINSTALL_PLUGIN', 'stiqon-shop/stiqon-shop.php');
-include WP_PLUGIN_DIR.'/stiqon-shop/uninstall.php';
+switch ($step) {
+    case 'before':
+        if (! class_exists(Defaults::class) || $referenceRules() === []) {
+            WP_CLI::error('The plugin is not on, or WordPress has not learnt /referenzen/: nothing to check against.');
+        }
 
-// The plugin removes rows from the options table itself; this request's own cache still
-// remembers them, as the request that deletes a plugin would.
-wp_cache_flush();
+        $brake = 'stiqon_login_'.wp_hash('uninstall check '.wp_generate_password(8, false, false));
+        $owner = Defaults::PRIVACY[$choice] === '0' ? '1' : '0';
 
-foreach ($own as $option) {
-    $expect(get_option($option, 'gone') === 'gone', "Deleting the plugin leaves its setting {$option} behind.");
+        update_option($memo, [
+            'shop' => $shop(),
+            'applied' => get_option(Defaults::APPLIED),
+            'choice' => get_option($choice),
+            'owner' => $owner,
+            'brake' => $brake,
+        ], false);
+
+        update_option($choice, $owner);
+        set_transient('stiqon_search_index', ['probe'], 600);
+        set_transient($brake, ['failures' => [time()], 'until' => 0], 600);
+        set_transient('stiqon_loginless_probe', 'stays', 600);
+
+        WP_CLI::success('Marked what deleting the plugin has to remove and to keep.');
+
+        return;
+
+    case 'off':
+        $expect($referenceRules() === [], 'Switched off, the plugin leaves /referenzen/ among WordPress\' addresses – there it shows the front page instead of "not found": '.implode(', ', array_keys($referenceRules())));
+        $expect(get_option('stiqon_shop_rules', 'gone') === 'gone', 'Switched off, the plugin still says WordPress knows its addresses – switched on again, it would not teach them anew.');
+
+        break;
+
+    case 'deleted':
+        $before = (array) get_option($memo, []);
+
+        $expect($before !== [], 'The step "before" has not run.');
+        $expect(get_option('stiqon_shop_rules', 'gone') === 'gone', 'Deleting the plugin leaves its setting stiqon_shop_rules behind.');
+        $expect(get_transient('stiqon_search_index') === false, 'Deleting the plugin leaves the search index behind.');
+        $expect(get_transient($before['brake'] ?? '') === false, 'Deleting the plugin leaves the login brake\'s counts behind.');
+        $expect(get_transient('stiqon_loginless_probe') === 'stays', 'Deleting the plugin removes a transient that only begins like the login brake\'s.');
+        $expect(get_option('stiqon_shop_defaults_applied') === ($before['applied'] ?? null), 'Deleting the plugin forgets which defaults it has applied: added again, it would put back what the owner has changed since.');
+        $expect($shop() === ($before['shop'] ?? null), 'Deleting the plugin changes the shop\'s products, references or settings: '.wp_json_encode($shop()).'.');
+        $expect(get_option($choice) === ($before['owner'] ?? null), 'Deleting the plugin undoes a setting the owner has changed.');
+        $expect($referenceRules() === [], 'Deleted, the plugin leaves /referenzen/ among WordPress\' addresses.');
+
+        break;
+
+    case 'again':
+        $before = (array) get_option($memo, []);
+
+        if ($before !== []) {
+            $expect(get_option($choice) === $before['owner'], 'Added again, the plugin puts its default back over a setting the owner has changed.');
+            $expect($referenceRules() !== [], 'Switched on again, the plugin does not teach WordPress /referenzen/ anew.');
+
+            // Back as it was.
+            update_option($choice, $before['choice']);
+        }
+
+        delete_transient('stiqon_loginless_probe');
+        delete_option($memo);
+
+        break;
+
+    default:
+        WP_CLI::error('Which step? before, off, deleted or again.');
 }
-
-$expect(get_transient('stiqon_search_index') === false, 'Deleting the plugin leaves the search index behind.');
-$expect(get_transient($brake) === false, 'Deleting the plugin leaves the login brake\'s counts behind.');
-$expect(get_transient('stiqon_loginless_probe') === 'stays', 'Deleting the plugin removes a transient that only begins like the login brake\'s.');
-$expect((int) wp_count_posts('product')->publish === $shop['products'], 'Deleting the plugin removes products.');
-$expect((int) wp_count_posts('stiqon_referenz')->publish === $shop['references'], 'Deleting the plugin removes references.');
-$expect(get_option('woocommerce_store_city') === $shop['city'] && get_option('show_avatars') === $shop['privacy'], 'Deleting the plugin changes the shop\'s settings.');
-
-// Back as it was.
-foreach ($kept as $option => $value) {
-    if ($value !== null) {
-        update_option($option, $value, false);
-    }
-}
-
-delete_transient('stiqon_loginless_probe');
 
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
     WP_CLI::halt(1);
 }
 
-WP_CLI::success('Deleting the plugin removes its own settings and leaves the shop\'s.');
+WP_CLI::success(match ($step) {
+    'off' => 'Switched off, the plugin has taken /referenzen/ out of WordPress\' addresses.',
+    'deleted' => 'Deleting the plugin removes its own settings and leaves the shop\'s.',
+    'again' => 'Added again, the plugin keeps the owner\'s settings and teaches /referenzen/ anew.',
+});

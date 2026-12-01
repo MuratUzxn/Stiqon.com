@@ -98,11 +98,16 @@ final class References
     }
 
     /**
-     * For when the plugin is switched off: while it is off, WordPress may
-     * rebuild its list without the address, and has to learn it again later.
+     * For when the plugin is switched off. WordPress keeps the addresses it has
+     * learnt until something makes it rebuild its list: /referenzen/ and every
+     * address below it would go on answering – with the front page, as the type
+     * is gone – instead of "not found". So the list is rebuilt now, without them;
+     * switched on again, the plugin teaches them anew.
      */
     public static function forgetAddresses(): void
     {
+        unregister_post_type(self::TYPE);
+        flush_rewrite_rules(false);
         delete_option(self::RULES_OPTION);
     }
 
