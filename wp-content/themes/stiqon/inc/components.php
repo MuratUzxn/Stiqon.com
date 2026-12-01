@@ -186,12 +186,16 @@ function stiqon_chip(string $label, array $options = []): string
  */
 function stiqon_chip_links(array $items, string $label, string $class = '', bool $landmark = true): string
 {
-    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-2', $class]));
+    // On a phone the chips are set as words in a line whose breaks the browser evens out (text-wrap: balance):
+    // left to wrap at the edge, the last chip stood alone on a second line, the stray label the occasions' tabs
+    // avoid one row lower. Wider, a row of flex items as before. A browser without balancing wraps at the edge.
+    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-2 max-sm:block max-sm:text-balance', $class]));
 
     foreach ($items as $item) {
         // The link is as tall as a finger needs (44 px); the chip inside keeps the 36 px of the area pages' chips.
+        // Set in a line on a phone, it keeps to the line's top, and its margin stands in for the row's gap.
         $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
-            .' class="group/chip text-action inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm text-ink focus-visible:outline-offset-0">'
+            .' class="group/chip text-action inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm text-ink focus-visible:outline-offset-0 max-sm:mr-2 max-sm:align-top">'
             .'<span class="inline-flex h-9 items-center rounded-full bg-ink/8 px-3.5 transition-colors duration-200 ease-soft group-hover/chip:bg-ink/14 group-aria-[current=page]/chip:bg-ink group-aria-[current=page]/chip:text-paper">'
             .esc_html($item['label']).'</span></a>';
     }

@@ -52,6 +52,19 @@ const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Br
 
 const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** How many of the media chips stand on each line, from the top. */
+const chipLines = (page) => page.getByRole('group', { name: 'Werbemittel' }).getByRole('link').evaluateAll((links) => {
+    const lines = new Map();
+
+    for (const link of links) {
+        const top = Math.round(link.getBoundingClientRect().top);
+
+        lines.set(top, (lines.get(top) ?? 0) + 1);
+    }
+
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, count]) => count);
+});
+
 test.describe('the registers in the header', () => {
     test.use({ expectedStatuses: [404] });
 
@@ -483,6 +496,25 @@ test.describe('the list of designs', () => {
         expect(await noScroll(page)).toBe(0);
     });
 
+    // The media chips wrap, so that every one of up to twelve stays in sight; but no chip is left alone on a
+    // line of its own, the stray label the occasions' tabs avoid just below.
+    test('sets the media chips in even lines on a phone of 360 px', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Phone width.');
+
+        await page.setViewportSize({ width: 360, height: 640 });
+
+        for (const address of ['/design/', '/design/?werbemittel=plakate']) {
+            await page.goto(address);
+
+            const lines = await chipLines(page);
+
+            expect(lines.reduce((sum, count) => sum + count, 0), address).toBe(5);
+            expect(lines.length, address).toBe(2);
+            expect(Math.min(...lines), `${address}: ${lines}`).toBeGreaterThan(1);
+            expect(await noScroll(page), address).toBe(0);
+        }
+    });
+
     test('takes an unknown filter for none', async ({ page }) => {
         await page.goto('/design/?werbemittel=plakat&anlass=%3Cb%3E');
 
@@ -618,6 +650,11 @@ test.describe('designs in all twelve areas', () => {
         }
 
         await expect(chips.filter({ hasText: 'Werbeartikel' })).toHaveAttribute('aria-current', 'page');
+
+        // Thirteen chips on a phone: several lines, none of them a single chip.
+        if (isMobile) {
+            expect(Math.min(...(await chipLines(page)))).toBeGreaterThan(1);
+        }
 
         // On the list's start, twelve media take two columns instead of one twice as long as the occasions.
         await page.goto('/design/');
