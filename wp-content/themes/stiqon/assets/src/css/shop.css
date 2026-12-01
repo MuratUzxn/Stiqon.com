@@ -1184,6 +1184,12 @@
     padding: clamp(1.25rem, 3vw, 2rem);
 }
 
+/* Where the two cards stand below each other and are wider than a form may get,
+   the form fills its card all the same. */
+.woocommerce #customer_login form {
+    max-width: none;
+}
+
 .woocommerce #customer_login button[type='submit'] {
     width: 100%;
     height: 3rem;
