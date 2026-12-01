@@ -427,10 +427,25 @@ test.describe('the list of designs', () => {
         const media = page.getByRole('group', { name: 'Werbemittel' });
         const occasions = page.getByRole('group', { name: 'Anlass' });
 
-        // The only poster is for a party; the sales are a sticker and a flyer. Unshown designs count for nothing.
-        await page.goto('/design/?werbemittel=plakate');
-        await expect(occasions.getByRole('link')).toHaveText(['Alle Anlässe', 'Feier']);
-        await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Plakate', 'Textilien']);
+        // The only poster is for a party; the sales are a sticker and a flyer. Unshown designs count for nothing:
+        // the unreleased "Herbstmarkt" becomes for a moment the poster of an opening, a pair no shown design has.
+        // Were the pairs read from every published design, it would offer "Eröffnung" for posters, and lead to an empty list.
+        const unreleased = designId('beispiel-herbstmarkt');
+
+        cli('post', 'term', 'set', unreleased, 'stiqon_design_medium', 'plakate', '--by=slug');
+        cli('post', 'term', 'set', unreleased, 'stiqon_design_occasion', 'eroeffnung', '--by=slug');
+
+        try {
+            await page.goto('/design/?werbemittel=plakate');
+            await expect(occasions.getByRole('link')).toHaveText(['Alle Anlässe', 'Feier']);
+            await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Plakate', 'Textilien']);
+
+            await page.goto('/design/?anlass=eroeffnung');
+            await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer', 'Textilien']);
+        } finally {
+            cli('post', 'term', 'set', unreleased, 'stiqon_design_medium', 'flyer', '--by=slug');
+            cli('post', 'term', 'set', unreleased, 'stiqon_design_occasion', 'feier', '--by=slug');
+        }
 
         await page.goto('/design/?anlass=rabattaktion');
         await expect(media.getByRole('link')).toHaveText(['Alle', 'Sticker', 'Flyer']);
