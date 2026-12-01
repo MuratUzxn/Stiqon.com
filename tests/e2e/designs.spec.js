@@ -562,6 +562,75 @@ test.describe('a list longer than a page', () => {
     });
 });
 
+test.describe('designs in all twelve areas', () => {
+    // One shown design for each area, newer than the examples – the example data stays small for the budgets.
+    let made = [];
+    const slugs = ['sticker', 'flyer', 'visitenkarten', 'karten', 'briefpapier', 'broschueren', 'plakate', 'kalender', 'werbetechnik', 'verpackungen', 'textilien', 'werbeartikel'];
+
+    test.beforeAll(() => {
+        made = cli('eval', `
+            $image = (int) get_post_thumbnail_id(${Number(designId('beispiel-prozente'))});
+            $ids = [];
+            foreach ([${slugs.map((slug) => `'${slug}'`).join(', ')}] as $slug) {
+                $id = wp_insert_post(['post_type' => 'stiqon_design', 'post_status' => 'publish', 'post_title' => "Alle Bereiche {$slug}", 'post_name' => "alle-bereiche-{$slug}"]);
+                set_post_thumbnail($id, $image);
+                update_post_meta($id, '_stiqon_design_released', (string) $image);
+                wp_set_object_terms($id, [$slug], 'stiqon_design_medium');
+                $ids[] = $id;
+            }
+            echo implode(' ', $ids);
+        `).split(' ');
+    });
+
+    test.afterAll(() => {
+        cli('post', 'delete', ...made, '--force');
+    });
+
+    test('fit a phone of 375 px: every chip in sight, the explore block in two columns', async ({ page, isMobile }) => {
+        if (isMobile) {
+            await page.setViewportSize({ width: 375, height: 812 });
+        }
+
+        await page.goto('/design/?werbemittel=werbeartikel');
+
+        const chips = page.getByRole('group', { name: 'Werbemittel' }).getByRole('link');
+
+        await expect(chips).toHaveText(['Alle', ...areas]);
+        expect(await noScroll(page)).toBe(0);
+
+        for (const chip of await chips.all()) {
+            await expect(chip).toBeInViewport({ ratio: 1 });
+        }
+
+        await expect(chips.filter({ hasText: 'Werbeartikel' })).toHaveAttribute('aria-current', 'page');
+
+        // On the list's start, twelve media take two columns instead of one twice as long as the occasions.
+        await page.goto('/design/');
+
+        const explore = page.getByRole('navigation', { name: 'Designs entdecken' });
+        const media = explore.locator('div', { has: page.getByRole('heading', { name: 'Werbemittel' }) }).getByRole('link');
+        const occasions = explore.locator('div', { has: page.getByRole('heading', { name: 'Anlässe' }) }).getByRole('link');
+
+        await expect(media).toHaveText(areas);
+
+        const columns = new Set(await media.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().left))));
+
+        expect(columns.size).toBe(2);
+        expect(await noScroll(page)).toBe(0);
+
+        // Below the media on a phone; beside them on a wide screen.
+        const lastMedium = await media.last().boundingBox();
+        const firstOccasion = await occasions.first().boundingBox();
+
+        if (isMobile) {
+            expect(firstOccasion.y).toBeGreaterThan(lastMedium.y);
+        } else {
+            expect(firstOccasion.x).toBeGreaterThan(Math.max(...columns));
+            expect(firstOccasion.y).toBeLessThan(lastMedium.y);
+        }
+    });
+});
+
 test.describe('a term that only designs no one sees carry', () => {
     let term;
 

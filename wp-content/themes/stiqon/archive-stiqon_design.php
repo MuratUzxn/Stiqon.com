@@ -41,12 +41,16 @@ get_header();
     <?php // The model's explore block: a small grey label over each column, then large links. ?>
     <?php // Only on the list's start, as on the model's landing: below, the toolbar says the same and keeps the other filter. ?>
     <?php if (array_filter($selection) === [] && $page === 1) : ?>
-        <nav aria-label="Designs entdecken" class="wrap grid grid-cols-2 gap-x-6 gap-y-10 pb-12 sm:grid-cols-[repeat(2,minmax(0,18rem))] lg:pb-16">
+        <?php // More than six media – up to all twelve areas – would stack into a column twice as long as the occasions beside it: ?>
+        <?php // they take two columns of their own then, above the occasions on a phone and beside them from lg on. ?>
+        <?php $many = count($data['media']) > 6; ?>
+        <nav aria-label="Designs entdecken" class="<?php echo esc_attr(stiqon_classes(['wrap grid grid-cols-2 gap-x-6 gap-y-10 pb-12 sm:grid-cols-[repeat(2,minmax(0,18rem))] lg:pb-16', 'lg:grid-cols-[repeat(3,minmax(0,18rem))]' => $many])); ?>">
             <?php foreach ([['werbemittel', 'Werbemittel', $data['media']], ['anlass', 'Anlässe', $data['occasions']]] as [$filter, $label, $terms]) : ?>
                 <?php if ($terms !== []) : ?>
-                    <div>
+                    <?php $wide = $many && $filter === 'werbemittel'; ?>
+                    <div<?php echo stiqon_attributes(['class' => $wide ? 'col-span-2' : null]); ?>>
                         <h2 class="text-label text-muted"><?php echo esc_html($label); ?></h2>
-                        <ul class="mt-2">
+                        <ul class="<?php echo esc_attr(stiqon_classes(['mt-2', 'grid grid-cols-2 gap-x-6' => $wide])); ?>">
                             <?php foreach ($terms as $term) : ?>
                                 <li>
                                     <?php // 44 px tall where a finger taps; with a mouse the model's tight column. ?>
