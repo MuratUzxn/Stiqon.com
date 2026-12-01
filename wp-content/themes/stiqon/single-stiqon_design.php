@@ -36,8 +36,9 @@ get_header();
         <?php echo stiqon_icon('arrow-left'); ?>Alle Designs
     </a>
 
+    <?php // German makes long words ("Geschäftseröffnungseinladung"): they break, rather than widen the column past the window. ?>
     <article class="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-        <div class="aspect-[4/5] rounded-tile bg-mist p-[10%]">
+        <div class="aspect-[4/5] min-w-0 rounded-tile bg-mist p-[10%]">
             <?php
             echo wp_get_attachment_image($design['image'], 'full', false, [
                 'class' => 'size-full object-contain',
@@ -50,8 +51,8 @@ get_header();
             ?>
         </div>
 
-        <div class="lg:py-4">
-            <h1 class="text-title"><?php echo esc_html($design['title']); ?></h1>
+        <div class="min-w-0 lg:py-4">
+            <h1 class="text-title hyphens-auto wrap-break-word"><?php echo esc_html($design['title']); ?></h1>
 
             <?php if ($terms !== []) : ?>
                 <p class="text-lead mt-3 text-muted">

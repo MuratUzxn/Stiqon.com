@@ -254,7 +254,7 @@ function stiqon_design_card(array $design, bool $first = false): string
 
     return '<li class="group relative">'
         .'<div class="aspect-[4/5] rounded-card bg-mist p-[12%] transition-colors duration-200 ease-soft group-hover:bg-mist-deep">'.$picture.'</div>'
-        .'<h3 class="mt-3 font-semibold"><a href="'.esc_url($design['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
+        .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($design['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($design['title']).'</a></h3>'
         .($details !== [] ? '<p class="text-label text-muted">'.esc_html(implode(' · ', $details)).'</p>' : '')
         .'</li>';

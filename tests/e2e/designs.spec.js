@@ -631,6 +631,45 @@ test.describe('designs in all twelve areas', () => {
     });
 });
 
+test.describe('a design with a long German name', () => {
+    let id;
+
+    test.beforeAll(() => {
+        id = cli('eval', `
+            $image = (int) get_post_thumbnail_id(${Number(designId('beispiel-prozente'))});
+            $id = wp_insert_post(['post_type' => 'stiqon_design', 'post_status' => 'publish', 'post_title' => 'Geschäftseröffnungseinladung', 'post_name' => 'langer-name']);
+            set_post_thumbnail($id, $image);
+            update_post_meta($id, '_stiqon_design_released', (string) $image);
+            wp_set_object_terms($id, ['flyer'], 'stiqon_design_medium');
+            echo $id;
+        `);
+    });
+
+    test.afterAll(() => {
+        cli('post', 'delete', id, '--force');
+    });
+
+    test('breaks it, on its card and on its page, instead of running over', async ({ page, isMobile }) => {
+        if (isMobile) {
+            await page.setViewportSize({ width: 360, height: 640 });
+        }
+
+        await page.goto('/design/');
+
+        const card = cards(page).first();
+
+        await expect(card.locator('h3')).toHaveText('Geschäftseröffnungseinladung');
+        expect(await card.locator('h3').evaluate((title) => title.scrollWidth - title.clientWidth)).toBeLessThanOrEqual(0);
+        expect((await card.locator('h3').boundingBox()).x + (await card.locator('h3').boundingBox()).width).toBeLessThanOrEqual((await card.boundingBox()).x + (await card.boundingBox()).width + 1);
+        expect(await noScroll(page)).toBe(0);
+
+        await page.goto('/design/langer-name/');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Geschäftseröffnungseinladung');
+        expect(await noScroll(page)).toBe(0);
+        expect(await page.getByRole('heading', { level: 1 }).evaluate((title) => title.scrollWidth - title.clientWidth)).toBeLessThanOrEqual(0);
+    });
+});
+
 test.describe('a term that only designs no one sees carry', () => {
     let term;
 
