@@ -276,13 +276,21 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
 - **Wann ein Design erscheint:** Es ist veröffentlicht, hat ein Vorschaubild, und genau dieses Bild
   ist freigegeben. Die Freigabe gilt dem geprüften Bild (gespeichert wird dessen Nummer): Ein neues
   oder ausgetauschtes Vorschaubild nimmt das Design aus dem Shop, bis jemand es geprüft und erneut
-  freigegeben hat. Fehlt eines davon, steht es in keiner Liste, zählt in keinem Filter, und seine
-  Adresse antwortet mit „nicht gefunden“ – auch als Einbettung, über `?p=<Nummer>`, in Feeds und
-  über WordPress' Schnittstelle: die Designs selbst (`/wp-json/wp/v2/stiqon_design`), deren Suche,
-  die Mediathek mit seinem Bild und Werbemittel und Anlässe, die kein gezeigtes Design trägt.
-  Die Regel steht an einer Stelle (`Designs::shown()`, Unit-Tests in `tests/php/Content`); die
-  Spalte „Freigabe“ der Verwaltung sagt je Design, ob es erscheint, und wenn nicht, warum. In der
-  Sitemap von WordPress stehen Designs vorerst nicht.
+  freigegeben hat. Fehlt eines davon – ob das Design veröffentlicht ist oder ein Entwurf, geplant,
+  privat oder im Papierkorb –, steht es in keiner Liste, zählt in keinem Filter, und seine Adresse
+  antwortet mit „nicht gefunden“: auch als Einbettung (oEmbed), über `?p=<Nummer>`, über einen
+  Trackback und unter der alten Adresse eines umbenannten Designs; Feeds hat der Shop keine. Ebenso
+  verborgen sind seine Bilder – das Vorschaubild, auch eines aus der Mediathek, und was für das
+  Design hochgeladen wurde – und Werbemittel und Anlässe, die kein gezeigtes Design trägt.
+  WordPress' Schnittstelle (`/wp-json/wp/v2/…`) listet nichts davon, weder unter den Designs selbst
+  noch in der Suche oder der Mediathek, auch nicht auf Nachfrage nach Nummern (`?include=`). Nach
+  einer Nummer davon gefragt, antwortet sie genau wie bei einer Nummer, die es nicht gibt – Status,
+  Meldung und erlaubte Methoden –, in jeder Schreibweise der Adresse, beim Lesen, Ändern und
+  Löschen, für automatische Zwischenspeicherungen und als `?post=<Nummer>` der Werbemittel und
+  Anlässe (`Designs::restUnknown()`). Wer ein Design bearbeiten darf, sieht und bearbeitet es dort
+  wie jedes andere. Die Regel steht an einer Stelle (`Designs::shown()`, Unit-Tests in
+  `tests/php/Content`); die Spalte „Freigabe“ der Verwaltung sagt je Design, ob es erscheint, und
+  wenn nicht, warum. In der Sitemap von WordPress stehen Designs vorerst nicht.
 - **Herkunft und Freigabe** (Kasten unter dem Text, nur in der Verwaltung): Higgsfield-
   Auftragsnummer; Vorbilder – je Zeile eine Adresse und ihre Klasse, A für eine Anregung in Stil
   oder Aufbau, B für ein enges Vorbild; Prüfnotiz; und das Häkchen „Freigegeben: Ähnlichkeits-
