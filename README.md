@@ -445,9 +445,13 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   liefert der Webserver ohne WordPress aus; dieselben Header setzt dort, wer möchte, in der
   Konfiguration des Servers.
 - **Geschlossen:** XML-RPC (alte Schnittstelle für Blog-Programme und Pingbacks – Anmeldungen an
-  Bremse und zweitem Faktor vorbei); der Datei-Editor der Verwaltung (der kürzeste Weg von einer
-  gestohlenen Sitzung zu Code auf dem Server – Plugins installieren können Administratoren
-  weiterhin; ihre Sitzungen schützt der zweite Faktor); Anwendungspasswörter
+  Bremse und zweitem Faktor vorbei); Trackbacks (der Shop nimmt keine an, auch nicht für einen
+  Beitrag, dessen Pings offen sind; `?tb=1`, `…/trackback/` und `wp-trackback.php` antworten mit
+  „nicht gefunden“ und leiten nirgends hin – WordPress schickte sonst jeden, der keinen Trackback
+  sendet, zur Adresse des Beitrags, dessen Nummer er nennt); der Datei-Editor
+  der Verwaltung (der kürzeste Weg von einer gestohlenen Sitzung zu Code auf dem Server –
+  Plugins installieren können Administratoren weiterhin; ihre Sitzungen schützt der zweite
+  Faktor); Anwendungspasswörter
   (Anmeldungen für Programme ohne zweiten Faktor; WooCommerces REST-Schlüssel sind davon
   getrennt und funktionieren weiter). Und alles, was die Namen der Konten zeigt, also die Hälfte
   einer Anmeldung: Autorenseiten (auch `/?author=1`, das WordPress sonst auf den Namen

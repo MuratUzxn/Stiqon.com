@@ -8,6 +8,7 @@
  */
 
 use Stiqon\Shop\Security\Attempts;
+use Stiqon\Shop\Security\Hardening;
 use Stiqon\Shop\Security\LoginThrottle;
 use Stiqon\Shop\Security\TwoFactorRequired;
 
@@ -101,6 +102,10 @@ if (TwoFactorRequired::available()) {
 $expect(apply_filters('xmlrpc_enabled', true) === false, 'XML-RPC is switched on.');
 $expect(apply_filters('xmlrpc_methods', ['pingback.ping' => 'this:pingback_ping', 'wp.getUsersBlogs' => 'this:wp_getUsersBlogs']) === [], 'XML-RPC still offers methods, pingbacks among them.');
 $expect(! wp_is_application_passwords_available(), 'Application passwords are available: logins for programs that skip the second factor.');
+// Trackbacks: none is taken. WordPress refuses them by itself only outside production (since 7.1),
+// so a local site cannot show it: on a live one it takes them for any post whose pings are open,
+// as its first post has them.
+$expect(apply_filters('pings_open', true, 1) === false, 'Trackbacks are taken for a post whose pings are open.');
 
 // WordPress' configuration here forbids the file editor as well (DISALLOW_FILE_EDIT): what is
 // checked is the plugin's own refusal, which holds where nobody set that.
@@ -108,20 +113,29 @@ foreach (['edit_files', 'edit_plugins', 'edit_themes'] as $capability) {
     $expect(in_array('do_not_allow', (array) apply_filters('map_meta_cap', [$capability], $capability, 1, []), true), "The file editor is not closed: \"{$capability}\" is allowed.");
 }
 
-// Author pages, by name and by number, and feeds are pages that are not there.
+// Author pages, by name and by number, feeds and trackbacks are pages that are not there.
 // An empty rest_route is no REST request (WordPress serves REST only for one that is not
 // empty) and must not open them again: /?author=1&rest_route= forwarded to the author's name.
-foreach ([['author' => '1'], ['author_name' => 'admin'], ['feed' => 'feed'], ['feed' => 'rss2', 'post_type' => 'product'], ['author' => '1', 'rest_route' => ''], ['feed' => 'rss2', 'rest_route' => '']] as $asked) {
+foreach ([['author' => '1'], ['author_name' => 'admin'], ['feed' => 'feed'], ['feed' => 'rss2', 'post_type' => 'product'], ['tb' => '1'], ['pagename' => 'sticker', 'tb' => '1'], ['author' => '1', 'rest_route' => ''], ['feed' => 'rss2', 'rest_route' => ''], ['tb' => '1', 'rest_route' => '']] as $asked) {
     $vars = apply_filters('request', $asked);
 
-    $expect(($vars['error'] ?? '') === '404' && ! isset($vars['author']) && ! isset($vars['author_name']) && ! isset($vars['feed']), 'A request for '.http_build_query($asked).' is not answered as a page that is not there.');
+    $expect(($vars['error'] ?? '') === '404' && ! isset($vars['author']) && ! isset($vars['author_name']) && ! isset($vars['feed']) && ! isset($vars['tb']), 'A request for '.http_build_query($asked).' is not answered as a page that is not there.');
 }
 
-// The same variables in the REST interface are its own business, and pages are pages.
+// Such a request forwards nowhere. wp-trackback.php, which WordPress answers at its own address
+// too, takes the request as a missing page and still forwards to the post it names by number.
+// (Asked directly: WP-CLI warns about every redirect that passes WordPress' filter.)
+$expect(has_filter('wp_redirect', [Hardening::class, 'stayMissing']) !== false && Hardening::stayMissing(home_url('/sticker/')) === false, 'A trackback, a feed or an author page forwards to another address.');
+
+// The same variables in the REST interface are its own business, and pages are pages – also with
+// an empty "tb", which WordPress does not take for a trackback.
 $rest = apply_filters('request', ['rest_route' => '/wp/v2/pages', 'author' => '1']);
 $expect(($rest['author'] ?? '') === '1' && ! isset($rest['error']), 'A REST request with "author" is turned into a missing page.');
-$page = apply_filters('request', ['pagename' => 'sticker']);
-$expect(($page['pagename'] ?? '') === 'sticker' && ! isset($page['error']), 'An ordinary page is turned into a missing one.');
+
+foreach ([['pagename' => 'sticker'], ['pagename' => 'sticker', 'tb' => '']] as $asked) {
+    $page = apply_filters('request', $asked);
+    $expect(($page['pagename'] ?? '') === 'sticker' && ! isset($page['error']), 'An ordinary page is turned into a missing one: '.http_build_query($asked).'.');
+}
 
 $expect(apply_filters('wp_sitemaps_add_provider', 'provider', 'users') === false, 'WordPress\' sitemap lists the accounts.');
 $expect(apply_filters('wp_sitemaps_add_provider', 'provider', 'posts') === 'provider', 'WordPress\' sitemap loses its pages and products.');

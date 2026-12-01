@@ -1152,11 +1152,13 @@ test.describe('designs the shop does not show', () => {
             expect((await page.request.get(`/wp-json/wp/v2/stiqon_design/${id}`)).status()).toBe(404);
 
             // No other way of WordPress' names it either: not by its number – no redirect
-            // to its address –, not as an embed, not in a feed of the type.
-            for (const path of [`/?p=${id}`, `/?p=${id}&post_type=stiqon_design`, `/?p=${id}&embed=true`, `/design/${name}/embed/`, `/design/${name.slice(0, -3)}/`]) {
+            // to its address –, not as an embed, not as a trackback, which WordPress would
+            // forward to the address of the post at the end of its own, not in a feed of the type.
+            for (const path of [`/?p=${id}`, `/?p=${id}&post_type=stiqon_design`, `/?p=${id}&embed=true`, `/design/${name}/embed/`, `/design/${name.slice(0, -3)}/`, `/design/?tb=1&z=/${id}`, `/?tb=1&z=/${id}`, `/wp-trackback.php?z=/${id}`]) {
                 const response = await page.request.get(path, { maxRedirects: 0 });
 
                 expect(response.status(), path).toBe(404);
+                expect(response.headers().location, path).toBeUndefined();
                 expect(await response.text(), path).not.toContain(title);
             }
 
