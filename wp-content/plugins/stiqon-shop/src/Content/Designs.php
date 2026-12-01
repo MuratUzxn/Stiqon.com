@@ -490,7 +490,13 @@ final class Designs
 
         $other = $argument === 'werbemittel' ? 'anlass' : 'werbemittel';
 
-        return self::within(self::terms($taxonomy), self::shownTerms(), $taxonomy, self::FILTERS[$other], $selection[$other] ?? null, $selection[$argument] ?? null);
+        // Without a choice in the other filter every term leads somewhere: the unfiltered list, the one
+        // visited most, does not pay for the pairs it would not use.
+        if (($selection[$other] ?? null) === null) {
+            return self::terms($taxonomy);
+        }
+
+        return self::within(self::terms($taxonomy), self::shownTerms(), $taxonomy, self::FILTERS[$other], $selection[$other], $selection[$argument] ?? null);
     }
 
     /**
