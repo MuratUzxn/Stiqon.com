@@ -19,7 +19,11 @@ es eine eigene Liste: [GO-LIVE.de.md](GO-LIVE.de.md).
   4. Darin liegen `stiqon-theme.zip`, `stiqon-shop.zip` und `SHA256SUMS` mit ihren Prüfsummen.
      Die beiden ZIP-Dateien laden Sie so hoch, wie sie sind – nicht weiter entpacken.
 
-  Wer das Repository hat, baut dieselben Pakete mit `tools/release/build-packages.sh`.
+  GitHub hält die Pakete 30 Tage lang bereit. Ist der letzte grüne Lauf älter, hat er keine mehr:
+  Dann startet jemand mit Schreibrecht auf das Repository ihn neu („Re-run all jobs“), oder wer
+  das Repository hat, baut dieselben Pakete mit `tools/release/build-packages.sh`. Jedes Paket
+  nennt in seiner Version Datum, Uhrzeit (UTC) und Kennung seines Stands, etwa
+  `0.1.0+20261201.1755.f795e4d`.
 - **Ein Mollie-Konto** für Kreditkarte, PayPal, Apple Pay / Google Pay und Klarna, und die
   Bankverbindung, auf die Kunden bei Vorkasse überweisen.
 
@@ -54,12 +58,19 @@ WooCommerce, keine Kommentare. Sie bleiben änderbar.
 
 ## 4. Zweiter Faktor
 
-Nach dem Aktivieren führt jede Seite der Verwaltung zu Ihrem Profil. Richten Sie dort, unter
-„Two-Factor-Optionen“, eine **Authentifizierungs-App** ein (etwa Google Authenticator, Microsoft
-Authenticator oder 2FAS) und erzeugen Sie gleich danach die **Wiederherstellungscodes**. Bewahren
-Sie diese getrennt vom Handy auf. Das gilt für jedes Konto, das mehr darf als ein Kunde – legen
-Sie Konten für Mitarbeiter erst an, wenn die Person sich gleich anmeldet und den Faktor
-einrichtet.
+Nach dem Aktivieren führt jede Seite der Verwaltung zu Ihrem Profil. Dort, unter
+„Two-Factor-Optionen“:
+
+1. Eine **Authentifizierungs-App** einrichten (etwa Google Authenticator, Microsoft Authenticator
+   oder 2FAS): den QR-Code mit dem Handy scannen, den Code eingeben, bestätigen.
+2. **Wiederherstellungscodes** erzeugen („Wiederherstellungscodes generieren“) und getrennt vom
+   Handy aufbewahren.
+3. Das Häkchen bei **„Wiederherstellungscodes aktivieren“** setzen und unten auf **„Profil
+   aktualisieren“** klicken. Erst dann gelten die Codes – erzeugt allein, lehnt die Anmeldung sie
+   ab.
+
+Das gilt für jedes Konto, das mehr darf als ein Kunde – legen Sie Konten für Mitarbeiter erst an,
+wenn die Person sich gleich anmeldet und den Faktor einrichtet.
 
 ## 5. Seiten
 
@@ -90,7 +101,7 @@ einrichtet.
     einschalten. Apple Pay braucht eine Bestätigung Ihrer Domain bei Mollie.
 - **Germanized:**
   - eine **Lieferzeit** für alle Produkte, die keine eigene haben (Preisauszeichnung →
-    Lieferzeiten → „Standard-Lieferzeit“),
+    Lieferzeiten → „Fallback“),
   - die **Checkboxen** an der Kasse (Checkboxen),
   - die **Rechtstexte in E-Mails** (E-Mails).
 - **Konten & Datenschutz:** der Satz, der an Registrierung und Kasse sagt, wofür Kundendaten
@@ -116,37 +127,49 @@ Einstellungen → Sichtbarkeit der Website → „Demnächst verfügbar“**. We
   Sicherheitsupdates von WordPress kommen von selbst; vor größeren Updates eine Sicherung
   anlegen.
 - **Theme und Plugin des Shops:** das neue Paket hochladen wie bei der Installation. WordPress
-  fragt, ob es die installierte Fassung ersetzen soll: „Installiertes durch Hochgeladenes
-  ersetzen“. Ihre Einstellungen bleiben dabei erhalten.
+  fragt, ob es die installierte Fassung ersetzen soll, und zeigt beide Versionen: Die mit dem
+  späteren Datum (`0.1.0+JJJJMMTT.SSMM.…`) ist die neuere. Dann „Installiertes durch
+  Hochgeladenes ersetzen“. Ihre Einstellungen bleiben dabei erhalten.
 
 ## Wenn etwas klemmt
 
 - **Anmeldung gesperrt** („Zu viele fehlgeschlagene Anmeldungen“): Die Sperre endet nach der
   genannten Zeit, höchstens 15 Minuten. „Passwort vergessen“ funktioniert auch währenddessen.
-- **Zweiter Faktor verloren:** Melden Sie sich mit einem Wiederherstellungscode an. Ohne Codes
-  gibt es drei Wege. Jeder entfernt auch das Geheimnis, das auf dem verlorenen Handy liegt – nur
-  ein Häkchen zu entfernen genügt nicht: Wer es später wieder setzt, schaltet das alte Geheimnis
-  wieder ein.
-  - **Ein anderer Administrator:** **Benutzer → Alle Benutzer**, beim Konto „Bearbeiten“, unter
-    „Two-Factor-Optionen“ auf „Authentifizierungs-App zurücksetzen“ klicken. Hatte das Konto
-    Wiederherstellungscodes, dort „Neue Wiederherstellungscodes generieren“ – das macht die alten
-    ungültig. Dann alle Häkchen der Methoden entfernen und „Benutzer aktualisieren“.
-  - **Mit WP-CLI**, wo der Hoster es anbietet: `wp two-factor disable <Benutzername> --yes`.
-  - **In der Datenbank** (phpMyAdmin beim Hoster), wenn es keinen anderen Administrator und kein
-    WP-CLI gibt:
-    1. Das Präfix der Tabellen steht in `wp-config.php` in der Zeile `$table_prefix` – `wp_` ist
-       nur die Voreinstellung.
-    2. In der Tabelle `<Präfix>users` die `ID` des Kontos ablesen (Spalte `user_login`).
-    3. In der Tabelle `<Präfix>usermeta` alle Einträge dieses Kontos löschen, deren `meta_key`
-       mit `_two_factor_` beginnt – mit Präfix `wp_` und der ID 1 etwa so:
-       `DELETE FROM wp_usermeta WHERE user_id = 1 AND meta_key LIKE '\_two\_factor\_%';`
-    4. Nutzt Ihr Hoster einen Objekt-Cache (etwa Redis oder Memcached), diesen leeren – sonst
-       gelten die alten Einträge weiter.
+- **Zweiter Faktor verloren:** Das verlorene Handy hält zwei Dinge, die nicht weiter gelten
+  dürfen: das Geheimnis der Authentifizierungs-App und oft eine angemeldete Sitzung, vielleicht
+  auch das gespeicherte Passwort.
+  - **Mit einem Wiederherstellungscode:** damit anmelden, dann im eigenen Profil unter
+    „Two-Factor-Optionen“ „Authentifizierungs-App zurücksetzen“, die App auf dem neuen Handy
+    einrichten, neue Wiederherstellungscodes erzeugen und aktivieren („Profil aktualisieren“),
+    und unter „Sitzungen“ „Überall sonst abmelden“. Hatte das Handy das Passwort gespeichert,
+    auch das Passwort ändern.
+  - **Ohne Codes** gibt es drei Wege. Jeder entfernt das Geheimnis des verlorenen Handys – nur ein
+    Häkchen zu entfernen genügt nicht: Wer es später wieder setzt, schaltet das alte Geheimnis
+    wieder ein. Hat das Konto danach keinen zweiten Faktor mehr, beendet der Shop alle seine
+    Sitzungen, die des Handys eingeschlossen; nur auf dem Weg über die Datenbank sieht er das
+    nicht, dort gehören die Sitzungen deshalb mit zu den gelöschten Einträgen.
+    - **Ein anderer Administrator:** **Benutzer → Alle Benutzer**, beim Konto „Bearbeiten“, unter
+      „Two-Factor-Optionen“ auf „Authentifizierungs-App zurücksetzen“ klicken. Hatte das Konto
+      Wiederherstellungscodes, dort „Neue Wiederherstellungscodes generieren“ – das macht die
+      alten ungültig. Dann alle Häkchen der Methoden entfernen und „Benutzer aktualisieren“.
+    - **Mit WP-CLI**, wo der Hoster es anbietet: `wp two-factor disable <Benutzername> --yes`.
+    - **In der Datenbank** (phpMyAdmin beim Hoster), wenn es keinen anderen Administrator und
+      kein WP-CLI gibt:
+      1. Das Präfix der Tabellen steht in `wp-config.php` in der Zeile `$table_prefix` – `wp_`
+         ist nur die Voreinstellung.
+      2. In der Tabelle `<Präfix>users` die `ID` des Kontos ablesen (Spalte `user_login`).
+      3. In der Tabelle `<Präfix>usermeta` alle Einträge dieses Kontos löschen, deren `meta_key`
+         mit `_two_factor_` beginnt, dazu seine Sitzungen (`session_tokens`) – mit Präfix `wp_`
+         und der ID 1 etwa so:
+         `DELETE FROM wp_usermeta WHERE user_id = 1 AND (meta_key LIKE '\_two\_factor\_%' OR meta_key = 'session_tokens');`
+      4. Nutzt Ihr Hoster einen Objekt-Cache (etwa Redis oder Memcached), diesen leeren – sonst
+         gelten die alten Einträge weiter.
 
-  Danach meldet sich das Konto mit dem Passwort an und richtet unter „Two-Factor-Optionen“ einen
-  neuen Faktor ein. Zeigt das Profil dort „Es ist bereits eine Authentifizierungs-App
-  konfiguriert“, zuerst „Authentifizierungs-App zurücksetzen“ – erst dann gehört der Faktor dem
-  neuen Handy.
+    Danach meldet sich das Konto mit dem Passwort an – hatte das Handy es gespeichert, gleich ein
+    neues setzen – und richtet unter „Two-Factor-Optionen“ einen neuen Faktor ein, mit
+    Wiederherstellungscodes wie unter 4. Zeigt das Profil dort „Es ist bereits eine
+    Authentifizierungs-App konfiguriert“, zuerst „Authentifizierungs-App zurücksetzen“ – erst
+    dann gehört der Faktor dem neuen Handy.
 - **Eine Seite zeigt einen Fehler, nachdem ein Plugin aktualisiert wurde:** beim Hoster
   (Dateimanager oder FTP) den Ordner des Plugins unter `wp-content/plugins` umbenennen. WordPress
   schaltet es dann aus, und die übrigen Seiten laufen weiter. Danach die vorherige Fassung

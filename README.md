@@ -124,7 +124,13 @@ tools/release/build-packages.sh
   Änderungen oder neue Dateien, bricht das Skript ab und nennt sie. Danach gleicht es den Inhalt
   jedes Pakets mit den Dateien ab, die git verwaltet.
 - Dieselbe Version ergibt auf jedem Rechner Byte für Byte dieselben Pakete: feste Reihenfolge,
-  Datum des Commits, Dateirechte 644 unabhängig von der `umask` des Checkouts.
+  Datum des Commits, Dateirechte 644 unabhängig von der `umask` des Checkouts, die Bibliotheken
+  genau in den Versionen aus `package-lock.json` (sonst bricht das Skript ab: `npm ci`).
+- Die Version beider Pakete nennt ihren Stand: `0.1.0+<Datum>.<Uhrzeit UTC>.<Commit>`, in den
+  Köpfen von Theme und Plugin und in `Plugin::VERSION`. So zeigt WordPress beim Ersetzen eines
+  installierten Pakets, welches das neuere ist.
+- Erst wenn alle Prüfungen bestanden sind, kommen Pakete und Prüfsummen ins Zielverzeichnis; ein
+  abgelehnter Build lässt dort stehen, was vorher da war.
 - Der CI-Job **„Packages“** baut die Pakete bei jedem Lauf und richtet daraus eine frische Seite
   ein (`tools/dev/setup-wordpress.sh --from-packages dist`). Theme und Plugin installiert dabei
   WordPress' eigener Installer, derselbe wie hinter den Upload-Formularen der Verwaltung.
@@ -330,19 +336,28 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   Testverfahren (ein Knopf statt eines Codes, angeboten, sobald `WP_DEBUG` an ist) ist immer
   abgeschaltet. Fehlt Two Factor, sagt die Verwaltung es jedem Administrator; erzwungen wird dann
   nichts, und der Shop läuft weiter.
-- **Zweiter Faktor verloren:** mit einem Wiederherstellungscode anmelden. Ohne Codes setzt ein
-  anderer Administrator den Faktor im Profil des Kontos zurück – „Authentifizierungs-App
-  zurücksetzen“, nicht nur das Häkchen entfernen, das das Geheimnis des verlorenen Handys stehen
-  ließe –, oder, wo der Hoster WP-CLI anbietet, `wp two-factor disable <name> --yes`. Den Weg über
-  die Datenbank beschreibt [docs/INSTALL.de.md](docs/INSTALL.de.md). Danach richtet das Konto bei
+- **Wiederherstellungscodes** gelten erst, wenn sie nach dem Erzeugen aktiviert sind (Häkchen
+  „Wiederherstellungscodes aktivieren“, dann „Profil aktualisieren“) – so ist Two Factor gebaut;
+  der Hinweis auf dem Profil sagt es.
+- **Zweiter Faktor verloren:** mit einem Wiederherstellungscode anmelden, dann die App
+  zurücksetzen und neu einrichten und „Überall sonst abmelden“. Ohne Codes setzt ein anderer
+  Administrator den Faktor im Profil des Kontos zurück – „Authentifizierungs-App zurücksetzen“,
+  nicht nur das Häkchen entfernen, das das Geheimnis des verlorenen Handys stehen ließe –, oder,
+  wo der Hoster WP-CLI anbietet, `wp two-factor disable <name> --yes`. Verliert ein Konto so
+  seinen letzten zweiten Faktor, beendet das Plugin alle seine Sitzungen, die des verlorenen
+  Handys eingeschlossen; nur eine Sitzung des Kontos selbst, in der es den Faktor entfernt,
+  bleibt. Den Weg über die Datenbank – dort gehören die Sitzungen mit zu den gelöschten
+  Einträgen – beschreibt [docs/INSTALL.de.md](docs/INSTALL.de.md). Danach richtet das Konto bei
   der nächsten Anmeldung einen neuen Faktor ein.
 - **Anmeldebremse:** Fünf Fehlversuche mit demselben Namen vom selben Anschluss innerhalb von
   15 Minuten sperren diesen Namen dort für 15 Minuten, auch für das richtige Passwort; 30
   Fehlversuche von einem Anschluss sperren ihn für alle Namen. Das gilt für WordPress' Anmeldung,
-  die des Kundenkontos und die Codes des zweiten Faktors. Ein Name ist ein Name, wie immer er
-  geschrieben ist: Was die Datenbank bei der Anmeldung als denselben Namen findet (Groß und klein,
-  Akzente, unsichtbare und kombinierende Zeichen, Vollbreite-Buchstaben, Ziffern anderer
-  Schriften), zählt als einer – die Bremse fragt die Datenbank selbst. Anmeldename und
+  die des Kundenkontos und die Codes des zweiten Faktors – auch wo Two Factor ein angemeldetes
+  Konto erneut nach dem Code fragt. Two Factors Antwort, dass Codes zu schnell kommen, prüft
+  keinen Code und zählt nicht. Ein Name ist ein Name, wie immer er geschrieben ist: Was die
+  Datenbank bei der Anmeldung als denselben Namen findet (Groß und klein, Akzente, unsichtbare und
+  kombinierende Zeichen, Vollbreite-Buchstaben, Ziffern anderer Schriften, Leerzeichen jeder Art
+  am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Anmeldename und
   E-Mail-Adresse eines Kontos zählen dagegen als zwei Namen: Wer beide kennt, hat zehn Versuche
   statt fünf; die Grenze von 30 je Anschluss gilt für alle zusammen. Ein Anschluss ist bei IPv6
   sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter

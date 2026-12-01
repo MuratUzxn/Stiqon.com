@@ -99,6 +99,9 @@ require_once ABSPATH.'wp-admin/includes/plugin.php';
 $header = get_plugin_data($plugin.'/stiqon-shop.php', false, false)['Version'] ?? '';
 $expect($header !== '' && $header === \Stiqon\Shop\Plugin::VERSION, "The plugin's header ({$header}) and its code (".\Stiqon\Shop\Plugin::VERSION.') name different versions.');
 $expect(wp_get_theme('stiqon')->get('Version') === $header, 'Theme and plugin from the packages name different versions.');
+// And the version names the build (tools/release/build-packages.sh): WordPress' screen for replacing
+// an installed package shows both versions – they must tell which build is the newer.
+$expect(preg_match('/\+\d{8}\.\d{4}\.[0-9a-f]{7,}$/', $header) === 1, "The packages' version ({$header}) does not name their build.");
 
 // Nothing that only the repository needs.
 foreach ([$theme.'/assets/src', $theme.'/node_modules', $plugin.'/tests'] as $path) {

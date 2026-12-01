@@ -61,12 +61,6 @@ done
 if [ -n "$PACKAGES" ]; then
     [ -f "$PACKAGES/stiqon-theme.zip" ] && [ -f "$PACKAGES/stiqon-shop.zip" ] || fail "No packages in $PACKAGES. Build them: tools/release/build-packages.sh"
     PACKAGES="$(cd "$PACKAGES" && pwd)"
-
-    # WordPress' installer reads them as the site's user. Asked now, not when it fails – after
-    # --fresh has thrown the site away.
-    if ! as_site_user test -r "$PACKAGES/stiqon-theme.zip" || ! as_site_user test -r "$PACKAGES/stiqon-shop.zip"; then
-        fail "The site's user ($(as_site_user id -un)) cannot read the packages in $PACKAGES. Put them where it can – into the repository's dist directory, say."
-    fi
 fi
 
 URL="http://127.0.0.1:$PORT"
@@ -100,6 +94,12 @@ if [ "$(id -u)" = "0" ]; then
     chown root: "$STIQON_WP_ROOT" "$STIQON_WP_ROOT/sites" "$DOWNLOADS" "$(dirname "$WP_CLI")"
     chmod 755 "$STIQON_WP_ROOT" "$STIQON_WP_ROOT/sites" "$DOWNLOADS" "$(dirname "$WP_CLI")"
     find "$DOWNLOADS" "$(dirname "$WP_CLI")" -maxdepth 1 -type f -exec chown root: {} +
+fi
+
+# WordPress' installer reads the packages as the site's user – which exists by now. Asked here, not
+# when the installer fails: that would be after --fresh has thrown the site away.
+if [ -n "$PACKAGES" ] && { ! as_site_user test -r "$PACKAGES/stiqon-theme.zip" || ! as_site_user test -r "$PACKAGES/stiqon-shop.zip"; }; then
+    fail "The site's user ($(as_site_user id -un)) cannot read the packages in $PACKAGES. Put them where it can – into the repository's dist directory, say."
 fi
 
 # --- Packages ---------------------------------------------------------------------
