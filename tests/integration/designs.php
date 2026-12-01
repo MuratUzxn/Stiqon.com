@@ -11,6 +11,8 @@
 use Stiqon\Shop\Catalog\Areas;
 use Stiqon\Shop\Content\Designs;
 
+require_once ABSPATH.'wp-admin/includes/user.php';
+
 global $wp_rewrite;
 
 $problems = [];
@@ -178,6 +180,31 @@ try {
     }
 
     Designs::forgetShown();
+}
+
+// Staff who may edit designs, but not this one – a contributor –, are told about a design that is
+// not shown what visitors are told: as about a number that does not exist.
+$login = 'pruefung-mitarbeit-'.strtolower(wp_generate_password(8, false, false));
+$contributor = wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(24, false, false), 'user_email' => $login.'@example.com', 'role' => 'contributor']);
+$read = static function (int $id): array {
+    $response = rest_do_request(new WP_REST_Request('GET', '/wp/v2/'.Designs::TYPE.'/'.$id));
+
+    return [$response->get_status(), $response->get_data()];
+};
+
+if (is_wp_error($contributor)) {
+    $problems[] = 'Could not create a contributor: '.$contributor->get_error_message();
+} else {
+    try {
+        wp_set_current_user($contributor);
+
+        foreach (array_filter([$unreleased, $imageless]) as $post) {
+            $expect($read($post->ID) === $read(999999999), 'A contributor is told that "'.$post->post_title.'" exists: '.wp_json_encode($read($post->ID)).'.');
+        }
+    } finally {
+        wp_set_current_user(0);
+        wp_delete_user($contributor);
+    }
 }
 
 // A design leads only to an area whose page is published, as the navigation does: with the

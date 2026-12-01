@@ -47,6 +47,20 @@ function release(id) {
     cli('post', 'meta', 'update', id, '_stiqon_design_released', cli('post', 'meta', 'get', id, '_thumbnail_id'));
 }
 
+/** A number no post and no term has on the test site. */
+const missing = 999999999;
+
+/**
+ * What WordPress' interface answers to a request: its status, the methods it
+ * says the address allows, and the body – all that could tell one number
+ * from another.
+ */
+async function answer(request, method, path) {
+    const response = await request.fetch(path, { method, maxRedirects: 0 });
+
+    return { status: response.status(), allow: response.headers().allow ?? null, body: await response.text() };
+}
+
 // The areas of the shop in the order of the navigation (stiqon_area_definitions() in the theme).
 const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Broschüren', 'Plakate', 'Kalender', 'Werbetechnik', 'Verpackungen', 'Textilien', 'Werbeartikel'];
 
@@ -742,11 +756,28 @@ test.describe('a term that only designs no one sees carry', () => {
         await expect(titles(page)).toHaveText(shown);
     });
 
-    test('is unknown to visitors in WordPress\' interface', async ({ page }) => {
+    test('is unknown to visitors in WordPress\' interface', async ({ page, request }) => {
         const list = await (await page.request.get('/wp-json/wp/v2/stiqon_design_occasion?per_page=100')).json();
 
         expect(list.map((item) => item.slug)).not.toContain('herbst');
         expect((await page.request.get(`/wp-json/wp/v2/stiqon_design_occasion/${term}`)).status()).toBe(404);
+
+        // As unknown as a number no term has: by any method, and however the route is spelt –
+        // WordPress matches routes without regard to case.
+        const asked = (number) => [
+            ['GET', `/wp-json/wp/v2/stiqon_design_occasion/${number}`],
+            ['GET', `/wp-json/wp/v2/STIQON_DESIGN_OCCASION/${number}`],
+            ['GET', `/?rest_route=/wp/v2/Stiqon_Design_Occasion/${number}`],
+            ['POST', `/wp-json/wp/v2/stiqon_design_occasion/${number}`],
+            ['DELETE', `/wp-json/wp/v2/stiqon_design_occasion/${number}`],
+        ];
+        const unknown = asked(missing);
+
+        for (const [index, [method, path]] of asked(term).entries()) {
+            expect(await answer(request, method, path), `${method} ${path}`).toEqual(await answer(request, ...unknown[index]));
+        }
+
+        expect((await (await request.get(`/wp-json/wp/v2/STIQON_DESIGN_OCCASION/${term}`)).json()).code).toBe('rest_term_invalid');
     });
 });
 
@@ -1179,6 +1210,33 @@ test.describe('designs the shop does not show', () => {
             expect(await found(`include=${id}&subtype=stiqon_design`)).toEqual([]);
             expect(await found(`include=${id},${designId('beispiel-konfetti')}`)).toEqual(['Konfetti']);
         });
+
+        test(`WordPress' interface answers about "${title}" as about a number that does not exist`, async ({ request }) => {
+            const id = designId(name);
+            // By any method, however the route is spelt, below it, and as the post whose terms are asked for.
+            const asked = (number) => [
+                ['GET', `/wp-json/wp/v2/stiqon_design/${number}`],
+                ['GET', `/wp-json/wp/v2/STIQON_DESIGN/${number}`],
+                ['GET', `/?rest_route=/wp/v2/Stiqon_Design/${number}`],
+                ['POST', `/wp-json/wp/v2/stiqon_design/${number}`],
+                ['PUT', `/wp-json/wp/v2/stiqon_design/${number}`],
+                ['DELETE', `/wp-json/wp/v2/stiqon_design/${number}`],
+                ['GET', `/wp-json/wp/v2/stiqon_design/${number}/autosaves`],
+                ['POST', `/wp-json/wp/v2/stiqon_design/${number}/autosaves`],
+                ['GET', `/wp-json/wp/v2/stiqon_design/${number}/autosaves/1`],
+                ['GET', `/wp-json/wp/v2/stiqon_design_medium?post=${number}`],
+                ['GET', `/wp-json/wp/v2/stiqon_design_occasion?post=${number}`],
+            ];
+            const unknown = asked(missing);
+
+            for (const [index, [method, path]] of asked(id).entries()) {
+                expect(await answer(request, method, path), `${method} ${path}`).toEqual(await answer(request, ...unknown[index]));
+            }
+
+            // That answer is WordPress' own for a number that does not exist, in the site's language.
+            expect(await (await request.get(`/wp-json/wp/v2/STIQON_DESIGN/${id}`)).json()).toEqual({ code: 'rest_post_invalid_id', message: 'Die Beitrags-ID ist ungültig.', data: { status: 404 } });
+            expect(await (await request.get(`/wp-json/wp/v2/stiqon_design_occasion?post=${id}`)).json()).toEqual({ code: 'rest_post_invalid_id', message: 'Die Beitrags-ID ist ungültig.', data: { status: 400 } });
+        });
     }
 
     test('the picture under review is not in the media library', async ({ page, request }) => {
@@ -1202,6 +1260,28 @@ test.describe('designs the shop does not show', () => {
         expect(await included(picture)).toEqual([]);
         expect(await included(`${picture},${released}`)).toEqual([released]);
 
+        // Asked for by its number it is unknown, as a number no picture has: by any method, however
+        // the route is spelt, and where a query argument names it beside a released picture's address.
+        const asked = (number) => [
+            ['GET', `/wp-json/wp/v2/media/${number}`],
+            ['GET', `/wp-json/wp/v2/MEDIA/${number}`],
+            ['GET', `/wp-json/WP/V2/Media/${number}`],
+            ['GET', `/?rest_route=/wp/v2/Media/${number}`],
+            ['GET', `/wp-json/wp/v2/media/${released}?id=${number}`],
+            ['POST', `/wp-json/wp/v2/media/${number}`],
+            ['DELETE', `/wp-json/wp/v2/media/${number}`],
+            ['POST', `/wp-json/wp/v2/media/${number}/post-process?action=create-image-subsizes`],
+            ['OPTIONS', `/wp-json/wp/v2/media/${number}`],
+            ['GET', `/wp-json/wp/v2/stiqon_design_medium?post=${number}`],
+        ];
+        const unknown = asked(missing);
+
+        for (const [index, [method, path]] of asked(picture).entries()) {
+            expect(await answer(request, method, path), `${method} ${path}`).toEqual(await answer(request, ...unknown[index]));
+        }
+
+        expect((await (await request.get(`/wp-json/wp/v2/MEDIA/${picture}`)).json()).code).toBe('rest_post_invalid_id');
+
         // Its page would name it, and the redirect to its file as well.
         expect((await page.request.get(`/?attachment_id=${picture}`, { maxRedirects: 0 })).status()).toBe(404);
 
@@ -1211,6 +1291,59 @@ test.describe('designs the shop does not show', () => {
 
             expect(response.status(), path).toBe(404);
             expect(response.headers().location, path).toBeUndefined();
+        }
+    });
+
+    test('a draft\'s preview chosen from the media library is kept back with it', async ({ page, request }) => {
+        // The library counts a picture no post was uploaded for as published, wherever it is used.
+        const picture = cli('eval', 'echo wp_insert_attachment(["post_title" => "Entwurfsvorschau", "post_name" => "entwurfsvorschau", "post_mime_type" => "image/png", "post_status" => "inherit"], false, 0);');
+        const draft = cli('post', 'create', '--post_type=stiqon_design', '--post_status=draft', '--post_title=Entwurf mit Vorschau', '--porcelain');
+
+        try {
+            cli('post', 'meta', 'update', draft, '_thumbnail_id', picture);
+
+            const library = await (await request.get('/wp-json/wp/v2/media?per_page=100')).json();
+
+            expect(library.map((item) => String(item.id))).not.toContain(picture);
+            expect(await (await request.get(`/wp-json/wp/v2/media?include=${picture}`)).json()).toEqual([]);
+            expect(await answer(request, 'GET', `/wp-json/wp/v2/media/${picture}`)).toEqual(await answer(request, 'GET', `/wp-json/wp/v2/media/${missing}`));
+            expect((await page.request.get(`/?attachment_id=${picture}`, { maxRedirects: 0 })).status()).toBe(404);
+
+            // The draft itself: unknown, not "forbidden".
+            expect(await answer(request, 'GET', `/wp-json/wp/v2/stiqon_design/${draft}`)).toEqual(await answer(request, 'GET', `/wp-json/wp/v2/stiqon_design/${missing}`));
+        } finally {
+            cli('post', 'delete', draft, '--force');
+            cli('post', 'delete', picture, '--force');
+        }
+    });
+
+    test('staff see them in WordPress\' interface, and edit them', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'The administration is tested on the desktop.');
+
+        const id = designId('beispiel-herbstmarkt');
+        const picture = cli('post', 'meta', 'get', id, '_thumbnail_id');
+        const excerpt = cli('post', 'get', id, '--field=post_excerpt');
+
+        await logInAsAdministrator(page);
+
+        // The key WordPress' own scripts send along with the login (a "nonce").
+        const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
+        const get = async (path) => page.request.get(path, { headers });
+
+        expect((await (await get(`/wp-json/wp/v2/STIQON_DESIGN/${id}`)).json()).title.rendered).toBe('Herbstmarkt');
+        expect((await (await get(`/wp-json/wp/v2/media/${picture}`)).json()).id).toBe(Number(picture));
+        expect((await (await get(`/wp-json/wp/v2/media?include=${picture}`)).json()).map((item) => item.id)).toEqual([Number(picture)]);
+        expect((await (await get(`/wp-json/wp/v2/search?include=${id}`)).json()).map((result) => result.title)).toEqual(['Herbstmarkt']);
+        expect((await (await get(`/wp-json/wp/v2/stiqon_design_occasion?post=${id}`)).json()).map((term) => term.slug)).toContain('feier');
+        expect((await get(`/wp-json/wp/v2/stiqon_design/${id}/autosaves`)).status()).toBe(200);
+
+        try {
+            const edited = await page.request.post(`/wp-json/wp/v2/stiqon_design/${id}`, { headers, data: { excerpt: 'Für die Prüfung geändert.' } });
+
+            expect(edited.status()).toBe(200);
+            expect(cli('post', 'get', id, '--field=post_excerpt')).toBe('Für die Prüfung geändert.');
+        } finally {
+            cli('post', 'update', id, `--post_excerpt=${excerpt}`);
         }
     });
 

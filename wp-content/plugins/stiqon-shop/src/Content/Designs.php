@@ -3,11 +3,11 @@
 namespace Stiqon\Shop\Content;
 
 use Stiqon\Shop\Catalog\Areas;
-use WP_Error;
 use WP_Post;
 use WP_Query;
 use WP_REST_Request;
 use WP_REST_Response;
+use WP_Taxonomy;
 use WP_Term;
 
 /**
@@ -75,6 +75,14 @@ final class Designs
 
     private const NONCE = 'stiqon_design_provenance';
 
+    /**
+     * A number no post and no term has: what WordPress' interface is asked
+     * about instead of one the visitor must not learn of (restUnknown()). Not
+     * 0, which WordPress takes for "none" in places – a list of terms with
+     * ?post=0 is the whole list.
+     */
+    private const NOWHERE = PHP_INT_MAX;
+
     /** @var list<int>|null */
     private static ?array $shownIds = null;
 
@@ -101,7 +109,9 @@ final class Designs
         add_filter('rest_'.self::TYPE.'_query', [self::class, 'restQuery']);
         add_filter('rest_post_search_query', [self::class, 'restSearch']);
         add_filter('rest_attachment_query', [self::class, 'restMedia']);
-        add_filter('rest_request_before_callbacks', [self::class, 'restItem'], 10, 3);
+        add_filter('rest_request_before_callbacks', [self::class, 'restUnknown'], 10, 3);
+        // After WordPress' own answer to OPTIONS (rest_handle_options_request(), priority 10).
+        add_filter('rest_pre_dispatch', [self::class, 'restUnknownOptions'], 11, 3);
 
         foreach (self::FILTERS as $taxonomy) {
             add_filter('rest_'.$taxonomy.'_query', [self::class, 'restTerms']);
@@ -441,9 +451,10 @@ final class Designs
     }
 
     /**
-     * Whether an object of the front end belongs to what the shop does not
-     * show: such a design, or a picture of one. Whoever may edit it may still
-     * look at its preview before releasing it.
+     * Whether a post belongs to what the shop does not show: such a design, or
+     * a picture of one – for the front end, embeds and the interface alike. On
+     * the front end's preview, whoever may edit it may still look at it before
+     * releasing it.
      */
     private static function isHidden(WP_Post $post, ?WP_Query $query = null): bool
     {
@@ -454,6 +465,28 @@ final class Designs
         };
 
         return $hidden && ! ($query !== null && $query->is_preview() && current_user_can('edit_post', $post->ID));
+    }
+
+    /**
+     * Whether the visitor must not learn of a post by its number: a design the
+     * shop does not show, or a picture of one – unless they may edit it.
+     */
+    private static function unknown(int $id): bool
+    {
+        $post = $id > 0 ? get_post($id) : null;
+
+        return $post instanceof WP_Post && self::isHidden($post) && ! current_user_can('edit_post', $post->ID);
+    }
+
+    /**
+     * Whether the visitor must not learn of a Werbemittel or Anlass by its
+     * number: one that no shown design carries – unless they may edit it.
+     */
+    private static function unknownTerm(int $id, string $taxonomy): bool
+    {
+        $carried = get_terms(['taxonomy' => $taxonomy, 'object_ids' => self::shownIds() ?: [0], 'fields' => 'ids', 'hide_empty' => false]);
+
+        return ! in_array($id, array_map('intval', is_array($carried) ? $carried : []), true) && ! current_user_can('edit_term', $id);
     }
 
     /** Whether the visitor may see what the shop keeps back, in WordPress' interface: those who edit. */
@@ -878,33 +911,98 @@ final class Designs
     }
 
     /**
-     * Single items of the interface the lists above leave out: a picture of a
-     * design that is not shown, and a Werbemittel or Anlass no shown design
-     * carries. Unknown, as the design itself – not "forbidden".
+     * Single items of the interface that the lists above leave out, asked for
+     * by their number: a design that is not shown, a picture of one, and a
+     * Werbemittel or Anlass no shown design carries. By any method, on the item
+     * and on the addresses below it (a design's autosaves, the processing of a
+     * picture), and as the post whose terms ?post=… asks for. Unknown – not
+     * "forbidden", which would say that it exists: WordPress is asked about a
+     * number that does not exist instead, so the answer is its own for one
+     * that is not there in every detail – status, code, message in the site's
+     * language, and the methods it says the address allows ("Allow"). Whoever
+     * may edit the item is answered as always.
      *
-     * @param  mixed  $response
-     * @param  array<string, mixed>  $handler
-     * @param  WP_REST_Request  $request
+     * Which item a request names is read from the route WordPress matched –
+     * it matches them without regard to case: /wp/v2/MEDIA/<id> – and its
+     * number as the controller reads it, where a query argument comes before
+     * the address: /wp/v2/media/<shown>?id=<hidden>.
+     *
+     * @param  mixed  $response  an error of the request's arguments, or null
+     * @param  mixed  $handler  the matched route's handler
+     * @param  mixed  $request
      * @return mixed
      */
-    public static function restItem($response, $handler, $request)
+    public static function restUnknown($response, $handler, $request)
     {
-        if ($response !== null || ! in_array($request->get_method(), ['GET', 'HEAD'], true) || self::seesAll()) {
+        if ($response !== null || ! $request instanceof WP_REST_Request || ! is_array($handler) || self::seesAll()) {
             return $response;
         }
 
-        $taxonomies = implode('|', array_map(static fn (string $taxonomy): string => preg_quote($taxonomy, '#'), self::FILTERS));
+        foreach (self::restNames($handler['callback'] ?? null, $request) as $argument => $what) {
+            $id = $request->get_param($argument);
 
-        if (! preg_match('#^/wp/v2/(media|'.$taxonomies.')/(\d+)$#', $request->get_route(), $match)) {
-            return $response;
+            if (is_numeric($id) && ($what === 'post' ? self::unknown((int) $id) : self::unknownTerm((int) $id, $what))) {
+                $request->set_param($argument, self::NOWHERE);
+            }
         }
 
-        $id = (int) $match[2];
-        $hidden = $match[1] === 'media'
-            ? in_array($id, self::hidden()['images'], true)
-            : ! in_array($id, array_map('intval', get_terms(['taxonomy' => $match[1], 'object_ids' => self::shownIds() ?: [0], 'fields' => 'ids', 'hide_empty' => false]) ?: []), true);
+        return $response;
+    }
 
-        return $hidden ? new WP_Error('rest_not_found', 'Nicht gefunden.', ['status' => 404]) : $response;
+    /**
+     * OPTIONS asks which methods an address allows. WordPress answers it before
+     * any handler runs, past restUnknown(), and lists the methods whose
+     * permission check lets the request through – for a hidden picture "GET",
+     * for a number that does not exist none. The request is pointed at no item
+     * in the same way; WordPress leaves a handler of the route with it.
+     *
+     * @param  mixed  $result  the answer so far: for OPTIONS, WordPress' own
+     * @param  mixed  $server
+     * @param  mixed  $request
+     * @return mixed
+     */
+    public static function restUnknownOptions($result, $server, $request)
+    {
+        if ($result instanceof WP_REST_Response && $request instanceof WP_REST_Request && $request->get_method() === 'OPTIONS') {
+            self::restUnknown(null, $request->get_attributes(), $request);
+        }
+
+        return $result;
+    }
+
+    /**
+     * What the arguments of a request name, on the routes of designs, of their
+     * autosaves, of pictures and of the two lists of terms – told by the
+     * controller WordPress made for each –: argument => "post" for a design or a
+     * picture, or the taxonomy of a term. The item is in the address ("id", and
+     * "parent" of an autosave); the lists of terms also take ?post=….
+     *
+     * @return array<string, string>
+     */
+    private static function restNames(mixed $callback, WP_REST_Request $request): array
+    {
+        $controller = is_array($callback) ? ($callback[0] ?? null) : null;
+        $address = array_keys($request->get_url_params());
+        $type = get_post_type_object(self::TYPE);
+        $media = get_post_type_object('attachment');
+
+        if (! is_object($controller)) {
+            return [];
+        }
+
+        if ($controller instanceof DesignsRest || $controller === $type?->get_autosave_rest_controller() || $controller === $media?->get_rest_controller()) {
+            return array_fill_keys($address, 'post');
+        }
+
+        foreach (self::FILTERS as $taxonomy) {
+            $object = get_taxonomy($taxonomy);
+
+            if ($object instanceof WP_Taxonomy && $controller === $object->get_rest_controller()) {
+                return array_fill_keys($address, $taxonomy) + ['post' => 'post'];
+            }
+        }
+
+        return [];
     }
 
     /**
