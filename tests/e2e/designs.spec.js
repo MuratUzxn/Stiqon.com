@@ -184,9 +184,15 @@ test.describe('the registers in the header', () => {
     });
 
     test('have the areas as the second row of "Produkte" only', async ({ page, isMobile }) => {
+        // The checkout needs something in the cart: an empty one sends the visitor back to the cart.
+        await page.goto('/produkt/runde-sticker/');
+        await page.getByRole('button', { name: 'In den Warenkorb' }).click();
+        await expect(page.getByText('wurde Ihrem Warenkorb hinzugefügt')).toBeVisible();
+
         // Pages of "Produkte": the row is there – on a phone the menu holds the areas instead.
-        for (const path of ['/', '/sticker/', '/produkt/runde-sticker/', '/?s=folie', '/warenkorb/']) {
+        for (const path of ['/', '/sticker/', '/produkt/runde-sticker/', '/?s=folie', '/warenkorb/', '/kasse/', '/mein-konto/']) {
             await page.goto(path);
+            await expect(page, path).toHaveURL(new RegExp(`${path.replace(/[?]/g, '\\?')}$`));
 
             const row = page.locator('header nav[aria-label="Bereiche"]');
 
