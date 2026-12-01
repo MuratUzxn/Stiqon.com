@@ -428,7 +428,9 @@ das für die Startseite fest).
 - Verhalten im Browser liegt in `assets/src/js` als benannte Alpine-Komponenten; Vorlagen
   verweisen nur auf deren Eigenschaften und Methoden. `app.js` lädt jede Seite; was nur eine
   Seitenart braucht (Galerie, Produktseite, Seite eines Designs) oder erst auf Wunsch (Suche), liegt in eigenen Dateien
-  und wird nur dort geholt. Das Menü für kleine Bildschirme kommt ohne Skript aus.
+  und wird nur dort geholt. Das Menü für kleine Bildschirme kommt ohne Skript aus; mit Skript schließt
+  es sich wie ein Menü – wenn der Fokus es verlässt, bei Escape (zurück auf den Knopf „Menü“) und bei
+  einem Tipp daneben –, damit die Tastatur nicht auf Links unter dem offenen Feld landet.
 - Die Hilfsklasse für den Seitenrand heißt `wrap`, nicht `page`: WordPress setzt die Klasse `page`
   auf den `body` jeder Seite.
 - Vorlagen, die ganz aus eigenem Markup bestehen (Startseite, Bereiche, Designs, 404, Musterbogen), rufen

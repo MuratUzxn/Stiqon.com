@@ -246,6 +246,78 @@ test.describe('mobile navigation', () => {
         await expect(navigation).toBeHidden();
     });
 
+    // Open, the panel lies over the page. A keyboard that tabs past its last entry must not land on links
+    // hidden under it (WCAG 2.4.11): the menu closes as the focus leaves it. Escape closes it too, back
+    // to its toggle, and so does a tap beside it. The same holds at 400 % zoom on a laptop, which is this width.
+    test('closes as the focus leaves it, at Escape and at a tap beside it', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'The menu only exists on small screens.');
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.goto('/');
+
+        const menu = page.locator('header details');
+        const toggle = menu.locator('summary');
+        await toggle.click();
+        await expect(menu).toHaveAttribute('open');
+
+        const entries = await menu.locator('nav a:visible, nav button:visible').count();
+
+        expect(entries).toBeGreaterThan(14);
+
+        let left = false;
+
+        // Past every entry of the menu and a few links beyond it.
+        for (let step = 0; step < entries + 4; step++) {
+            await page.keyboard.press('Tab');
+
+            const state = await page.evaluate(() => {
+                const focused = document.activeElement;
+                const box = focused.getBoundingClientRect();
+                const x = Math.min(Math.max(box.left + box.width / 2, 0), window.innerWidth - 1);
+                const y = Math.min(Math.max(box.top + box.height / 2, 0), window.innerHeight - 1);
+                const top = document.elementFromPoint(x, y);
+                const details = document.querySelector('header details');
+
+                return {
+                    open: details.open,
+                    inside: details.contains(focused),
+                    // What the finger or the eye finds at the focused element's middle is the element itself.
+                    covered: !(top === focused || focused.contains(top)),
+                    name: focused.textContent.trim().slice(0, 40),
+                };
+            });
+
+            if (!state.inside) {
+                left = true;
+                expect(state.open, `${state.name} after leaving the menu`).toBe(false);
+            }
+
+            if (state.open || !state.inside) {
+                expect(state.covered, `${state.name} is hidden under something`).toBe(false);
+            }
+        }
+
+        expect(left).toBe(true);
+
+        // Escape: closed, and the focus back on the toggle.
+        await toggle.click();
+        await expect(menu).toHaveAttribute('open');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        await expect(menu).not.toHaveAttribute('open');
+        await expect(toggle).toBeFocused();
+
+        // A tap beside the panel, on the header's empty space, closes it without doing anything else.
+        await toggle.click();
+        await expect(menu).toHaveAttribute('open');
+
+        const row = await page.locator('header > nav[aria-label="Hauptnavigation"]').boundingBox();
+
+        await page.mouse.click(row.x + row.width - 4, row.y + row.height / 2);
+        await expect(menu).not.toHaveAttribute('open');
+        await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    });
+
     // A small phone, and a phone held sideways: the menu is taller than the window below the header,
     // and scrolls inside. Its end must be inside the window, or the last entries cannot be reached.
     for (const [width, height] of [[360, 640], [740, 360]]) {

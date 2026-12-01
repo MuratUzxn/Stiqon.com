@@ -86,8 +86,8 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
                 </a>
             <?php endif; ?>
 
-            <?php // The menu for small screens is a plain disclosure: it opens without any script. ?>
-            <details class="group/menu md:hidden">
+            <?php // The menu for small screens is a plain disclosure: it opens without any script. With it, it also closes as a menu does (app.js). ?>
+            <details class="group/menu md:hidden" data-menu>
                 <summary class="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/8 [&::-webkit-details-marker]:hidden">
                     <span class="sr-only">Menü</span>
                     <?php echo stiqon_icon('menu', 'group-open/menu:hidden'); ?>

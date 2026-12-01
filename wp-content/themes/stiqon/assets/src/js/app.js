@@ -456,6 +456,41 @@ if (cartLink && window.jQuery && document.body.classList.contains('woocommerce-c
 }
 
 /**
+ * The phone's menu is a plain disclosure, so it opens without this script. Its
+ * panel lies over the page: open, it would hide whatever the keyboard reaches
+ * after its last entry. With the script it closes as a menu does – when the
+ * focus moves on past it, at Escape (back to its toggle), and at a tap beside it.
+ */
+const menu = document.querySelector('[data-menu]');
+
+if (menu) {
+    const close = () => {
+        menu.open = false;
+    };
+
+    menu.addEventListener('focusout', (event) => {
+        // Null when the focus leaves the page (another window, the file dialog of the motif button): the menu stays.
+        if (menu.open && event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) {
+            close();
+        }
+    });
+
+    menu.addEventListener('keydown', (event) => {
+        if (menu.open && event.key === 'Escape') {
+            event.preventDefault();
+            close();
+            menu.querySelector('summary')?.focus();
+        }
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+        if (menu.open && event.target instanceof Node && !menu.contains(event.target)) {
+            close();
+        }
+    });
+}
+
+/**
  * Behaviour that belongs to one kind of page lives in a file of its own and is
  * fetched only where the page asks for it: an element with x-data="…" names
  * the component it needs. The home page does not pay for the product page.
