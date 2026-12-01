@@ -40,6 +40,36 @@ export default function register(Alpine) {
         },
 
         /**
+         * The arrows on the drawing: the value before or after the one shown, of the
+         * option the drawing shows – chosen as if its card had been clicked.
+         */
+        step(direction) {
+            const stage = this.$root.querySelector('[data-product-stage]');
+            const radios = this.radios().filter((radio) => radio.name === stage?.dataset.option);
+            const current = radios.findIndex((radio) => radio.checked);
+
+            if (radios.length > 1) {
+                this.choose(radios[(current + direction + radios.length) % radios.length]);
+            }
+        },
+
+        /** A small drawing under the stage: its value of the option the drawing shows. */
+        show(value) {
+            const stage = this.$root.querySelector('[data-product-stage]');
+            const radio = this.radios().find((radio) => radio.name === stage?.dataset.option && radio.value === value);
+
+            if (radio && !radio.checked) {
+                this.choose(radio);
+            }
+        },
+
+        /** Checks a radio button the way a click would, so everything that follows a choice follows. */
+        choose(radio) {
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+
+        /**
          * WooCommerce's script says which variation a choice makes – found in the
          * list it has in the page or, for a product with many variations, asked of
          * the server. The price without VAT follows what it says. Its events are
@@ -47,19 +77,41 @@ export default function register(Alpine) {
          */
         listen() {
             const net = this.$root.querySelector('[data-net-price]');
+            const total = this.$root.querySelector('[data-total]');
 
-            if (!net || !window.jQuery) {
+            if (!window.jQuery) {
                 return;
             }
 
             const show = (text) => {
-                net.innerHTML = text ?? '';
-                net.hidden = !text;
+                if (net) {
+                    net.innerHTML = text ?? '';
+                    net.hidden = !text;
+                }
+            };
+
+            const sum = (variation) => {
+                if (total) {
+                    total.textContent = Number.isFinite(variation?.display_price) ? this.money(variation.display_price) : '';
+                }
             };
 
             window.jQuery(this.form)
-                .on('found_variation.stiqon', (event, variation) => show(variation?.stiqon_net_price))
-                .on('reset_data.stiqon', () => show(''));
+                .on('found_variation.stiqon', (event, variation) => {
+                    show(variation?.stiqon_net_price);
+                    sum(variation);
+                })
+                .on('reset_data.stiqon', () => {
+                    show('');
+                    sum(null);
+                });
+        },
+
+        /** An amount the way the shop writes it: "24,90 €". */
+        money(amount) {
+            const currency = this.form.dataset.currency || 'EUR';
+
+            return new Intl.NumberFormat(document.documentElement.lang || 'de-DE', { style: 'currency', currency }).format(amount);
         },
 
         /** The pills of all options. */
@@ -144,7 +196,11 @@ export default function register(Alpine) {
             changed?.dispatchEvent(new Event('change', { bubbles: true }));
         },
 
-        /** Shows the drawing for the chosen material or paper. */
+        /**
+         * Shows the drawing for the chosen material or paper, marks its small
+         * drawing below the stage, and prices the rows of the quantity for the
+         * rest of the choice.
+         */
         follow() {
             const chosen = this.chosen();
             const stage = this.$root.querySelector('[data-product-stage]');
@@ -153,6 +209,44 @@ export default function register(Alpine) {
                 stage.querySelectorAll('[data-view]').forEach((view) => {
                     view.hidden = view.dataset.view !== chosen[stage.dataset.option];
                 });
+
+                this.$root.querySelectorAll('[data-thumb]').forEach((thumb) => {
+                    thumb.toggleAttribute('data-current', thumb.dataset.thumb === chosen[stage.dataset.option]);
+                });
+            }
+
+            this.price(chosen);
+        },
+
+        /**
+         * What each quantity costs together with the rest of the choice, and so
+         * much a piece – from the list of prices in the form (stiqon_variation_prices()).
+         */
+        price(chosen) {
+            let prices = [];
+
+            try {
+                prices = JSON.parse(this.form.dataset.prices ?? '[]');
+            } catch {
+                prices = [];
+            }
+
+            for (const row of this.form.querySelectorAll('[data-style="quantity"] input[type="radio"][data-select]')) {
+                const wanted = { ...chosen, [row.name]: row.value };
+                const found = prices.find(([attributes]) => Object.entries(attributes)
+                    .every(([name, value]) => value === '' || wanted[name] === undefined || wanted[name] === value));
+                const amount = found ? found[1] : null;
+                const label = row.closest('label');
+                const price = label.querySelector('[data-option-price]');
+                const piece = label.querySelector('[data-piece-price]');
+
+                if (price) {
+                    price.textContent = amount === null ? '' : this.money(amount);
+                }
+
+                if (piece) {
+                    piece.textContent = amount === null ? '' : `${this.money(amount / Number(piece.dataset.pieces))} je Stück`;
+                }
             }
         },
     }));

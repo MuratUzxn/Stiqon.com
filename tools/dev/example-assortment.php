@@ -14,6 +14,9 @@
  *             has a page for each (stiqon_area_definitions())
  * attributes  WooCommerce attributes (slug => [label, [term slug => name]]),
  *             terms in the order they are offered
+ * descriptions  a sentence per option where its name alone does not say enough
+ *             (attribute slug => [term slug => sentence]); the product page shows
+ *             it on the option's card
  * products    in the order the shop lists them:
  *               area, slug, name, summary, description,
  *               drawing  stored on the product for its drawing (type and what the name alone does not say)
@@ -41,6 +44,19 @@ return [
         'verpackungen' => 'Verpackungen',
         'textilien' => 'Textilien',
         'werbeartikel' => 'Werbeartikel',
+    ],
+
+    'descriptions' => [
+        'material' => [
+            'vinyl' => 'Wasserfest und kräftig in den Farben – für drinnen und draußen.',
+            'transparent' => 'Durchsichtig: Ihr Motiv steht direkt auf Glas oder Verpackung.',
+            'holografisch' => 'Schimmert je nach Licht in den Farben des Regenbogens.',
+            'kraftpapier' => 'Naturbraunes Papier mit sichtbarer Faser, lässt sich beschreiben.',
+        ],
+        'papier' => [
+            '135-g' => 'Leicht und günstig – für Auflagen, die verteilt werden.',
+            '250-g' => 'Fest wie eine Postkarte; bleibt länger im Umlauf.',
+        ],
     ],
 
     'attributes' => [

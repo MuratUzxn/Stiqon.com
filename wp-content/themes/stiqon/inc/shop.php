@@ -234,11 +234,13 @@ add_action('init', function (): void {
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_meta', 40);
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_sharing', 50);
 
-    // Below: the description as plain text instead of tabs, and the area's other products.
+    // Under the form, as rows that open: the description and where shipping is explained.
+    add_action('woocommerce_single_product_summary', 'stiqon_product_details', 45);
+
+    // Below: the area's other products – instead of tabs, up-sells and related products.
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_upsell_display', 15);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_related_products', 20);
-    add_action('woocommerce_after_single_product_summary', 'stiqon_product_description', 10);
     add_action('woocommerce_after_single_product_summary', 'stiqon_product_siblings', 20);
 
     // In the cart WooCommerce lists the "cross-sells" of what is in it: its own cards with
@@ -312,6 +314,12 @@ function stiqon_product_area(WC_Product $product): ?array
  * The product, drawn large. One drawing per value of the option that can be
  * seen (a sticker's material); the one for the current choice is shown, and the
  * page's script switches between them when another is chosen.
+ *
+ * Laid out after Canva's print dialogue: arrows on the drawing and a row of
+ * small drawings below it lead through the values. Both choose the value, the
+ * same as its card beside the drawing – which is the control for keyboards and
+ * screen readers. The arrows are buttons of their own; the row below repeats
+ * the cards for the pointer and is hidden from assistive technology.
  */
 function stiqon_product_stage(): void
 {
@@ -326,6 +334,8 @@ function stiqon_product_stage(): void
     $chosen = $views['key'] !== null ? (stiqon_product_choice($product)['chosen'][$views['key']] ?? null) : null;
     $values = array_column($views['views'], 'value');
     $shown = in_array($chosen, $values, true) ? $chosen : $values[0];
+    $several = $views['key'] !== null && count($views['views']) > 1;
+    $label = $several ? wc_attribute_label(substr($views['key'], strlen('attribute_')), $product) : '';
 
     echo '<div class="lg:sticky lg:top-8">';
     echo '<div class="relative aspect-square overflow-hidden rounded-tile bg-mist" data-product-stage'.stiqon_attributes(['data-option' => $views['key']]).'>';
@@ -336,7 +346,32 @@ function stiqon_product_stage(): void
             .'</div>';
     }
 
+    if ($several) {
+        foreach ([[-1, 'left-3 sm:left-4', 'Vorherige', 'chevron-left'], [1, 'right-3 sm:right-4', 'Nächste', 'chevron-right']] as [$step, $place, $word, $icon]) {
+            echo '<button type="button" class="absolute top-1/2 '.$place.' z-10 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-paper text-ink transition-colors duration-200 ease-soft hover:bg-mist-deep" data-needs-script'
+                .stiqon_attributes(['data-step' => (string) $step, 'aria-label' => $word.' Ansicht: '.$label])
+                .' @click="step('.$step.')">'
+                .stiqon_icon($icon)
+                .'</button>';
+        }
+    }
+
     echo '</div>';
+
+    if ($several) {
+        echo '<div class="mt-3 flex gap-2 overflow-x-auto" aria-hidden="true" data-needs-script data-product-thumbs>';
+
+        foreach (stiqon_product_views($product)['views'] as $view) {
+            echo '<button type="button" tabindex="-1" class="relative flex size-16 shrink-0 items-center justify-center rounded-control bg-mist p-2 transition-colors duration-200 ease-soft hover:bg-mist-deep data-current:ring-2 data-current:ring-ink data-current:ring-inset sm:size-20"'
+                .stiqon_attributes(['data-thumb' => $view['value'], 'data-current' => $view['value'] === $shown, 'title' => $view['name']])
+                .' @click="show($el.dataset.thumb)">'
+                .$view['html'] // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- finished markup from the plugin
+                .'</button>';
+        }
+
+        echo '</div>';
+    }
+
     echo '<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2" data-needs-script>'
         .stiqon_motif_button('Eigenes Motiv ansehen', ['variant' => 'secondary']) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         .'<p class="text-label text-muted">Ihr Bild bleibt in Ihrem Browser.</p>'
@@ -425,29 +460,52 @@ add_filter('woocommerce_available_variation', function (mixed $data, mixed $prod
 }, 10, 3);
 
 /**
- * The description, as written in the product editor.
+ * Under the button, rows that open – as in Canva's print dialogue: the
+ * description as written in the product editor, open from the start, and
+ * where delivery and payment are explained. Plain <details>: they open
+ * without script and with the keyboard.
  */
-function stiqon_product_description(): void
+function stiqon_product_details(): void
 {
     global $product;
 
+    $rows = [];
     $description = (string) get_the_content();
 
-    if (trim($description) === '' && ! $product->get_meta('_stiqon_example')) {
+    if (trim($description) !== '' || $product->get_meta('_stiqon_example')) {
+        ob_start();
+        echo '<div class="prose text-muted">';
+        the_content();
+        echo '</div>';
+
+        if ($product->get_meta('_stiqon_example')) {
+            echo '<p class="text-label mt-4 text-muted">Beispielprodukt mit Beispielpreisen. Auswahl und Preise kommen später vom Drucklieferanten.</p>';
+        }
+
+        $rows[] = ['Beschreibung', (string) ob_get_clean(), true];
+    }
+
+    if (stiqon_page_published('versand-und-zahlung')) {
+        $rows[] = ['Versand und Zahlung', '<p class="text-muted">Versandkosten, Lieferländer und Zahlarten stehen unter <a href="'.esc_url(stiqon_page_url('versand-und-zahlung')).'" class="text-ink underline underline-offset-2">Versand und Zahlung</a>. Die Lieferzeit steht beim Preis.</p>', false];
+    }
+
+    if ($rows === []) {
         return;
     }
 
-    echo '<section class="mt-16 max-w-2xl lg:mt-24" aria-labelledby="beschreibung">';
-    echo '<h2 id="beschreibung" class="text-heading">Beschreibung</h2>';
-    echo '<div class="prose mt-3 text-muted">';
-    the_content();
-    echo '</div>';
+    echo '<div class="mt-10 border-y border-line" data-product-details>';
 
-    if ($product->get_meta('_stiqon_example')) {
-        echo '<p class="text-label mt-6 text-muted">Beispielprodukt mit Beispielpreisen. Auswahl und Preise kommen später vom Drucklieferanten.</p>';
+    foreach ($rows as $index => [$title, $body, $open]) {
+        echo '<details class="group'.($index > 0 ? ' border-t border-line' : '').'"'.($open ? ' open' : '').'>'
+            .'<summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold [&::-webkit-details-marker]:hidden">'
+            .'<span>'.esc_html($title).'</span>'
+            .stiqon_icon('chevron-down', 'transition-transform duration-200 ease-soft group-open:rotate-180')
+            .'</summary>'
+            .'<div class="pb-5">'.$body.'</div>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the editor's content, filtered by WordPress, and markup built here
+            .'</details>';
     }
 
-    echo '</section>';
+    echo '</div>';
 }
 
 /**
@@ -485,7 +543,7 @@ function stiqon_product_siblings(): void
  * them, with the chosen value of each.
  *
  * @param  array<string, list<string>>  $attributes  as WooCommerce hands them to its variation form
- * @return list<array{key: string, name: string, label: string, chosen: string, values: array<string, string>}>
+ * @return list<array{key: string, name: string, label: string, chosen: string, values: array<string, string>, descriptions: array<string, string>}>
  */
 function stiqon_product_option_groups(WC_Product $product, array $attributes): array
 {
@@ -535,10 +593,119 @@ function stiqon_product_option_groups(WC_Product $product, array $attributes): a
             }
         }
 
-        $groups[] = ['key' => $key, 'name' => $name, 'label' => wc_attribute_label($attribute, $product), 'chosen' => $selected, 'values' => $values];
+        $descriptions = [];
+
+        if (taxonomy_exists($attribute)) {
+            foreach (array_keys($values) as $value) {
+                $term = get_term_by('slug', (string) $value, $attribute);
+                $text = $term instanceof WP_Term ? trim(wp_strip_all_tags($term->description)) : '';
+
+                if ($text !== '') {
+                    $descriptions[(string) $value] = $text;
+                }
+            }
+        }
+
+        $groups[] = ['key' => $key, 'name' => $name, 'label' => wc_attribute_label($attribute, $product), 'chosen' => $selected, 'values' => $values, 'descriptions' => $descriptions];
     }
 
     return $groups;
+}
+
+/**
+ * How an option is offered on the product page, after Canva's print dialogue:
+ *
+ *   seen      the option the drawing shows (a sticker's material): a card per
+ *             value with its sentence and a small drawing
+ *   quantity  the number of pieces: a row per value with what it costs
+ *   cards     up to four values (sizes, papers): two cards side by side
+ *   pills     more values than that (colours, textile sizes): pills
+ *
+ * @param  array{key: string, name: string, values: array<string, string>}  $group
+ */
+function stiqon_option_style(array $group, ?string $seen): string
+{
+    if ($seen !== null && $group['name'] === $seen) {
+        return 'seen';
+    }
+
+    if ($group['key'] === (string) apply_filters('stiqon_quantity_attribute', 'pa_auflage')) {
+        return 'quantity';
+    }
+
+    return count($group['values']) <= 4 ? 'cards' : 'pills';
+}
+
+/**
+ * What every combination of a product's options costs, as displayed: a list
+ * of [attribute_pa_… => value, price]. An empty value stands for "any".
+ *
+ * WooCommerce writes its variations into the form only up to a threshold (30)
+ * and asks the server for the rest; the rows of the quantity need the prices of
+ * all of them. This list is small – the options and a number per variation.
+ *
+ * @return list<array{0: array<string, string>, 1: float}>
+ */
+function stiqon_variation_prices(WC_Product $product): array
+{
+    if (! $product instanceof WC_Product_Variable) {
+        return [];
+    }
+
+    $prices = [];
+
+    foreach ($product->get_children() as $id) {
+        $variation = wc_get_product($id);
+
+        if (! $variation instanceof WC_Product_Variation || ! $variation->is_purchasable() || ! $variation->variation_is_visible() || $variation->get_price() === '') {
+            continue;
+        }
+
+        $prices[] = [array_map('strval', $variation->get_variation_attributes()), round((float) wc_get_price_to_display($variation), wc_get_price_decimals())];
+    }
+
+    return $prices;
+}
+
+/**
+ * What each value of one option costs together with the rest of the choice:
+ * value => price as displayed. A value no combination fits has none.
+ *
+ * @param  list<array{0: array<string, string>, 1: float}>  $prices  see stiqon_variation_prices()
+ * @param  array<string, string>  $chosen  attribute_pa_… => value, the whole choice
+ * @param  list<string>  $values
+ * @return array<string, float>
+ */
+function stiqon_option_prices(array $prices, array $chosen, string $name, array $values): array
+{
+    $found = [];
+
+    foreach ($values as $value) {
+        $wanted = [$name => $value] + $chosen;
+
+        foreach ($prices as [$attributes, $price]) {
+            foreach ($attributes as $attribute => $set) {
+                if ($set !== '' && isset($wanted[$attribute]) && $set !== $wanted[$attribute]) {
+                    continue 2;
+                }
+            }
+
+            $found[$value] = $price;
+
+            break;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * The number of pieces a value of the quantity stands for – "250" for
+ * "250 Stück" – or null where its slug is not a plain number.
+ */
+function stiqon_option_pieces(string $value): ?int
+{
+    return preg_match('/^[1-9][0-9]*$/', $value) === 1 ? (int) $value : null;
 }
 
 /**

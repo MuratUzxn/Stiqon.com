@@ -2,7 +2,9 @@
 /**
  * The product page: the product drawn large on a grey surface and, beside it,
  * what WooCommerce and its extensions say about it – title, price, options,
- * the button. Laid out after mobbin.com's pages of product configurators.
+ * the button. Laid out after Canva's print dialogue (found on Mobbin, "Print
+ * with Canva"): a wide stage with arrows and small drawings below it, and a
+ * narrow column that ends in the sum and one wide button.
  *
  * Replaces WooCommerce's template of the same name. Every hook of the original
  * is fired, in the original order; what is hooked where is arranged in
@@ -24,7 +26,7 @@ if (post_password_required()) {
 }
 ?>
 <div id="product-<?php the_ID(); ?>" <?php wc_product_class('', $product); ?> x-data="productOptions">
-    <div class="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-12">
         <div>
             <?php do_action('woocommerce_before_single_product_summary'); ?>
         </div>

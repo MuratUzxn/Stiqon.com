@@ -48,7 +48,8 @@ foreach ($assortment['attributes'] as $slug => [$label, $terms]) {
 
     foreach ($terms as $termSlug => $name) {
         $term = get_term_by('slug', (string) $termSlug, $taxonomy);
-        $result = $term ? wp_update_term($term->term_id, $taxonomy, ['name' => $name]) : wp_insert_term($name, $taxonomy, ['slug' => (string) $termSlug]);
+        $fields = ['name' => $name, 'description' => $assortment['descriptions'][$slug][$termSlug] ?? ''];
+        $result = $term ? wp_update_term($term->term_id, $taxonomy, $fields) : wp_insert_term($name, $taxonomy, ['slug' => (string) $termSlug] + $fields);
 
         if (is_wp_error($result)) {
             WP_CLI::error("Option {$name}: ".$result->get_error_message());
