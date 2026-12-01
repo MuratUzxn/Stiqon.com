@@ -1038,6 +1038,48 @@ test.describe('areas whose page is not published', () => {
         }
     });
 
+    test('a product leads to the first of its areas whose page is published, or to none', async ({ page, isMobile }) => {
+        const poster = cli('post', 'list', '--post_type=product', '--name=plakate', '--field=ID');
+        const path = page.getByRole('navigation', { name: 'Pfad' });
+        // The row on a wide screen, the menu on a phone: both mark the area the path names.
+        const marked = () => page.locator(isMobile ? 'header details nav li a[aria-current]' : 'header nav[aria-label="Bereiche"] a[aria-current]');
+        // The product's own address ends in /plakate/ too: only a link to the area's page counts.
+        const toArea = () => page.locator('a').evaluateAll((links) => links.filter((link) => new URL(link.href).pathname === '/plakate/').length);
+
+        pages(['plakate'], 'draft');
+
+        try {
+            await page.goto('/produkt/plakate/');
+            await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plakate');
+            await expect(path.getByRole('link')).toHaveText(['Start']);
+            await expect(marked()).toHaveCount(0);
+            await expect(page.getByRole('heading', { name: 'Weitere Plakate' })).toHaveCount(0);
+            expect(await toArea()).toBe(0);
+
+            // Filed under the flyers as well, it belongs to them while the posters' page is away: path, mark and "Weitere …" agree.
+            cli('post', 'term', 'add', poster, 'product_cat', 'flyer', '--by=slug');
+
+            try {
+                await page.goto('/produkt/plakate/');
+                await expect(path.getByRole('link')).toHaveText(['Start', 'Flyer']);
+                await expect(marked()).toHaveText(['Flyer']);
+                await expect(marked()).toHaveAttribute('aria-current', 'true');
+                await expect(page.getByRole('heading', { name: 'Weitere Flyer' })).toBeVisible();
+                expect(await toArea()).toBe(0);
+            } finally {
+                cli('post', 'term', 'remove', poster, 'product_cat', 'flyer', '--by=slug');
+                // The search's entries name a product's area; none was built with the flyers' in between.
+                cli('transient', 'delete', 'stiqon_search_index');
+            }
+        } finally {
+            pages(['plakate'], 'publish');
+        }
+
+        // Published again, the posters' page is the product's area once more.
+        await page.goto('/produkt/plakate/');
+        await expect(path.getByRole('link')).toHaveText(['Start', 'Plakate']);
+    });
+
     test('none published: no empty navigation of areas', async ({ page }) => {
         pages(slugs, 'draft');
 

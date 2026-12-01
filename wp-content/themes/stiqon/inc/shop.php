@@ -287,7 +287,10 @@ add_action('template_redirect', function (): void {
 
 /**
  * The area a product belongs to: the first of its categories that the theme
- * has an area page for.
+ * has an area page for, and whose page is published. An area whose page is a
+ * draft is not shown in the navigation (stiqon_areas()); its products name the
+ * next area they belong to, or none, rather than a link that leads nowhere –
+ * so the path, the header's mark and "Weitere …" agree.
  *
  * @return array{slug: string, label: string, url: string}|null
  */
@@ -300,7 +303,7 @@ function stiqon_product_area(WC_Product $product): ?array
     foreach (stiqon_required_pages() as $slug => $label) {
         $category = get_term_by('slug', $slug, 'product_cat');
 
-        if ($category instanceof WP_Term && in_array($category->term_id, $categories, true)) {
+        if ($category instanceof WP_Term && in_array($category->term_id, $categories, true) && stiqon_page_published($slug)) {
             return ['slug' => $slug, 'label' => $label, 'url' => stiqon_page_url($slug)];
         }
     }
