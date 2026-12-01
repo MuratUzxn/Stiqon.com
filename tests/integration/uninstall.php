@@ -16,7 +16,17 @@ $expect = static function (bool $holds, string $problem) use (&$problems): void 
 };
 
 $own = ['stiqon_shop_defaults_applied', 'stiqon_shop_rules', 'stiqon_shop_design_rules', 'stiqon_shop_design_media'];
-$kept = array_combine($own, array_map(static fn (string $option): mixed => get_option($option, null), $own));
+
+// Each setting with its value and whether WordPress loads it with every request: three
+// of them are read on every request, and the plugin writes them to be loaded along.
+$stored = static function () use ($own): array {
+    global $wpdb;
+
+    $rows = $wpdb->get_results($wpdb->prepare("SELECT option_name, option_value, autoload FROM {$wpdb->options} WHERE option_name IN (".implode(', ', array_fill(0, count($own), '%s')).')', ...$own), ARRAY_A);
+
+    return array_column($rows, null, 'option_name');
+};
+$kept = $stored();
 $brake = 'stiqon_login_'.wp_hash('uninstall check '.wp_generate_password(8, false, false));
 
 set_transient('stiqon_search_index', ['probe'], 600);
@@ -52,12 +62,13 @@ $expect((int) wp_count_posts('stiqon_design')->publish === $shop['designs'], 'De
 $expect((int) wp_count_terms(['taxonomy' => 'stiqon_design_medium', 'hide_empty' => false]) === $shop['media'], 'Deleting the plugin removes the media of the designs.');
 $expect(get_option('woocommerce_store_city') === $shop['city'] && get_option('show_avatars') === $shop['privacy'], 'Deleting the plugin changes the shop\'s settings.');
 
-// Back as it was.
-foreach ($kept as $option => $value) {
-    if ($value !== null) {
-        update_option($option, $value, false);
-    }
+// Back as it was – loaded along with every request, or not, as before.
+foreach ($kept as $option => $row) {
+    update_option($option, maybe_unserialize($row['option_value']), $row['autoload']);
 }
+
+$autoload = static fn (array $rows): string => (string) wp_json_encode(array_map(static fn (array $row): string => $row['autoload'], $rows));
+$expect($stored() == $kept, 'The plugin\'s settings are not back as they were, with their values and autoload '.$autoload($kept).': '.$autoload($stored()).'.');
 
 delete_transient('stiqon_loginless_probe');
 
