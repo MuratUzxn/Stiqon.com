@@ -127,6 +127,24 @@ $imageless = $kept('beispiel-kaffeepause');
 $expect($unreleased !== null && $unreleased->post_status === 'publish' && has_post_thumbnail($unreleased) && ! Designs::isShown($unreleased->ID), 'There is no published design with its picture that waits for its release.');
 $expect($imageless !== null && $imageless->post_status === 'publish' && get_post_meta($imageless->ID, Designs::RELEASED, true) !== '' && ! has_post_thumbnail($imageless) && ! Designs::isShown($imageless->ID), 'There is no released design that waits for its picture.');
 
+// Any other list of designs alone – a feed of the type, /?post_type[]=stiqon_design – holds the
+// shown ones only (Designs::listed()). Feeds are closed (Security\Hardening), so no page shows
+// such a list: here it is the main query of a request. Asked for numbers only, WordPress hands
+// the list over as its query found it, before Designs::onlyShown() could take anything out.
+$main = $GLOBALS['wp_the_query'];
+$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = new WP_Query();
+
+try {
+    $listed = $GLOBALS['wp_query']->query(['post_type' => [Designs::TYPE], 'posts_per_page' => -1, 'fields' => 'ids']);
+    $expected = Designs::shownIds();
+
+    sort($listed);
+    sort($expected);
+    $expect($listed === $expected, 'A list of the type alone holds more than the shown designs: '.implode(', ', $listed).'.');
+} finally {
+    $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = $main;
+}
+
 // A visitor finds nothing of a design that is not shown – in no state – nor of its pictures: the
 // preview, also one chosen from the media library, which WordPress counts as published wherever
 // it is used, and what was uploaded for it. A picture a shown design uses is out there already.

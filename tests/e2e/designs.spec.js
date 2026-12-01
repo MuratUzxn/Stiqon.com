@@ -1184,7 +1184,7 @@ test.describe('designs the shop does not show', () => {
 
             // No other way of WordPress' names it either: not by its number – no redirect
             // to its address –, not as an embed, not as a trackback, which WordPress would
-            // forward to the address of the post at the end of its own, not in a feed of the type.
+            // forward to the address of the post at the end of its own.
             for (const path of [`/?p=${id}`, `/?p=${id}&post_type=stiqon_design`, `/?p=${id}&embed=true`, `/design/${name}/embed/`, `/design/${name.slice(0, -3)}/`, `/design/?tb=1&z=/${id}`, `/?tb=1&z=/${id}`, `/wp-trackback.php?z=/${id}`]) {
                 const response = await page.request.get(path, { maxRedirects: 0 });
 
@@ -1193,9 +1193,12 @@ test.describe('designs the shop does not show', () => {
                 expect(await response.text(), path).not.toContain(title);
             }
 
+            // Feeds of the type are pages that are not there: the shop closes every feed
+            // (Security\Hardening).
             for (const feed of ['/?post_type=stiqon_design&feed=rss2', '/?post_type[]=stiqon_design&feed=atom']) {
                 const response = await page.request.get(feed);
 
+                expect(response.status(), feed).toBe(404);
                 expect(await response.text(), feed).not.toContain(title);
             }
 
