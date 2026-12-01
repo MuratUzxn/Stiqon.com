@@ -45,7 +45,8 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
 
 <?php // How tall the header is on a phone – the bar (h-18) and the register row below it (-mt-2 h-12): 4.5 + 3 − 0.5 rem. ?>
 <?php // The menu's panel opens below both and takes the rest of the window; change the three together. ?>
-<header class="relative z-40 bg-paper [--phone-header:7rem]">
+<?php // Logged in, WordPress' own bar stands above the header: on a phone 46 px, which the panel leaves to it as well. ?>
+<header class="relative z-40 bg-paper [--phone-header:7rem] in-[.admin-bar]:[--phone-header:calc(7rem+46px)]">
     <div class="wrap flex h-18 items-center gap-3 lg:h-23 lg:gap-6">
         <a href="<?php echo esc_url(home_url('/')); ?>" class="shrink-0 rounded-sm" aria-label="Stiqon – zur Startseite">
             <?php echo stiqon_logo(['class' => 'h-8 w-auto']); ?>

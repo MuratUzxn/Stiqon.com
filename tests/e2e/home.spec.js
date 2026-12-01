@@ -1,4 +1,4 @@
-import { test, expect, accessibilityViolations } from './fixtures.js';
+import { test, expect, accessibilityViolations, logInAsAdministrator } from './fixtures.js';
 
 // The areas of the shop in the order of the navigation (stiqon_area_definitions() in the theme).
 const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Broschüren', 'Plakate', 'Kalender', 'Werbetechnik', 'Verpackungen', 'Textilien', 'Werbeartikel'];
@@ -320,12 +320,23 @@ test.describe('mobile navigation', () => {
 
     // A small phone, and a phone held sideways: the menu is taller than the window below the header,
     // and scrolls inside. Its end must be inside the window, or the last entries cannot be reached.
-    for (const [width, height] of [[360, 640], [740, 360]]) {
-        test(`reaches its last entry in a window of ${width}x${height}`, async ({ page, isMobile }) => {
+    // Logged in, WordPress' bar stands above the header and takes another 46 px of the window.
+    for (const [width, height, loggedIn] of [[360, 640, false], [740, 360, false], [360, 640, true]]) {
+        test(`reaches its last entry in a window of ${width}x${height}${loggedIn ? ', logged in' : ''}`, async ({ page, isMobile }) => {
             test.skip(!isMobile, 'The menu only exists on small screens.');
 
             await page.setViewportSize({ width, height });
+
+            if (loggedIn) {
+                await logInAsAdministrator(page);
+            }
+
             await page.goto('/');
+
+            if (loggedIn) {
+                await expect(page.locator('#wpadminbar')).toBeVisible();
+            }
+
             await page.locator('header summary').click();
 
             const panel = page.locator('header details > div');
