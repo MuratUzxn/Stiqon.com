@@ -376,6 +376,18 @@ das für die Startseite fest).
   Oberfläche. Größen, Stärken und Farben sind dort gemessen. Abweichungen: Instrument Sans statt
   der kostenpflichtigen Schrift des Vorbilds, und ein etwas dunkleres Grau für Nebentexte, damit
   der Kontrast auch auf grauen Flächen reicht.
+- Die Produktseite folgt im Aufbau dem Druckdialog von Canva (auf Mobbin: „Print with Canva“,
+  gefunden über den Mobbin-Connector), in den Farben und Formen dieses Shops: links die große
+  Zeichnung mit Pfeilen und kleinen Ansichten darunter, rechts eine schmale Spalte. Wie eine
+  Option erscheint, entscheidet `stiqon_option_style()`: die Option, die die Zeichnung zeigt
+  (Material, Papier), als Karten mit Satz und kleiner Zeichnung; die Auflage als Zeilen mit Preis
+  und Stückpreis; bis zu vier Werte als zwei Karten nebeneinander; mehr als Pills. Die Sätze auf
+  den Karten sind die Beschreibungen der Merkmal-Werte (Produkte → Merkmale → Werte). Unter den
+  Optionen stehen Summe und Button – auf dem Handy bleiben sie unten im Bild, solange die Optionen
+  zu sehen sind –, darunter Beschreibung und „Versand und Zahlung“ zum Aufklappen. Die Preise der
+  Auflage-Zeilen kommen aus einer kleinen Preistabelle im Formular (`stiqon_variation_prices()`),
+  weil WooCommerce ab 30 Varianten keine mehr in die Seite schreibt. Trennlinien zwischen den
+  aufklappbaren Zeilen und der Ring um die gewählte Karte sind die einzigen Linien der Seite.
 - Farben, Schrift, Radien und Typo-Stile stehen als Tokens in
   `wp-content/themes/stiqon/assets/src/css/app.css`. Schriften sind gebündelt; weder der Build noch
   der Browser fragt ein Schrift-CDN.

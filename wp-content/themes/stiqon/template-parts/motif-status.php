@@ -4,15 +4,18 @@
  *
  * On a product page with two columns the bar keeps to the column of the
  * drawing. In the middle of the screen it would sit on the button that puts
- * the product into the cart.
+ * the product into the cart. On a phone that button stays at the bottom of
+ * the screen while the options are in view (variation-add-to-cart-button.php);
+ * there the bar keeps above it.
  */
 
 defined('ABSPATH') || exit;
 
 $beside = function_exists('is_product') && is_product();
 ?>
-<div x-data="motifStatus" data-needs-script class="pointer-events-none fixed inset-x-0 bottom-5 z-50">
-<div class="<?php echo esc_attr(stiqon_classes(['wrap', 'lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14' => $beside])); ?>" data-motif-bar>
+<div x-data="motifStatus" data-needs-script class="<?php echo esc_attr(stiqon_classes(['pointer-events-none fixed inset-x-0 bottom-5 z-50', 'max-lg:bottom-[9.5rem]' => $beside])); ?>">
+<?php // The same columns as the product page (woocommerce/content-single-product.php). ?>
+<div class="<?php echo esc_attr(stiqon_classes(['wrap', 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-12' => $beside])); ?>" data-motif-bar>
 <div class="flex flex-col items-center gap-2">
     <?php
     // What happened, for screen readers. Both regions are part of the page from the
