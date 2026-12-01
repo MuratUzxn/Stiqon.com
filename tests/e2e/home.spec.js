@@ -420,6 +420,32 @@ test.describe('mobile navigation', () => {
     });
 });
 
+test.describe('the path of an area page', () => {
+    test('leads home, with room for a finger around its small word', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Phone width.');
+
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.goto('/sticker/');
+
+        const path = page.getByRole('navigation', { name: 'Pfad' });
+        const start = path.getByRole('link', { name: 'Start' });
+        const box = await start.boundingBox();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+
+        // The line keeps its size …
+        expect((await path.boundingBox()).height).toBeLessThan(24);
+
+        // … and a tap 13 px above or below the word, or 5 px beside it, still lands on the link: 44 px for a finger.
+        for (const [px, py] of [[x, y - 13], [x, y + 13], [box.x - 4, y], [box.x + box.width + 4, y]]) {
+            expect(await page.evaluate(([left, top]) => document.elementFromPoint(left, top)?.closest('a')?.textContent, [px, py]), `${px}, ${py}`).toBe('Start');
+        }
+
+        await start.click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
+    });
+});
+
 test.describe('the assortment', () => {
     test('every area has a tile that leads there – with a picture where Stiqon sent one; anything else is an enquiry', async ({ page }) => {
         await page.goto('/');
