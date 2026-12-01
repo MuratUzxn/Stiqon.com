@@ -43,9 +43,9 @@ const pages = {
     // what its cart and checkout run on: jQuery (30 kB), the script behind the
     // select fields (21 kB), its own scripts and Germanized's. The classic pages,
     // that is – the ones built from blocks weighed 1,5 MB each.
-    // The shop's stylesheet grew by 0.4 kB with the pass over the buying pages: the empty cart as a
-    // statement with the areas below it, the bank details as one card, the two ways into the account
-    // as cards, a larger drawing in the cart's rows. 17.7 kB of stylesheets measured here.
+    // The theme's two stylesheets grew by 0.3 kB with the pass over the buying pages: the empty cart
+    // as a statement with the areas below it, the bank details as one card, the two ways into the
+    // account as cards, a larger drawing in the cart's rows. 17.7 kB of stylesheets measured here.
     '/warenkorb/': { withCart: true, document: 10.5, total: 222, elements: 330, stylesheet: 18, script: 96, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
