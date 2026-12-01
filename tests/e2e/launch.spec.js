@@ -1,4 +1,4 @@
-import { test, expect, cli, logInAsAdministrator } from './fixtures.js';
+import { test, expect, cli, logInAsAdministrator, siteSettings } from './fixtures.js';
 
 /**
  * Administration → Stiqon → Go-Live-Prüfung: what has to be in place before the
@@ -109,4 +109,90 @@ test.describe('the note on personal data', () => {
         await expect(page.locator('.form-row #legal')).toHaveCount(1);
         await expect(page.locator('.form-row .woocommerce-privacy-policy-text')).toHaveCount(0);
     });
+
+    test('without Germanized\'s checkbox for the terms, the note stands right before the order button', async ({ page }) => {
+        await withTermsCheckbox({ is_enabled: 'no' }, async () => {
+            await page.goto('/produkt/runde-sticker/');
+            await page.getByRole('button', { name: 'In den Warenkorb' }).click();
+            await expect(page.getByText('wurde Ihrem Warenkorb hinzugefügt')).toBeVisible();
+
+            let refreshed = page.waitForResponse((response) => response.url().includes('wc-ajax=update_order_review'));
+
+            await page.goto('/kasse/');
+            await refreshed;
+            await expect(page.locator('.blockUI')).toHaveCount(0);
+
+            const note = page.locator('form.checkout .woocommerce-privacy-policy-text');
+
+            await expect(page.locator('#legal')).toHaveCount(0);
+            await expect(note).toHaveCount(1);
+            await expect(note.getByRole('link', { name: 'Datenschutzerklärung' })).toHaveAttribute('href', /\/datenschutz\/$/);
+            await expect(page.locator('.woocommerce-privacy-policy-text + #place_order')).toHaveCount(1);
+
+            // WooCommerce fetches the order's parts anew whenever the address changes – still one note.
+            refreshed = page.waitForResponse((response) => response.url().includes('wc-ajax=update_order_review'));
+            await page.evaluate(() => window.jQuery(document.body).trigger('update_checkout'));
+            await refreshed;
+            await expect(page.locator('.blockUI')).toHaveCount(0);
+            await expect(note).toHaveCount(1);
+        });
+    });
+
+    test('the page for paying an order later says it too, with or without the checkbox for the terms', async ({ page }) => {
+        const { ADMIN_USER } = siteSettings();
+        const [order, url] = cli('eval', `
+            $product = wc_get_product(get_page_by_path('runde-sticker', OBJECT, 'product')->ID);
+            $order = wc_create_order(['customer_id' => get_user_by('login', '${ADMIN_USER}')->ID, 'status' => 'pending']);
+            $order->add_product(wc_get_product($product->get_children()[0]), 1);
+            $order->set_billing_email('bezahlen@example.com');
+            $order->calculate_totals();
+            echo $order->get_id(), ' ', $order->get_checkout_payment_url();
+        `).split(' ');
+
+        try {
+            await logInAsAdministrator(page);
+
+            const note = page.locator('#order_review .woocommerce-privacy-policy-text');
+
+            await page.goto(url);
+            await expect(page.locator('#order_review #place_order')).toBeVisible();
+            await expect(note).toHaveCount(1);
+            await expect(note).toContainText('personenbezogenen Daten');
+
+            // The owner may leave the terms out of this page (Germanized → Checkboxen → „Allgemein“ → Orte).
+            await withTermsCheckbox({ locations: ['checkout'] }, async () => {
+                await page.goto(url);
+                await expect(page.locator('#order_review #place_order')).toBeVisible();
+                await expect(page.locator('#order_review #legal')).toHaveCount(0);
+                await expect(note).toHaveCount(1);
+            });
+        } finally {
+            cli('eval', `wc_get_order(${Number(order)})?->delete(true);`);
+        }
+    });
 });
+
+/**
+ * Runs `use` with Germanized's checkbox for the terms changed as given, and puts its
+ * settings back afterwards – whatever happens.
+ */
+async function withTermsCheckbox(change, use) {
+    const option = 'woocommerce_gzd_legal_checkboxes_settings';
+    const saved = cli('eval', `echo base64_encode(serialize(get_option('${option}', null)));`);
+    const encoded = Buffer.from(JSON.stringify(change)).toString('base64');
+
+    cli('eval', `
+        $settings = (array) get_option('${option}', []);
+        $settings['terms'] = array_merge((array) ($settings['terms'] ?? []), json_decode(base64_decode('${encoded}'), true));
+        update_option('${option}', $settings, false);
+    `);
+
+    try {
+        await use();
+    } finally {
+        cli('eval', `
+            $saved = unserialize(base64_decode('${saved}'), ['allowed_classes' => false]);
+            $saved === null ? delete_option('${option}') : update_option('${option}', $saved, false);
+        `);
+    }
+}

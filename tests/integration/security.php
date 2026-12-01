@@ -90,6 +90,19 @@ if (TwoFactorRequired::available()) {
     Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
     $expect(count($sessions->get_all()) === 1, 'Adding a second method ends sessions that went through the first.');
 
+    // Losing one of two methods changes nothing about the sessions; losing the last one – another
+    // administrator resets it after a phone went missing – ends every session: the phone's too.
+    Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Email');
+    $expect(count($sessions->get_all()) === 1, 'Switching off one of two methods ends the account\'s sessions.');
+    Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $expect($sessions->get_all() === [], 'Sessions stay valid after the account lost its last second factor: '.count($sessions->get_all()).' left.');
+
+    // The same where the methods are deleted outright, as "wp two-factor disable" ends.
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    delete_user_meta($staff->ID, Two_Factor_Core::ENABLED_PROVIDERS_USER_META_KEY);
+    $expect($sessions->get_all() === [], 'Sessions stay valid after the account\'s methods were deleted.');
+
     // The local site's own administrator alone logs in without one (tools/dev/mu-plugins/stiqon-dev-login.php).
     $exempt = get_users(['meta_key' => 'stiqon_dev_without_second_factor', 'fields' => 'all']);
 
@@ -238,18 +251,64 @@ for ($attempt = 1; $attempt <= Attempts::PER_ADDRESS; $attempt++) {
 $names[] = $fresh = 'neu-'.strtolower(wp_generate_password(8, false, false));
 $expect($locked(wp_authenticate($fresh, 'falsch')), 'After '.Attempts::PER_ADDRESS.' failed logins from one address, a new name from there is not locked.');
 
-// One name however it is written: capitals, an invisible character, full-width letters – the
-// database finds the same account under each, so each must count against it.
+// One name however it is written: every spelling under which the database finds the same account
+// must count against it – capitals, invisible characters, full-width letters, other digits, and
+// the name written in combining Latin letters (U+0363–U+036F), which the collation reads as the
+// plain letters. The account's login is made of exactly the letters those exist for.
 $from($addresses[4]);
-[$spelled, $spelledPassword] = $account('customer');
-$fullWidth = static fn (string $text): string => implode('', array_map(static fn (string $character): string => ord($character) >= 0x21 && ord($character) <= 0x7E ? mb_chr(ord($character) + 0xFEE0, 'UTF-8') : $character, str_split($text)));
-$spellings = [$spelled->user_login, strtoupper($spelled->user_login), "\u{200B}".$spelled->user_login, $fullWidth($spelled->user_login), ' '.$spelled->user_login."\u{00AD}"];
+$combining = ['a' => "\u{0363}", 'e' => "\u{0364}", 'i' => "\u{0365}", 'o' => "\u{0366}", 'u' => "\u{0367}", 'c' => "\u{0368}", 'd' => "\u{0369}", 'h' => "\u{036A}", 'm' => "\u{036B}", 'r' => "\u{036C}", 't' => "\u{036D}", 'v' => "\u{036E}", 'x' => "\u{036F}"];
+$letters = array_keys($combining);
+$login = implode('', array_map(static fn (): string => $letters[random_int(0, count($letters) - 1)], range(1, 12)));
+$spelledPassword = wp_generate_password(24, false, false);
+$spelledId = wp_insert_user(['user_login' => $login, 'user_pass' => $spelledPassword, 'user_email' => $login.'@example.com', 'role' => 'customer']);
 
-foreach (array_slice($spellings, 0, Attempts::PER_NAME) as $spelling) {
-    wp_authenticate($spelling, 'falsch');
+if (is_wp_error($spelledId)) {
+    WP_CLI::error('Could not create the account for the spellings: '.$spelledId->get_error_message());
 }
 
-$expect($locked(wp_authenticate($spelled->user_login, $spelledPassword)), 'Writing a name differently each time gets past the brake.');
+$accounts[] = $spelledId;
+$fullWidth = static fn (string $text): string => implode('', array_map(static fn (string $character): string => ord($character) >= 0x21 && ord($character) <= 0x7E ? mb_chr(ord($character) + 0xFEE0, 'UTF-8') : $character, str_split($text)));
+$spellings = [strtr($login, $combining), strtoupper($login), "\u{200B}".$login, $fullWidth($login), ucfirst($login)];
+
+foreach ($spellings as $attempt => $spelling) {
+    // Each of them a way into the account – or the check would prove nothing about it.
+    $expect(get_user_by('login', sanitize_user($spelling))?->ID === $spelledId, 'The database does not find the account under spelling '.($attempt + 1).': '.bin2hex($spelling).'.');
+    $expect($failed(wp_authenticate($spelling, 'falsch')), 'Spelling '.($attempt + 1).' of a name is not answered as a failed login.');
+}
+
+$expect($locked(wp_authenticate($login, $spelledPassword)), 'Writing a name differently each time gets past the brake.');
+
+// Digits the database reads as the same digits: Arabic-Indic, Devanagari, full-width.
+$names[] = $digits = 'ziffer-'.strtolower(wp_generate_password(6, false, false)).'-12';
+
+foreach (['-12', "-\u{0661}\u{0662}", "-\u{0967}\u{0968}", "-\u{FF11}\u{FF12}", "-1\u{06F2}"] as $ending) {
+    wp_authenticate(substr($digits, 0, -3).$ending, 'falsch');
+}
+
+$expect($locked(wp_authenticate($digits, 'falsch')), 'Writing the digits of a name in another script gets past the brake.');
+
+// Spaces at the end that the database fills away – a no-break space, an ideographic space and the
+// others that weigh like a space – make no new name either.
+[$padded, $paddedPassword] = $account('customer');
+$names[] = $padded->user_login;
+
+foreach (["\u{00A0}", "\u{3000}", "\u{2002}\u{00A0}", "\u{202F}", "\u{205F}\u{3000}"] as $attempt => $end) {
+    $expect(get_user_by('login', sanitize_user($padded->user_login.$end))?->ID === $padded->ID, 'The database does not find the account with space '.($attempt + 1).' at the end of its name: '.bin2hex($end).'.');
+    $expect($failed(wp_authenticate($padded->user_login.$end, 'falsch')), 'A name with space '.($attempt + 1).' at its end is not answered as a failed login.');
+}
+
+$expect($locked(wp_authenticate($padded->user_login, $paddedPassword)), 'Spaces at the end of a name get past the brake.');
+$expect($locked(wp_authenticate($padded->user_login."\u{00A0}", $paddedPassword)), 'A locked name gets in with a no-break space at its end.');
+
+// A name of nothing but what the database ignores is still a name – not a free pass.
+$from($addresses[2]);
+
+for ($attempt = 1; $attempt <= Attempts::PER_NAME; $attempt++) {
+    wp_authenticate(str_repeat("\u{200B}", $attempt), 'falsch');
+}
+
+$expect($locked(wp_authenticate("\u{2060}", 'falsch')), 'Names of nothing but invisible characters get past the brake.');
+$from($addresses[4]);
 
 // A refused login is refused before the password is checked: it costs nothing, and how long it
 // takes does not tell whether the account exists. WordPress checks passwords again afterwards.
@@ -261,13 +320,26 @@ $counter = static function (mixed $check) use (&$checked): mixed {
 };
 
 add_filter('check_password', $counter);
-wp_authenticate($spelled->user_login, $spelledPassword);
+wp_authenticate($login, $spelledPassword);
 $expect($checked === 0, 'A locked login still has its password checked.');
 $from($addresses[2]);
-wp_authenticate($spelled->user_login, $spelledPassword);
+wp_authenticate($login, $spelledPassword);
 $expect($checked === 1, 'After a refused login, the next login does not have its password checked.');
 remove_filter('check_password', $counter);
 $expect(has_filter('authenticate', 'wp_authenticate_username_password') === 20 && has_filter('authenticate', 'wp_authenticate_email_password') === 20, 'After a refused login WordPress\' password checks are not back in place.');
+
+// A login with an empty password is no failed login to WordPress and nothing to count – but the
+// lock of the connection must not stay with it for the rest of the page.
+$connectionLock = static function (): ?string {
+    global $wpdb;
+
+    return $wpdb->get_var($wpdb->prepare('SELECT IS_USED_LOCK(%s)', 'stiqon_login_'.wp_hash('connection '.LoginThrottle::address())));
+};
+
+$from($addresses[3]);
+wp_authenticate('leer-'.strtolower(wp_generate_password(6, false, false)), '');
+$expect($connectionLock() === null, 'A login with an empty password keeps the lock of the connection.');
+$from($addresses[4]);
 
 // The count is kept under a lock of the database, taken before the password is checked: logins
 // from one connection sent all at once are checked one after the other.
@@ -301,6 +373,89 @@ $from(sprintf('2001:db8:%x:2::1', $base));
 $expect($failed(wp_authenticate($six, 'falsch')), 'Another IPv6 network is locked along with the one that was tried.');
 $from('::ffff:'.$addresses[0]);
 $expect(LoginThrottle::address() === $addresses[0], 'An IPv4 address written as IPv6 is a connection of its own.');
+
+// With a second factor, a login is finished at the right code – not at the password. So the
+// password does not forgive the failures of the name, a locked name gets no code checked – at the
+// login and where Two Factor asks for the code again –, and the right code forgives. All of it as
+// Two Factor calls it: through its hooks, ahead of its own handlers.
+if (TwoFactorRequired::available()) {
+    $expect(has_action('login_form_validate_2fa', [LoginThrottle::class, 'refuseCode']) === 0 && has_action('login_form_validate_2fa', ['Two_Factor_Core', 'login_form_validate_2fa']) === 10, 'The brake does not look at a code before Two Factor checks it.');
+    $expect(has_action('login_form_revalidate_2fa', [LoginThrottle::class, 'refuseRevalidation']) === 0 && has_action('login_form_revalidate_2fa', ['Two_Factor_Core', 'login_form_revalidate_2fa']) === 10, 'The brake does not look at a code asked again before Two Factor checks it.');
+
+    $from($addresses[0]);
+    [$staffer, $stafferPassword] = $account('shop_manager');
+    $names[] = $staffer->user_login;
+    $names[] = $staffer->user_email;
+    $totp = Two_Factor_Totp::get_instance();
+    $totp->set_user_totp_key($staffer->ID, Two_Factor_Totp::generate_key());
+    Two_Factor_Core::enable_provider_for_user($staffer->ID, 'Two_Factor_Totp');
+
+    for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
+        wp_authenticate($staffer->user_login, 'falsch');
+    }
+
+    $expect(wp_authenticate($staffer->user_login, $stafferPassword) instanceof WP_User, 'The right password of an account with a second factor is refused before the limit.');
+    // As WordPress announces the login (wp_login) – where Two Factor's own handler shows the form for
+    // the code and ends the request, so not through the hook here.
+    LoginThrottle::forgive($staffer->user_login, $staffer);
+    // Two Factor turns codes away unchecked while they come too fast: no failure.
+    do_action('wp_login_failed', $staffer->user_login, new WP_Error('two_factor_too_fast', 'Zu schnell'));
+    $expect(wp_authenticate($staffer->user_login, $stafferPassword) instanceof WP_User, 'Two Factor\'s answer that codes come too fast counts as a failed login.');
+    // A wrong code is a failure: this one is the name's fifth.
+    do_action('wp_login_failed', $staffer->user_login, new WP_Error('invalid_code', 'Code'));
+    $expect($locked(wp_authenticate($staffer->user_login, $stafferPassword)), 'The right password forgives the failures of an account whose login is finished only with the code.');
+
+    // The code step itself, with Two Factor's own handlers out of the way (they end the request).
+    $refusedBy = static function (string $hook): ?string {
+        remove_action($hook, ['Two_Factor_Core', $hook]);
+
+        try {
+            do_action($hook);
+
+            return null;
+        } catch (RuntimeException $refusal) {
+            return $refusal->getMessage();
+        } finally {
+            add_action($hook, ['Two_Factor_Core', $hook]);
+        }
+    };
+    $dying = static fn (): Closure => static function (string $message): never {
+        throw new RuntimeException($message);
+    };
+    add_filter('wp_die_handler', $dying);
+    $_REQUEST['wp-auth-id'] = (string) $staffer->ID;
+
+    // Without the nonce of a login in progress, the brake says nothing – it would tell whose
+    // account a locked name is.
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request without a login nonce.');
+    $_REQUEST['wp-auth-nonce'] = 'erfunden';
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request with a nonce that was never handed out.');
+
+    $nonce = Two_Factor_Core::create_login_nonce($staffer->ID);
+    $_REQUEST['wp-auth-nonce'] = $nonce['key'];
+    $refusal = $refusedBy('login_form_validate_2fa');
+    $expect($refusal !== null && str_contains($refusal, 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is checked at the login: '.($refusal ?? 'not refused').'.');
+
+    wp_set_current_user($staffer->ID);
+    $refusal = $refusedBy('login_form_revalidate_2fa');
+    $expect($refusal !== null && str_contains($refusal, 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is checked where Two Factor asks for it again: '.($refusal ?? 'not refused').'.');
+
+    do_action('two_factor_user_authenticated', $staffer, $totp);
+    $expect($refusedBy('login_form_validate_2fa') === null && $refusedBy('login_form_revalidate_2fa') === null, 'After the right code the name is still locked.');
+
+    // Logged in with the e-mail address: the right code forgives the address too.
+    for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
+        wp_authenticate($staffer->user_email, 'falsch');
+    }
+
+    do_action('two_factor_user_revalidated', $staffer, $totp);
+    $expect($failed(wp_authenticate($staffer->user_email, 'falsch')) && wp_authenticate($staffer->user_email, $stafferPassword) instanceof WP_User, 'The right code does not forgive the failures of the e-mail address that was typed.');
+
+    Two_Factor_Core::delete_login_nonce($staffer->ID);
+    remove_filter('wp_die_handler', $dying);
+    unset($_REQUEST['wp-auth-id'], $_REQUEST['wp-auth-nonce']);
+    wp_set_current_user(0);
+}
 
 // --- Tidying up --------------------------------------------------------------------
 

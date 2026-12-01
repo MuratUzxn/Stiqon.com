@@ -27,6 +27,11 @@ use WP_User;
  * the backup codes can be made right away. Two Factor does both when a factor
  * is switched on in the profile form, but not when the authenticator app is
  * set up with its button "Bestätigen", the way everybody does it.
+ *
+ * The moment an account loses its last second factor – another administrator
+ * resets it after a phone went missing, or "wp two-factor disable" does –
+ * every session of it ends as well, but the one that removed it: a lost phone
+ * must not stay logged in and set up a factor of its own.
  */
 final class TwoFactorRequired
 {
@@ -49,8 +54,10 @@ final class TwoFactorRequired
 
         add_action('add_user_meta', [self::class, 'beforeAdding'], 10, 2);
         add_action('update_user_meta', [self::class, 'beforeUpdating'], 10, 3);
+        add_action('delete_user_meta', [self::class, 'beforeDeleting'], 10, 3);
         add_action('added_user_meta', [self::class, 'afterSaving'], 10, 4);
         add_action('updated_user_meta', [self::class, 'afterSaving'], 10, 4);
+        add_action('deleted_user_meta', [self::class, 'afterDeleting'], 10, 3);
     }
 
     public static function beforeAdding(mixed $userId, mixed $key): void
@@ -59,6 +66,11 @@ final class TwoFactorRequired
     }
 
     public static function beforeUpdating(mixed $metaId, mixed $userId, mixed $key): void
+    {
+        self::remember($userId, $key);
+    }
+
+    public static function beforeDeleting(mixed $metaIds, mixed $userId, mixed $key): void
     {
         self::remember($userId, $key);
     }
@@ -73,7 +85,8 @@ final class TwoFactorRequired
     /**
      * After an account's methods were saved: if it had none before and has one
      * now, its other sessions end, and the current one – if it is that account's –
-     * counts as having gone through the second factor.
+     * counts as having gone through the second factor. If it had one and has none
+     * now, its sessions end but the current one.
      */
     public static function afterSaving(mixed $metaId, mixed $userId, mixed $key, mixed $value): void
     {
@@ -82,11 +95,17 @@ final class TwoFactorRequired
         }
 
         $userId = (int) $userId;
-        $first = (self::$withoutFactor[$userId] ?? false) && ! self::none($value);
+        $before = self::$withoutFactor[$userId] ?? null;
 
         unset(self::$withoutFactor[$userId]);
 
-        if (! $first) {
+        if ($before === false && self::none($value)) {
+            self::endSessionsBut($userId);
+
+            return;
+        }
+
+        if ($before !== true || self::none($value)) {
             return;
         }
 
@@ -101,6 +120,35 @@ final class TwoFactorRequired
         if (self::available() && method_exists('Two_Factor_Core', 'update_current_user_session')) {
             \Two_Factor_Core::update_current_user_session(['two-factor-provider' => '', 'two-factor-login' => time()]);
         }
+    }
+
+    /** After an account's methods were deleted: if it had one, its sessions end but the current one. */
+    public static function afterDeleting(mixed $metaIds, mixed $userId, mixed $key): void
+    {
+        if ($key !== self::METHODS || ! is_numeric($userId)) {
+            return;
+        }
+
+        $userId = (int) $userId;
+        $before = self::$withoutFactor[$userId] ?? null;
+
+        unset(self::$withoutFactor[$userId]);
+
+        if ($before === false) {
+            self::endSessionsBut($userId);
+        }
+    }
+
+    /** Ends every session of an account but the one of the request, if that is the account's. */
+    private static function endSessionsBut(int $userId): void
+    {
+        if (get_current_user_id() === $userId) {
+            wp_destroy_other_sessions();
+
+            return;
+        }
+
+        \WP_Session_Tokens::get_instance($userId)->destroy_all();
     }
 
     /** Whether a stored list of methods names none. */
@@ -184,8 +232,9 @@ final class TwoFactorRequired
 
         echo '<div class="notice notice-warning stiqon-two-factor-notice"><p><strong>Bitte richten Sie zuerst die Zwei-Faktor-Anmeldung ein.</strong> ',
             'Wer den Shop verwaltet, meldet sich mit dem Passwort und einem zweiten Faktor an: am besten mit einer ',
-            'Authenticator-App auf dem Handy (etwa Google Authenticator, Microsoft Authenticator oder 2FAS), dazu mit ',
-            'Ersatzcodes für den Fall, dass das Handy fehlt. Bis dahin sind die übrigen Seiten der Verwaltung gesperrt.</p>',
+            'Authentifizierungs-App auf dem Handy (etwa Google Authenticator, Microsoft Authenticator oder 2FAS), dazu mit ',
+            'Wiederherstellungscodes für den Fall, dass das Handy fehlt – nach dem Erzeugen das Häkchen bei „Wiederherstellungscodes aktivieren“ ',
+            'setzen und „Profil aktualisieren“, sonst gelten sie nicht. Bis dahin sind die übrigen Seiten der Verwaltung gesperrt.</p>',
             '<p><a class="button button-primary" href="#two-factor-options">Jetzt einrichten</a></p></div>';
     }
 }

@@ -12,6 +12,7 @@ use Stiqon\Shop\Content\Designs;
 use Stiqon\Shop\Launch\Checks;
 use Stiqon\Shop\Launch\Page;
 use Stiqon\Shop\Launch\Texts;
+use Stiqon\Shop\Legal\PrivacyNotes;
 
 require_once ABSPATH.'wp-admin/includes/user.php';
 
@@ -56,6 +57,9 @@ foreach ($lacking as $id => $named) {
 }
 
 $expect($found['privacy']['ok'] ?? false, 'The privacy defaults of the plugin are reported as changed: '.($found['privacy']['detail'] ?? 'missing').'.');
+// A local site writes its error log to wp-content/debug.log (WP_DEBUG_LOG = true): on a server, anybody
+// could download it.
+$expect(str_contains($found['development']['detail'] ?? '', 'Fehlerprotokoll') && str_contains($found['development']['detail'] ?? '', 'wp-content/debug.log'), 'An error log inside the web directory is not named: '.($found['development']['detail'] ?? 'missing').'.');
 $expect(! Texts::canOpen(array_values($found)), 'A site full of examples could be opened.');
 $expect(has_action('admin_post_'.Page::OPEN, [Page::class, 'open']) !== false && has_action('admin_menu', [Page::class, 'menu']) !== false, 'The page or its button is not wired up.');
 
@@ -83,7 +87,7 @@ $expect($found['company']['ok'], 'Real company details are not accepted: '.$foun
 $expect($found['bank-details']['ok'], 'A real bank account is not accepted: '.$found['bank-details']['detail']);
 $expect($found['search-engines']['ok'], 'Allowing search engines does not count.');
 
-$set('woocommerce_store_city', 'Musterstadt');
+$set('woocommerce_store_city', 'Beispielstadt');
 $set('woocommerce_bacs_accounts', [['account_name' => 'Stiqon GmbH', 'bank_name' => 'Commerzbank', 'iban' => '', 'bic' => 'COBADEFFXXX']]);
 
 $found = $checks();
@@ -121,6 +125,168 @@ $counted['own'] = $designs();
 wp_delete_post($probe, true);
 
 $expect($counted === ['draft' => $published, 'published' => $published + 1, 'own' => $published], "Example designs are not counted while published only (before: {$published}): ".wp_json_encode($counted).'.');
+// Its link is offered to whoever may open the list of designs.
+$expect(($checks()['example-designs']['fix']['capability'] ?? null) === get_post_type_object(Designs::TYPE)->cap->edit_posts, 'The link to the designs asks for another right than their list: '.wp_json_encode($checks()['example-designs']['fix'] ?? null).'.');
+
+// The delivery time as Germanized's own settings page stores it: by its slug.
+$term = wp_insert_term('2–4 Werktage '.strtolower(wp_generate_password(5, false, false)), 'product_delivery_time');
+
+if (! is_wp_error($term)) {
+    $set('woocommerce_gzd_default_delivery_time', get_term($term['term_id'], 'product_delivery_time')->slug);
+    $expect($checks()['delivery-time']['ok'], 'A delivery time stored by its slug, as Germanized does, is not found: '.$checks()['delivery-time']['detail']);
+    $set('woocommerce_gzd_default_delivery_time', (string) $term['term_id']);
+    $expect($checks()['delivery-time']['ok'], 'A delivery time stored by its id, as older installations have it, is not found.');
+    wp_delete_term($term['term_id'], 'product_delivery_time');
+}
+
+// The imprint Germanized's wizard creates holds nothing but its notice on dispute resolution: no
+// text yet. A page behind a password is no public page.
+$imprint = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Impressum (Prüfung)', 'post_content' => "\n[gzd_complaints]"]);
+$pointImprint = static fn (): int => $imprint;
+add_filter('woocommerce_get_imprint_page_id', $pointImprint);
+$expect(str_contains($checks()['legal-pages']['detail'], 'Platzhalter') && str_contains($checks()['legal-pages']['detail'], '„Impressum“'), 'The imprint Germanized\'s wizard creates counts as a written text.');
+wp_update_post(['ID' => $imprint, 'post_content' => '<p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>', 'post_password' => 'geheim']);
+$expect(str_contains($checks()['legal-pages']['detail'], 'hinter einem Passwort') && str_contains($checks()['legal-pages']['detail'], '„Impressum“'), 'An imprint behind a password counts as public.');
+remove_filter('woocommerce_get_imprint_page_id', $pointImprint);
+wp_delete_post($imprint, true);
+
+// WordPress' own template for a privacy policy – drafted by every new installation, taken over by
+// Germanized's wizard – is no written text, published or not.
+require_once ABSPATH.'wp-admin/includes/class-wp-privacy-policy-content.php';
+$template = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Datenschutzerklärung (Prüfung)', 'post_content' => WP_Privacy_Policy_Content::get_default_content()]);
+$pointPrivacy = static fn (): int => $template;
+add_filter('woocommerce_get_data_security_page_id', $pointPrivacy);
+$expect(str_contains($checks()['legal-pages']['detail'], 'Platzhalter') && str_contains($checks()['legal-pages']['detail'], '„Datenschutzerklärung“'), 'WordPress\' template for a privacy policy counts as a written text.');
+remove_filter('woocommerce_get_data_security_page_id', $pointPrivacy);
+wp_delete_post($template, true);
+
+// A text kept in a synced pattern is the page's text: the page holds only the reference to it.
+$pattern = wp_insert_post(['post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Impressum (Muster der Prüfung)', 'post_content' => "<!-- wp:paragraph -->\n<p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>\n<!-- /wp:paragraph -->"]);
+$referring = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Impressum (Prüfung)', 'post_content' => '<!-- wp:block {"ref":'.$pattern.'} /-->']);
+$pointImprint = static fn (): int => $referring;
+add_filter('woocommerce_get_imprint_page_id', $pointImprint);
+$expect(! str_contains($checks()['legal-pages']['detail'], '„Impressum“'), 'An imprint kept in a synced pattern counts as a placeholder: '.$checks()['legal-pages']['detail']);
+remove_filter('woocommerce_get_imprint_page_id', $pointImprint);
+wp_delete_post($referring, true);
+wp_delete_post($pattern, true);
+
+// Error logs a visitor could download, as WordPress reads WP_DEBUG_LOG: a relative path – "false"
+// included – lands in the installation; a log left behind counts while WP_DEBUG is off.
+// (A local site's own wp-content/debug.log may be among them as well: it is one.)
+$expect((Checks::publicErrorLogs('false', true)[ABSPATH.'false'] ?? null) === true, 'WP_DEBUG_LOG = "false" is not read as the file WordPress writes in the installation.');
+$expect((Checks::publicErrorLogs('logs/debug.log', true)[ABSPATH.'logs/debug.log'] ?? null) === true, 'A relative WP_DEBUG_LOG is not read as a file in the installation.');
+$expect((Checks::publicErrorLogs(true, true)[WP_CONTENT_DIR.'/debug.log'] ?? null) === true && (Checks::publicErrorLogs('1', true)[WP_CONTENT_DIR.'/debug.log'] ?? null) === true, 'WP_DEBUG_LOG = true or "1" is not read as wp-content/debug.log.');
+$outside = '/var/log/php/stiqon-'.wp_generate_password(6, false, false).'.log';
+$expect(! array_key_exists($outside, Checks::publicErrorLogs($outside, true)), 'A log outside the web counts as one that can be downloaded.');
+$leftover = WP_CONTENT_DIR.'/stiqon-pruefung-'.strtolower(wp_generate_password(6, false, false)).'.log';
+file_put_contents($leftover, "PHP Notice: Prüfung\n");
+$expect((Checks::publicErrorLogs($leftover, false)[$leftover] ?? null) === false, 'A log left behind in wp-content is not noticed while WP_DEBUG is off.');
+unlink($leftover);
+
+// What a filter of the checks hands back: forgetting to return the list changes nothing; a broken
+// point is an open required one; without any required point the shop does not open.
+$unfiltered = count(Checks::all());
+$nothing = static function (array $checks): void {
+};
+add_filter('stiqon_launch_checks', $nothing);
+$expect(count(Checks::all()) === $unfiltered && ! Checks::ready(Checks::all()), 'A filter that returns nothing empties the checks – and lets the shop open.');
+remove_filter('stiqon_launch_checks', $nothing);
+$broken = static fn (): array => [['id' => 'kaputt'], 'kein Punkt'];
+add_filter('stiqon_launch_checks', $broken);
+$expect(count(Checks::all()) === 1 && Checks::all()[0]['required'] && ! Checks::all()[0]['ok'] && ! Checks::ready(Checks::all()), 'A point that does not say it is met counts as met.');
+remove_filter('stiqon_launch_checks', $broken);
+$none = static fn (): array => [];
+add_filter('stiqon_launch_checks', $none);
+$expect(! Checks::ready(Checks::all()), 'Without any required point the shop counts as ready.');
+remove_filter('stiqon_launch_checks', $none);
+
+// The updates recommendation reads WordPress' own switches – here the one for its security releases.
+$on = static fn (): bool => false;
+add_filter('automatic_updater_disabled', $on);
+$expect($checks()['updates']['ok'], 'With automatic updates switched on, the recommendation says they are off: '.$checks()['updates']['detail']);
+add_filter('allow_minor_auto_core_updates', '__return_false');
+$expect(! $checks()['updates']['ok'], 'A plugin that holds back WordPress\' security releases goes unnoticed.');
+remove_filter('allow_minor_auto_core_updates', '__return_false');
+remove_filter('automatic_updater_disabled', $on);
+$expect(str_contains($checks()['delivery-time']['fix']['url'] ?? '', 'section=delivery_times'), 'The delivery time\'s link does not lead to the section where it is set.');
+
+// The registration: Germanized's own privacy checkbox replaces the note only where it is placed.
+if (class_exists('WC_GZD_Legal_Checkbox_Manager')) {
+    $privacyBox = WC_GZD_Legal_Checkbox_Manager::instance()->get_checkbox('privacy');
+    $was = [$privacyBox->is_enabled(), $privacyBox->get_locations()];
+    $noteAtRegistration = static function (bool $enabled, array $locations) use ($privacyBox): bool {
+        $privacyBox->set_is_enabled($enabled);
+        $privacyBox->set_locations($locations);
+        remove_action('woocommerce_register_form', 'wc_registration_privacy_policy_text', 20);
+        PrivacyNotes::restore();
+
+        return has_action('woocommerce_register_form', 'wc_registration_privacy_policy_text') !== false;
+    };
+
+    $expect($noteAtRegistration(false, ['register']), 'Without Germanized\'s checkbox the registration has no note on personal data.');
+    $expect(! $noteAtRegistration(true, ['register']), 'With Germanized\'s checkbox at the registration, the note stands there twice.');
+    $expect($noteAtRegistration(true, ['checkout']), 'Germanized\'s checkbox switched on for the checkout only leaves the registration without a note.');
+    $noteAtRegistration(...$was);
+}
+
+// Opening the shop: only for whoever runs it, only from the page's form, only when every
+// required point is met – and then it opens.
+$dying = static fn (): Closure => static function (mixed $message): never {
+    throw new RuntimeException(is_string($message) ? $message : 'wp_die');
+};
+add_filter('wp_die_handler', $dying);
+$refused = static function (callable $attempt): bool {
+    try {
+        $attempt();
+
+        return false;
+    } catch (RuntimeException) {
+        return true;
+    }
+};
+
+[$subscriberId, $managerId] = array_map(static function (string $role): int {
+    $login = 'golive-'.$role.'-'.strtolower(wp_generate_password(6, false, false));
+
+    return (int) wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(24), 'user_email' => $login.'@example.com', 'role' => $role]);
+}, ['subscriber', 'shop_manager']);
+
+wp_set_current_user($subscriberId);
+$_REQUEST['_wpnonce'] = wp_create_nonce(Page::OPEN);
+$expect($refused([Page::class, 'guard']), 'An account that does not run the shop may open it.');
+
+wp_set_current_user($managerId);
+unset($_REQUEST['_wpnonce']);
+$expect($refused([Page::class, 'guard']), 'The shop opens from a request that did not come from the page\'s form.');
+$_REQUEST['_wpnonce'] = wp_create_nonce(Page::OPEN);
+$expect(! $refused([Page::class, 'guard']), 'A shop manager is turned away from the page\'s own form.');
+
+// A shop manager sees where to put things right – and where only an administrator can.
+ob_start();
+Page::render();
+$page = (string) ob_get_clean();
+$expect(str_contains($page, 'nur für Administratoren') && ! str_contains($page, 'options-general.php') && str_contains($page, 'page=wc-settings'), 'The page links a shop manager to administration pages they may not open.');
+
+$set('woocommerce_coming_soon', 'yes');
+$expect(! Page::openIfReady() && get_option('woocommerce_coming_soon') === 'yes', 'A shop with required points open is opened.');
+
+$met = static fn (array $checks): array => array_map(static fn (array $check): array => ['ok' => true] + $check, $checks);
+add_filter('stiqon_launch_checks', $met);
+// Refused a moment ago, every point met since: the page no longer says it was refused.
+$_GET['stiqon-opened'] = 'refused';
+ob_start();
+Page::render();
+$page = (string) ob_get_clean();
+unset($_GET['stiqon-opened']);
+$expect(! str_contains($page, 'noch nicht eröffnet') && str_contains($page, 'Alle Pflichtpunkte sind erfüllt'), 'Once every point is met, the page still says that opening was refused.');
+$expect(Page::openIfReady() && get_option('woocommerce_coming_soon') === 'no', 'A shop with every required point met is not opened.');
+remove_filter('stiqon_launch_checks', $met);
+
+remove_filter('wp_die_handler', $dying);
+unset($_REQUEST['_wpnonce']);
+wp_set_current_user(0);
+wp_delete_user($subscriberId);
+wp_delete_user($managerId);
 
 foreach ($saved as $option => $value) {
     if ($value === null) {

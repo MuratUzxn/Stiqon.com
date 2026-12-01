@@ -19,7 +19,11 @@ use WP_User;
  *   required  whether the shop may not open without it
  *   ok        whether it is met
  *   detail    what was found – what is missing, or that all is well
- *   fix       null, or ['label' => …, 'url' => …] for where to put it right
+ *   fix       null, or ['label' => …, 'url' => …, 'capability' => …] for where
+ *             to put it right, and what an account needs to open that page
+ *
+ * The filter "stiqon_launch_checks" receives the list, for a shop that has to
+ * judge a point differently – and for tests that need every point met.
  */
 final class Checks
 {
@@ -38,11 +42,11 @@ final class Checks
     private const MOLLIE = 'mollie-payments-for-woocommerce';
 
     /**
-     * @return list<array{id: string, title: string, required: bool, ok: bool, detail: string, fix: ?array{label: string, url: string}}>
+     * @return list<array{id: string, title: string, required: bool, ok: bool, detail: string, fix: ?array{label: string, url: string, capability: string}}>
      */
     public static function all(): array
     {
-        return [
+        $checks = [
             self::legalPages(),
             self::company(),
             self::bankDetails(),
@@ -60,9 +64,52 @@ final class Checks
             self::cron(),
             self::privacy(),
         ];
+
+        /**
+         * The checks before opening the shop.
+         *
+         * @param list<array> $checks As described in the class.
+         */
+        $filtered = apply_filters('stiqon_launch_checks', $checks);
+
+        // A callback that forgets to return the list changes nothing. What is no check is left out;
+        // a check that does not say it is met, or that it is only a recommendation, is a required
+        // point that is open.
+        if (! is_array($filtered)) {
+            $filtered = $checks;
+        }
+
+        return array_values(array_map([self::class, 'normalised'], array_filter($filtered, 'is_array')));
     }
 
-    private static function check(string $id, string $title, bool $required, bool $ok, string $detail, ?string $label = null, ?string $url = null): array
+    /**
+     * Whether the shop may open: there are required points, and every one is met.
+     *
+     * @param list<array{required: bool, ok: bool}> $checks
+     */
+    public static function ready(array $checks): bool
+    {
+        return array_filter($checks, static fn (array $check): bool => $check['required']) !== [] && Texts::canOpen($checks);
+    }
+
+    private static function normalised(array $check): array
+    {
+        $fix = $check['fix'] ?? null;
+        $text = static fn (mixed $value, string $instead): string => is_string($value) && trim($value) !== '' ? $value : $instead;
+
+        return [
+            'id' => $text($check['id'] ?? null, 'unbekannt'),
+            'title' => $text($check['title'] ?? null, 'Unbenannter Punkt'),
+            'required' => ($check['required'] ?? true) !== false,
+            'ok' => ($check['ok'] ?? false) === true,
+            'detail' => $text($check['detail'] ?? null, 'Der Punkt sagt nicht, was er gefunden hat.'),
+            'fix' => is_array($fix) && is_string($fix['label'] ?? null) && is_string($fix['url'] ?? null)
+                ? ['label' => $fix['label'], 'url' => $fix['url'], 'capability' => $text($fix['capability'] ?? null, 'manage_woocommerce')]
+                : null,
+        ];
+    }
+
+    private static function check(string $id, string $title, bool $required, bool $ok, string $detail, ?string $label = null, ?string $url = null, string $capability = 'manage_woocommerce'): array
     {
         return [
             'id' => $id,
@@ -70,7 +117,7 @@ final class Checks
             'required' => $required,
             'ok' => $ok,
             'detail' => $detail,
-            'fix' => $label !== null && $url !== null ? ['label' => $label, 'url' => $url] : null,
+            'fix' => $label !== null && $url !== null ? ['label' => $label, 'url' => $url, 'capability' => $capability] : null,
         ];
     }
 
@@ -98,9 +145,9 @@ final class Checks
                 $id = (int) get_option('wp_page_for_privacy_policy');
             }
 
-            if ($id <= 0 || get_post_status($id) !== 'publish') {
+            if ($id <= 0 || get_post_status($id) !== 'publish' || (string) get_post_field('post_password', $id) !== '') {
                 $missing[] = $title;
-            } elseif (Texts::isPlaceholder((string) get_post_field('post_content', $id))) {
+            } elseif (Texts::isPlaceholder(self::rendered((string) get_post_field('post_content', $id)))) {
                 $placeholders[] = $title;
             }
         }
@@ -110,7 +157,7 @@ final class Checks
         $quoted = static fn (array $titles): array => array_map(static fn (string $title): string => "„{$title}“", $titles);
 
         if ($missing !== []) {
-            $problems[] = 'Es fehlt oder ist nicht veröffentlicht: '.self::listed($quoted($missing)).'.';
+            $problems[] = 'Es fehlt, ist nicht veröffentlicht oder steht hinter einem Passwort: '.self::listed($quoted($missing)).'.';
         }
 
         if ($placeholders !== []) {
@@ -125,36 +172,52 @@ final class Checks
             $problems === [] ? 'AGB, Widerrufsbelehrung, Datenschutzerklärung, Impressum sowie „Versand und Zahlung“ stehen.' : implode(' ', $problems).' Die Texte liefert eine Anwältin, ein Anwalt oder ein Rechtstext-Dienst.',
             'Seiten bearbeiten',
             admin_url('edit.php?post_type=page'),
+            'edit_pages',
         );
+    }
+
+    /**
+     * A page's content with its blocks drawn: a text kept in a synced pattern, or
+     * written by a legal-text service's block, is the page's text too.
+     */
+    private static function rendered(string $content): string
+    {
+        return function_exists('do_blocks') && has_blocks($content) ? do_blocks($content) : $content;
     }
 
     private static function company(): array
     {
+        $general = ['WooCommerce → Einstellungen → Allgemein', admin_url('admin.php?page=wc-settings&tab=general'), 'manage_woocommerce'];
         $fields = [
-            'Straße' => (string) get_option('woocommerce_store_address'),
-            'Ort' => (string) get_option('woocommerce_store_city'),
-            'Postleitzahl' => (string) get_option('woocommerce_store_postcode'),
-            'Absenderadresse der E-Mails' => (string) get_option('woocommerce_email_from_address'),
-            'E-Mail-Adresse der Verwaltung' => (string) get_option('admin_email'),
+            'Straße' => [(string) get_option('woocommerce_store_address'), $general],
+            'Ort' => [(string) get_option('woocommerce_store_city'), $general],
+            'Postleitzahl' => [(string) get_option('woocommerce_store_postcode'), $general],
+            'Absenderadresse der E-Mails' => [(string) get_option('woocommerce_email_from_address'), ['WooCommerce → Einstellungen → E-Mails', admin_url('admin.php?page=wc-settings&tab=email'), 'manage_woocommerce']],
+            'E-Mail-Adresse der Verwaltung' => [(string) get_option('admin_email'), ['Einstellungen → Allgemein', admin_url('options-general.php'), 'manage_options']],
         ];
 
         $open = [];
+        $places = [];
 
-        foreach ($fields as $label => $value) {
+        foreach ($fields as $label => [$value, $place]) {
             // "12345" is the example postcode: as a postcode it is no proof either way.
             if (trim($value) === '' || Texts::looksLikeExample($value) || ($label === 'Postleitzahl' && trim($value) === '12345')) {
                 $open[] = $label;
+                $places[$place[0]] ??= $place;
             }
         }
+
+        $first = reset($places) ?: $general;
 
         return self::check(
             'company',
             'Angaben zum Unternehmen',
             true,
             $open === [],
-            $open === [] ? 'Anschrift und E-Mail-Adressen sind eingetragen.' : 'Noch leer oder ein Beispiel: '.self::listed($open).'.',
-            'Allgemeine Einstellungen',
-            admin_url('admin.php?page=wc-settings&tab=general'),
+            $open === [] ? 'Anschrift und E-Mail-Adressen sind eingetragen.' : 'Noch leer oder ein Beispiel: '.self::listed($open).' (unter '.self::listed(array_keys($places)).').',
+            $first[0],
+            $first[1],
+            $first[2],
         );
     }
 
@@ -168,13 +231,13 @@ final class Checks
 
         $accounts = array_filter((array) get_option('woocommerce_bacs_accounts', []), 'is_array');
         $examples = array_filter($accounts, static function (array $account): bool {
-            foreach (['account_name', 'bank_name', 'iban', 'bic'] as $field) {
+            foreach (['account_name', 'bank_name', 'bic'] as $field) {
                 if (Texts::looksLikeExample((string) ($account[$field] ?? ''))) {
                     return true;
                 }
             }
 
-            return trim((string) ($account['iban'] ?? '')) === '';
+            return ! Texts::isIban((string) ($account['iban'] ?? ''));
         });
 
         $ok = $accounts !== [] && $examples === [];
@@ -187,7 +250,7 @@ final class Checks
             match (true) {
                 $ok => 'Das Konto, auf das Kunden überweisen, ist eingetragen.',
                 $accounts === [] => 'Vorkasse ist angeboten, aber kein Konto eingetragen.',
-                default => 'Das eingetragene Konto ist ein Beispiel oder hat keine IBAN.',
+                default => 'Das eingetragene Konto ist ein Beispiel oder hat keine gültige IBAN.',
             },
             ...$fix,
         );
@@ -227,7 +290,7 @@ final class Checks
 
     private static function deliveryTime(): array
     {
-        $term = taxonomy_exists('product_delivery_time') ? get_term((int) get_option('woocommerce_gzd_default_delivery_time'), 'product_delivery_time') : null;
+        $term = self::defaultDeliveryTime();
         $name = $term instanceof WP_Term ? $term->name : '';
         $ok = $name !== '' && ! Texts::looksLikeExample($name);
 
@@ -238,8 +301,30 @@ final class Checks
             $ok,
             $ok ? "Produkte ohne eigene Lieferzeit nennen „{$name}“." : ($name === '' ? 'Es ist keine Lieferzeit für alle Produkte eingestellt.' : "Noch das Beispiel „{$name}“."),
             'Germanized: Lieferzeiten',
-            admin_url('admin.php?page=wc-settings&tab=germanized-shopmarks'),
+            admin_url('admin.php?page=wc-settings&tab=germanized-shopmarks&section=delivery_times'),
         );
+    }
+
+    /**
+     * The delivery time Germanized prints for every product without one of its own.
+     * Germanized keeps it by its slug (since 3.8; before, by its id) and still reads
+     * either – so does this.
+     */
+    private static function defaultDeliveryTime(): ?WP_Term
+    {
+        $stored = trim((string) get_option('woocommerce_gzd_default_delivery_time'));
+
+        if ($stored === '' || ! taxonomy_exists('product_delivery_time')) {
+            return null;
+        }
+
+        $term = get_term_by('slug', $stored, 'product_delivery_time');
+
+        if (! $term instanceof WP_Term && ctype_digit($stored)) {
+            $term = get_term((int) $stored, 'product_delivery_time');
+        }
+
+        return $term instanceof WP_Term ? $term : null;
     }
 
     private static function exampleProducts(): array
@@ -261,6 +346,7 @@ final class Checks
             $count === 0 ? 'Es sind keine Beispielprodukte mehr veröffentlicht.' : sprintf('%d Beispielprodukte mit erfundenen Preisen sind noch veröffentlicht. Bitte durch echte Produkte ersetzen oder in den Entwurf nehmen.', $count),
             'Produkte',
             admin_url('edit.php?post_type=product'),
+            'edit_products',
         );
     }
 
@@ -288,6 +374,7 @@ final class Checks
             $count === 0 ? 'Es sind keine Beispieldesigns mehr veröffentlicht.' : sprintf('%d Beispieldesigns aus der Entwicklung sind noch veröffentlicht. Bitte in den Entwurf nehmen oder löschen.', $count),
             'Designs',
             admin_url('edit.php?post_type='.Designs::TYPE),
+            'edit_posts',
         );
     }
 
@@ -332,10 +419,10 @@ final class Checks
 
     private static function secondFactor(): array
     {
-        $fix = ['Benutzer', admin_url('users.php')];
+        $fix = ['Benutzer', admin_url('users.php'), 'list_users'];
 
         if (! TwoFactorRequired::available()) {
-            return self::check('second-factor', 'Zweiter Faktor für alle Verwaltungskonten', true, false, 'Das Plugin „Two Factor“ ist nicht aktiv: Verwaltungskonten melden sich nur mit dem Passwort an.', 'Plugins', admin_url('plugins.php'));
+            return self::check('second-factor', 'Zweiter Faktor für alle Verwaltungskonten', true, false, 'Das Plugin „Two Factor“ ist nicht aktiv: Verwaltungskonten melden sich nur mit dem Passwort an.', 'Plugins', admin_url('plugins.php'), 'activate_plugins');
         }
 
         $outstanding = array_map(
@@ -368,6 +455,7 @@ final class Checks
             $ok ? 'Der Shop ist nur über HTTPS erreichbar.' : 'Die Adresse des Shops beginnt nicht mit https://. Beim Hoster ein Zertifikat einrichten (meist kostenlos über Let’s Encrypt), dann die Adresse umstellen.',
             'Allgemeine Einstellungen',
             admin_url('options-general.php'),
+            'manage_options',
         );
     }
 
@@ -389,6 +477,12 @@ final class Checks
             $problems[] = 'Fehlermeldungen erscheinen auf den Seiten (WP_DEBUG ohne WP_DEBUG_DISPLAY = false).';
         }
 
+        foreach (self::publicErrorLogs(defined('WP_DEBUG_LOG') ? WP_DEBUG_LOG : false, defined('WP_DEBUG') && WP_DEBUG) as $log => $written) {
+            $problems[] = $written
+                ? 'WordPress schreibt sein Fehlerprotokoll ins Web-Verzeichnis ('.$log.'); von dort lässt es sich abrufen (WP_DEBUG_LOG in wp-config.php).'
+                : 'Im Web-Verzeichnis liegt ein altes Fehlerprotokoll ('.$log.'), das sich abrufen lässt: bitte löschen.';
+        }
+
         return self::check(
             'development',
             'Keine Spuren der Entwicklung',
@@ -396,6 +490,61 @@ final class Checks
             $problems === [],
             $problems === [] ? 'Die Installation ist für den Betrieb eingestellt.' : implode(' ', $problems),
         );
+    }
+
+    /**
+     * Error logs a visitor could download: the one WordPress writes while
+     * WP_DEBUG is on, and one left behind – wherever such a file lies inside the
+     * installation or wp-content, which the web server serves. Path => whether
+     * WordPress writes to it now.
+     *
+     * @param mixed $setting   the value of WP_DEBUG_LOG
+     * @param bool  $debugging whether WP_DEBUG is on
+     * @return array<string, bool>
+     */
+    public static function publicErrorLogs(mixed $setting, bool $debugging): array
+    {
+        $file = self::errorLogFile($setting);
+        $logs = [];
+
+        if ($file !== null && $debugging) {
+            $logs[$file] = true;
+        }
+
+        foreach ([WP_CONTENT_DIR.'/debug.log', $file] as $path) {
+            if ($path !== null && ! isset($logs[$path]) && is_file($path) && filesize($path) > 0) {
+                $logs[$path] = false;
+            }
+        }
+
+        return array_filter($logs, static function (string $path): bool {
+            foreach ([ABSPATH, WP_CONTENT_DIR] as $root) {
+                if (str_starts_with(wp_normalize_path($path), trailingslashit(wp_normalize_path($root)))) {
+                    return true;
+                }
+            }
+
+            return false;
+        }, ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * The file WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
+     * is wp-content/debug.log, any other text a path – a relative one (even
+     * "false") lands in the directory the request runs in, which is the
+     * installation's or one of its folders.
+     */
+    private static function errorLogFile(mixed $setting): ?string
+    {
+        if (in_array(strtolower(is_scalar($setting) ? (string) $setting : ''), ['true', '1'], true)) {
+            return WP_CONTENT_DIR.'/debug.log';
+        }
+
+        if (! is_string($setting) || $setting === '') {
+            return null;
+        }
+
+        return path_is_absolute($setting) ? $setting : ABSPATH.ltrim($setting, '/\\');
     }
 
     private static function searchEngines(): array
@@ -410,23 +559,33 @@ final class Checks
             $ok ? 'Suchmaschinen dürfen den Shop aufnehmen.' : 'Suchmaschinen werden gebeten, den Shop nicht aufzunehmen. Zum Start meist umstellen.',
             'Einstellungen „Lesen“',
             admin_url('options-reading.php'),
+            'manage_options',
         );
     }
 
     private static function updates(): array
     {
-        $off = (defined('AUTOMATIC_UPDATER_DISABLED') && AUTOMATIC_UPDATER_DISABLED)
+        require_once ABSPATH.'wp-admin/includes/class-wp-automatic-updater.php';
+
+        // As WordPress decides it: switched off by AUTOMATIC_UPDATER_DISABLED, DISALLOW_FILE_MODS
+        // or a plugin, for its core's security releases by WP_AUTO_UPDATE_CORE or a plugin (as
+        // WordPress' own site health test reads them) – or a checkout of a version control system,
+        // which it never updates.
+        $updater = new \WP_Automatic_Updater();
+        $off = $updater->is_disabled()
             || (defined('WP_AUTO_UPDATE_CORE') && WP_AUTO_UPDATE_CORE === false)
-            || (bool) apply_filters('automatic_updater_disabled', false);
+            || ! apply_filters('allow_minor_auto_core_updates', true)
+            || $updater->is_vcs_checkout(ABSPATH);
 
         return self::check(
             'updates',
             'Automatische Sicherheitsupdates',
             false,
             ! $off,
-            $off ? 'WordPress spielt Sicherheitsupdates nicht von selbst ein (AUTOMATIC_UPDATER_DISABLED oder WP_AUTO_UPDATE_CORE in wp-config.php).' : 'WordPress spielt Sicherheitsupdates von selbst ein. Für Plugins lässt es sich je Plugin unter „Plugins“ einschalten.',
+            $off ? 'WordPress spielt Sicherheitsupdates nicht von selbst ein (abgeschaltet in wp-config.php – AUTOMATIC_UPDATER_DISABLED, DISALLOW_FILE_MODS oder WP_AUTO_UPDATE_CORE –, durch ein Plugin oder weil die Installation aus einer Versionsverwaltung stammt).' : 'WordPress spielt Sicherheitsupdates von selbst ein, soweit kein Plugin ein einzelnes zurückhält. Für Plugins lässt es sich je Plugin unter „Plugins“ einschalten.',
             'Plugins',
             admin_url('plugins.php'),
+            'activate_plugins',
         );
     }
 

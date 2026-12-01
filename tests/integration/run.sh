@@ -25,9 +25,24 @@ done
 
 # What the shop closes, and the second factor for everyone who runs it.
 wp eval-file "$REPO/tests/integration/security.php" "$TWO_FACTOR_VERSION"
-# The check before opening the shop, and what deleting the plugin removes.
+# The check before opening the shop.
 wp eval-file "$REPO/tests/integration/launch.php"
-wp eval-file "$REPO/tests/integration/uninstall.php"
+
+# Switching the plugin off and deleting it, as the administration does: each step a request of
+# its own, its uninstall.php in one without the plugin – then the plugin added again, as after a
+# reinstallation. The last step puts the site back as it was, whatever went wrong before it.
+uninstall="$REPO/tests/integration/uninstall.php"
+wp eval-file "$uninstall" before
+deleting=0
+{
+    wp plugin deactivate stiqon-shop --quiet \
+        && wp eval-file "$uninstall" off \
+        && wp plugin uninstall stiqon-shop --skip-delete --quiet \
+        && wp eval-file "$uninstall" deleted
+} || deleting=1
+wp plugin activate stiqon-shop --quiet
+wp eval-file "$uninstall" again
+[ "$deleting" = 0 ] || fail "Switching the plugin off or deleting it went wrong: see above."
 
 # The theme while a plugin it builds on is switched off – for this one command only.
 wp --skip-plugins=stiqon-shop eval-file "$REPO/tests/integration/plugins-off.php" shop-plugin

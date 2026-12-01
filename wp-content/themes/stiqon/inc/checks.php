@@ -38,7 +38,7 @@ function stiqon_setup_problems(): array
 
             if (has_block($block, $content) || ($content !== '' && ! has_shortcode($content, $shortcode))) {
                 $problems[] = sprintf(
-                    'Die Seite „%1$s“ nutzt nicht den Kurzbefehl [%2$s], den das Theme „Stiqon“ gestaltet. Bitte unter „Seiten“ den Inhalt der Seite „%1$s“ durch einen Block „Kurzbefehl“ mit [%2$s] ersetzen.',
+                    'Die Seite „%1$s“ nutzt nicht den Shortcode [%2$s], den das Theme „Stiqon“ gestaltet. Bitte unter „Seiten“ den Inhalt der Seite „%1$s“ durch einen Block „Shortcode“ mit [%2$s] ersetzen.',
                     $title,
                     $shortcode,
                 );
