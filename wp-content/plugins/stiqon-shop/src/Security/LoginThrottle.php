@@ -63,6 +63,9 @@ final class LoginThrottle
     /** The column of the users table whose collation decides which names are one (charset, collation). */
     private static ?array $collation = null;
 
+    /** The weight of a space under that collation, as hexadecimal ('' where it cannot be told). */
+    private static ?string $space = null;
+
     /** The connection whose lock this request holds. */
     private static ?string $held = null;
 
@@ -244,9 +247,28 @@ final class LoginThrottle
             return;
         }
 
-        // The nonce is looked at only for a locked name: Two Factor checks it again right after,
-        // and notes every one that does not match in the error log.
-        self::refuseIfLocked($user, static fn (): bool => \Two_Factor_Core::verify_login_nonce($user->ID, $nonce));
+        self::refuseIfLocked($user, static fn (): bool => self::loginInProgress($user, $nonce));
+    }
+
+    /**
+     * Whether a nonce is the one Two Factor handed out after the password of this
+     * account's login in progress – compared as Two Factor compares it
+     * (Two_Factor_Core::verify_login_nonce()), but without what that does
+     * besides: for each one that does not match, a line in the error log and an
+     * action for audit logs and rate limiters, which Two Factor makes itself
+     * right after.
+     */
+    private static function loginInProgress(\WP_User $user, string $nonce): bool
+    {
+        $stored = get_user_meta($user->ID, defined('Two_Factor_Core::USER_META_NONCE_KEY') ? \Two_Factor_Core::USER_META_NONCE_KEY : '_two_factor_nonce', true);
+
+        if (! is_array($stored) || ! is_string($stored['key'] ?? null) || ! is_int($stored['expiration'] ?? null) || time() >= $stored['expiration']) {
+            return false;
+        }
+
+        $message = wp_json_encode(['user_id' => (int) $user->ID, 'expiration' => $stored['expiration'], 'key' => $nonce]);
+
+        return is_string($message) && hash_equals($stored['key'], wp_hash($message, 'nonce'));
     }
 
     /** The same, where Two Factor asks a logged-in account for its code again. */
@@ -433,7 +455,24 @@ final class LoginThrottle
 
         if (self::$collation !== []) {
             [$charset, $collation] = self::$collation;
-            $weight = $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $name));
+            $weigh = static fn (string $text): ?string => $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $text));
+            $weight = $weigh($name);
+
+            // The weight of a space: what "a a" weighs more than "aa", between the two letters.
+            if (self::$space === null) {
+                $spaced = (string) $weigh('a a');
+                $joined = (string) $weigh('aa');
+                $letter = substr($joined, 0, intdiv(strlen($joined), 2));
+                $unit = substr($spaced, strlen($letter), strlen($spaced) - strlen($joined));
+                self::$space = $letter !== '' && $spaced === $letter.$unit.$letter ? $unit : '';
+            }
+
+            // The database compares names as if the shorter were filled up with spaces: whatever
+            // weighs like a space at the end of a name – with or without characters it ignores in
+            // between – makes no new name, but the weight keeps it. Taken off by its weight.
+            while (is_string($weight) && self::$space !== '' && str_ends_with($weight, self::$space)) {
+                $weight = substr($weight, 0, -strlen(self::$space));
+            }
         }
 
         $wpdb->suppress_errors($quiet);

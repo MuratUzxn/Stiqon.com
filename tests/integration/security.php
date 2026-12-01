@@ -102,6 +102,15 @@ if (TwoFactorRequired::available()) {
     delete_user_meta($staff->ID, Two_Factor_Core::ENABLED_PROVIDERS_USER_META_KEY);
     $expect($sessions->get_all() === [], 'Sessions stay valid after the account\'s methods were deleted.');
 
+    // And where recovery codes are still ticked but all used up: once the app is reset, Two Factor
+    // can ask the account for nothing – it has lost its last factor.
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Backup_Codes');
+    update_user_meta($staff->ID, Two_Factor_Backup_Codes::BACKUP_CODES_META_KEY, []);
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $expect(! Two_Factor_Core::is_user_using_two_factor($staff->ID) && $sessions->get_all() === [], 'Sessions stay valid after the app was reset of an account whose recovery codes are used up.');
+
     // The local site's own administrator alone logs in without one (tools/dev/mu-plugins/stiqon-dev-login.php).
     $exempt = get_users(['meta_key' => 'stiqon_dev_without_second_factor', 'fields' => 'all']);
 
@@ -286,6 +295,17 @@ foreach (["\u{00A0}", "\u{3000}", "\u{2002}\u{00A0}", "\u{202F}", "\u{205F}\u{30
 $expect($locked(wp_authenticate($padded->user_login, $paddedPassword)), 'Spaces at the end of a name get past the brake.');
 $expect($locked(wp_authenticate($padded->user_login."\u{00A0}", $paddedPassword)), 'A locked name gets in with a no-break space at its end.');
 
+// Nor with characters the database ignores after such a space: the space is weighed all the same.
+[$hidden, $hiddenPassword] = $account('customer');
+$names[] = $hidden->user_login;
+
+foreach ([" \u{200B}", "\u{00A0}\u{200B}", " \u{2060}", "\u{3000}\u{FEFF}", " \u{034F}"] as $attempt => $end) {
+    $expect(get_user_by('login', sanitize_user($hidden->user_login.$end))?->ID === $hidden->ID, 'The database does not find the account with ending '.($attempt + 1).': '.bin2hex($end).'.');
+    $expect($failed(wp_authenticate($hidden->user_login.$end, 'falsch')), 'A name with ending '.($attempt + 1).' is not answered as a failed login.');
+}
+
+$expect($locked(wp_authenticate($hidden->user_login, $hiddenPassword)), 'A space followed by an ignored character at the end of a name gets past the brake.');
+
 // A name of nothing but what the database ignores is still a name – not a free pass.
 $from($addresses[2]);
 
@@ -417,8 +437,15 @@ if (TwoFactorRequired::available()) {
     $_REQUEST['wp-auth-nonce'] = 'erfunden';
     $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request with a nonce that was never handed out.');
 
+    // While a login of the account is in progress, a made-up nonce and the real one once it has
+    // expired get no answer either – only the login in progress does.
     $nonce = Two_Factor_Core::create_login_nonce($staffer->ID);
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a made-up nonce while a login of the account is in progress.');
+    $stored = get_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, true);
+    update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, ['expiration' => time() - 1] + $stored);
     $_REQUEST['wp-auth-nonce'] = $nonce['key'];
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers an expired nonce.');
+    update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, $stored);
     $refusal = $refusedBy('login_form_validate_2fa');
     $expect($refusal !== null && str_contains($refusal, 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is checked at the login: '.($refusal ?? 'not refused').'.');
 
