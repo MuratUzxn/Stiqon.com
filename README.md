@@ -139,7 +139,8 @@ tools/release/build-packages.sh
   `tests/integration/packages.php dist`, dass die installierten Kopien Datei für Datei den Paketen
   entsprechen und jede Datei da ist, die der Build nennt.
 - Erst wenn alles grün ist, bietet der Job die Pakete zum Herunterladen an (Artefakt
-  `stiqon-packages`, 30 Tage).
+  `stiqon-packages`, 30 Tage). Frische Pakete ohne neuen Commit: Actions → CI → „Run workflow“
+  auf `main`.
 - Lokal geht dasselbe mit `STIQON_E2E_PACKAGES=$PWD/dist npm run e2e`. Ein späterer Lauf von
   `setup-wordpress.sh` ohne `--from-packages` ersetzt die Kopien wieder durch Links ins Repository.
 - Installation auf einem Webspace: [docs/INSTALL.de.md](docs/INSTALL.de.md); vor der Eröffnung:

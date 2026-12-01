@@ -150,6 +150,11 @@ wp_delete_post($pattern, true);
 // included – lands in the installation; a log left behind counts while WP_DEBUG is off.
 // (A local site's own wp-content/debug.log may be among them as well: it is one.)
 $expect((Checks::publicErrorLogs('false', true)[ABSPATH.'false'] ?? null) === true, 'WP_DEBUG_LOG = "false" is not read as the file WordPress writes in the installation.');
+// The administration's requests run in wp-admin: a relative log is written there too.
+$expect((Checks::publicErrorLogs('false', true)[ABSPATH.'wp-admin/false'] ?? null) === true, 'A relative WP_DEBUG_LOG is not looked for in wp-admin, where the administration writes it.');
+// A log one level above the installation lies outside the web, however the path is written.
+$above = ABSPATH.'../stiqon-aussen-'.wp_generate_password(6, false, false).'/debug.log';
+$expect(array_filter(array_keys(Checks::publicErrorLogs($above, true)), static fn (string $path): bool => str_contains($path, 'stiqon-aussen-')) === [], 'A log above the installation, written with "..", counts as one in the web.');
 $expect((Checks::publicErrorLogs('logs/debug.log', true)[ABSPATH.'logs/debug.log'] ?? null) === true, 'A relative WP_DEBUG_LOG is not read as a file in the installation.');
 $expect((Checks::publicErrorLogs(true, true)[WP_CONTENT_DIR.'/debug.log'] ?? null) === true && (Checks::publicErrorLogs('1', true)[WP_CONTENT_DIR.'/debug.log'] ?? null) === true, 'WP_DEBUG_LOG = true or "1" is not read as wp-content/debug.log.');
 $outside = '/var/log/php/stiqon-'.wp_generate_password(6, false, false).'.log';

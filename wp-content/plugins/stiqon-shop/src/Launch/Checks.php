@@ -474,22 +474,26 @@ final class Checks
      */
     public static function publicErrorLogs(mixed $setting, bool $debugging): array
     {
-        $file = self::errorLogFile($setting);
+        $files = self::errorLogFiles($setting);
         $logs = [];
 
-        if ($file !== null && $debugging) {
-            $logs[$file] = true;
+        foreach ($debugging ? $files : [] as $path) {
+            $logs[$path] = true;
         }
 
-        foreach ([WP_CONTENT_DIR.'/debug.log', $file] as $path) {
-            if ($path !== null && ! isset($logs[$path]) && is_file($path) && filesize($path) > 0) {
+        foreach ([WP_CONTENT_DIR.'/debug.log', ...$files] as $path) {
+            if (! isset($logs[$path]) && is_file($path) && filesize($path) > 0) {
                 $logs[$path] = false;
             }
         }
 
-        return array_filter($logs, static function (string $path): bool {
-            foreach ([ABSPATH, WP_CONTENT_DIR] as $root) {
-                if (str_starts_with(wp_normalize_path($path), trailingslashit(wp_normalize_path($root)))) {
+        $roots = array_map(static fn (string $root): string => trailingslashit(self::resolved($root)), [ABSPATH, WP_CONTENT_DIR]);
+
+        return array_filter($logs, static function (string $path) use ($roots): bool {
+            $path = self::resolved($path);
+
+            foreach ($roots as $root) {
+                if (str_starts_with($path, $root)) {
                     return true;
                 }
             }
@@ -499,22 +503,59 @@ final class Checks
     }
 
     /**
-     * The file WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
-     * is wp-content/debug.log, any other text a path – a relative one (even
-     * "false") lands in the directory the request runs in, which is the
-     * installation's or one of its folders.
+     * The files WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
+     * is wp-content/debug.log, any other text a path. A relative one (even
+     * "false") lands in the directory each request runs in: the installation's
+     * for the shop, wp-admin's for the administration – both are named.
+     *
+     * @return list<string>
      */
-    private static function errorLogFile(mixed $setting): ?string
+    private static function errorLogFiles(mixed $setting): array
     {
         if (in_array(strtolower(is_scalar($setting) ? (string) $setting : ''), ['true', '1'], true)) {
-            return WP_CONTENT_DIR.'/debug.log';
+            return [WP_CONTENT_DIR.'/debug.log'];
         }
 
         if (! is_string($setting) || $setting === '') {
-            return null;
+            return [];
         }
 
-        return path_is_absolute($setting) ? $setting : ABSPATH.ltrim($setting, '/\\');
+        if (path_is_absolute($setting)) {
+            return [$setting];
+        }
+
+        $relative = ltrim($setting, '/\\');
+
+        return [ABSPATH.$relative, ABSPATH.'wp-admin/'.$relative];
+    }
+
+    /**
+     * A path as the system finds it: "." and ".." taken out, and links followed
+     * wherever its directory exists – a log configured one level above the
+     * installation lies outside the web, however it is written.
+     */
+    private static function resolved(string $path): string
+    {
+        $path = wp_normalize_path($path);
+        $directory = realpath(dirname($path));
+
+        if (is_string($directory)) {
+            return rtrim(wp_normalize_path($directory), '/').'/'.basename($path);
+        }
+
+        $parts = [];
+
+        foreach (explode('/', $path) as $index => $part) {
+            if ($part === '..') {
+                if (count($parts) > 1) {
+                    array_pop($parts);
+                }
+            } elseif ($part !== '.' && ($part !== '' || $index === 0)) {
+                $parts[] = $part;
+            }
+        }
+
+        return implode('/', $parts);
     }
 
     private static function searchEngines(): array
