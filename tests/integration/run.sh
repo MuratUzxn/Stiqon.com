@@ -23,10 +23,18 @@ for check in environment templates catalogue supplier-catalogue buying search se
     wp eval-file "$REPO/tests/integration/$check.php" "$WORDPRESS_VERSION" "$WOOCOMMERCE_VERSION" "$GERMANIZED_VERSION"
 done
 
+# What the shop closes, and the second factor for everyone who runs it.
+wp eval-file "$REPO/tests/integration/security.php" "$TWO_FACTOR_VERSION"
+# The check before opening the shop, and what deleting the plugin removes.
+wp eval-file "$REPO/tests/integration/launch.php"
+wp eval-file "$REPO/tests/integration/uninstall.php"
+
 # The theme while a plugin it builds on is switched off – for this one command only.
 wp --skip-plugins=stiqon-shop eval-file "$REPO/tests/integration/plugins-off.php" shop-plugin
 # WooCommerce gone, the shop plugin still on – as WordPress leaves it after a failed update.
 wp --skip-plugins=woocommerce,woocommerce-germanized eval-file "$REPO/tests/integration/plugins-off.php" woocommerce
+# Two Factor gone: the administration says so, and nobody is sent to set up what cannot be set up.
+wp --skip-plugins=two-factor eval-file "$REPO/tests/integration/plugins-off.php" two-factor
 
 log="$SITE_DIR/wp-content/debug.log"
 noise="$(grep -v -E '^[[:space:]]*(#|$)' "$REPO/tests/integration/log-noise.txt")"
