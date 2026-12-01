@@ -2,6 +2,7 @@
 
 namespace Stiqon\Shop\Launch;
 
+use Stiqon\Shop\Content\Designs;
 use Stiqon\Shop\Security\TwoFactorRequired;
 use Stiqon\Shop\Setup\Defaults;
 use WP_Term;
@@ -48,6 +49,7 @@ final class Checks
             self::shipping(),
             self::deliveryTime(),
             self::exampleProducts(),
+            self::exampleDesigns(),
             self::payment(),
             self::secondFactor(),
             self::https(),
@@ -259,6 +261,33 @@ final class Checks
             $count === 0 ? 'Es sind keine Beispielprodukte mehr veröffentlicht.' : sprintf('%d Beispielprodukte mit erfundenen Preisen sind noch veröffentlicht. Bitte durch echte Produkte ersetzen oder in den Entwurf nehmen.', $count),
             'Produkte',
             admin_url('edit.php?post_type=product'),
+        );
+    }
+
+    /**
+     * The local setup marks its example designs as it marks its products. A shop
+     * that opened with them would show drawn placeholders in the register
+     * "Design", with a note meant for developers below the list.
+     */
+    private static function exampleDesigns(): array
+    {
+        $count = count(get_posts([
+            'post_type' => Designs::TYPE,
+            'post_status' => 'publish',
+            'meta_key' => '_stiqon_example',
+            'fields' => 'ids',
+            'numberposts' => -1,
+            'suppress_filters' => true,
+        ]));
+
+        return self::check(
+            'example-designs',
+            'Beispieldesigns',
+            true,
+            $count === 0,
+            $count === 0 ? 'Es sind keine Beispieldesigns mehr veröffentlicht.' : sprintf('%d Beispieldesigns aus der Entwicklung sind noch veröffentlicht. Bitte in den Entwurf nehmen oder löschen.', $count),
+            'Designs',
+            admin_url('edit.php?post_type='.Designs::TYPE),
         );
     }
 

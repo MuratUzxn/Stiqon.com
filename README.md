@@ -473,11 +473,12 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
 
 ## Vor dem Start
 
-- **Go-Live-Prüfung** (Verwaltung → Stiqon; `src/Launch/` im Plugin): zehn Pflichtpunkte, ohne die
+- **Go-Live-Prüfung** (Verwaltung → Stiqon; `src/Launch/` im Plugin): elf Pflichtpunkte, ohne die
   der Shop nicht eröffnen sollte – Rechtstexte ohne Platzhalter, Angaben zum Unternehmen und
   Bankverbindung ohne Beispielwerte, echte Versandkosten und Lieferzeit, keine veröffentlichten
-  Beispielprodukte, eine Zahlungsart (Mollie, falls aktiv, im Live-Modus mit Schlüssel), der zweite
-  Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und fünf Empfehlungen:
+  Beispielprodukte, keine veröffentlichten Beispieldesigns, eine Zahlungsart (Mollie, falls aktiv,
+  im Live-Modus mit Schlüssel), der zweite Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren
+  der Entwicklung – und fünf Empfehlungen:
   Suchmaschinen, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
   Datenschutz-Voreinstellungen. Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle,
   an der es sich ändern lässt. Beispielwerte erkennt die Prüfung an den Markierungen der lokalen
