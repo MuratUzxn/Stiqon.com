@@ -164,6 +164,41 @@ file_put_contents($leftover, "PHP Notice: Prüfung\n");
 $expect((Checks::publicErrorLogs($leftover, false)[$leftover] ?? null) === false, 'A log left behind in wp-content is not noticed while WP_DEBUG is off.');
 unlink($leftover);
 
+// WP_DEBUG_LOG = "0" writes nothing – WordPress reads it as no log at all.
+$expect(array_filter(array_keys(Checks::publicErrorLogs('0', true)), static fn (string $path): bool => str_ends_with($path, '/0')) === [], 'WP_DEBUG_LOG = "0" counts as a log WordPress writes.');
+
+// A relative log the administration left behind in wp-admin, while WP_DEBUG is off.
+$name = 'stiqon-pruefung-'.strtolower(wp_generate_password(6, false, false)).'.log';
+file_put_contents(ABSPATH.'wp-admin/'.$name, "PHP Notice: Prüfung\n");
+$expect((Checks::publicErrorLogs($name, false)[ABSPATH.'wp-admin/'.$name] ?? null) === false, 'A relative log left behind in wp-admin is not noticed while WP_DEBUG is off.');
+unlink(ABSPATH.'wp-admin/'.$name);
+
+// ".." where the folders exist: back into the installation is in the web, out of it is not.
+$inside = ABSPATH.'wp-content/../'.$name;
+$expect(array_key_exists($inside, Checks::publicErrorLogs($inside, true)), 'A log in the installation, written with "..", does not count as one in the web.');
+$outside = ABSPATH.'../stiqon-aussen-'.$name;
+$expect(! array_key_exists($outside, Checks::publicErrorLogs($outside, true)), 'A log beside the installation, written with "..", counts as one in the web.');
+
+// A folder in the web that is a link to a folder elsewhere: what lies in it is served all the same.
+$target = sys_get_temp_dir().'/stiqon-ziel-'.strtolower(wp_generate_password(6, false, false));
+$link = WP_CONTENT_DIR.'/stiqon-link-'.strtolower(wp_generate_password(6, false, false));
+
+if (mkdir($target) && symlink($target, $link)) {
+    $expect(array_key_exists($link.'/debug.log', Checks::publicErrorLogs($link.'/debug.log', true)), 'A log in a linked folder inside wp-content is not counted as one in the web.');
+    unlink($link);
+    rmdir($target);
+} else {
+    $problems[] = 'Could not make a linked folder in wp-content for the check of error logs.';
+}
+
+// WordPress in a folder of its own (WordPress at …/<folder>, the site one level up): the shop's
+// requests run in the site's root, where a relative log lands too.
+$folder = basename(untrailingslashit(ABSPATH));
+$ownFolder = static fn (): string => untrailingslashit(home_url()).'/'.$folder;
+add_filter('pre_option_siteurl', $ownFolder);
+$expect((Checks::publicErrorLogs($name, true)[trailingslashit(dirname(untrailingslashit(ABSPATH))).$name] ?? null) === true, 'With WordPress in a folder of its own, a relative log is not looked for in the site\'s root.');
+remove_filter('pre_option_siteurl', $ownFolder);
+
 // What a filter of the checks hands back: forgetting to return the list changes nothing; a broken
 // point is an open required one; without any required point the shop does not open.
 $unfiltered = count(Checks::all());

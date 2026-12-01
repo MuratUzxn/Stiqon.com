@@ -417,7 +417,10 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
     Streitschlichtung im Impressum, die Liste der Zahlarten), zählt dabei nicht als Text. Eine
     Seite hinter einem Passwort zählt als fehlend.
   - **Spuren der Entwicklung** sind die Dateien der lokalen Einrichtung, Fehlermeldungen auf den
-    Seiten und ein Fehlerprotokoll im Web-Verzeichnis (`WP_DEBUG_LOG`), das jeder abrufen kann.
+    Seiten und ein Fehlerprotokoll im Web-Verzeichnis (`WP_DEBUG_LOG`), das jeder abrufen kann –
+    auch ein liegengebliebenes, eines hinter einem verlinkten Ordner und eines mit relativem Pfad,
+    das PHP je nach Anfrage in der Installation, in `wp-admin/` oder im Wurzelordner der Website
+    ablegt.
   - **Sicherheitsupdates** gelten als aus, wenn WordPress sie nicht selbst einspielt:
     `AUTOMATIC_UPDATER_DISABLED`, `DISALLOW_FILE_MODS`, `WP_AUTO_UPDATE_CORE` auf `false`, ein
     Plugin, oder eine Installation aus einer Versionsverwaltung.

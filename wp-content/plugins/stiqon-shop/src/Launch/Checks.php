@@ -464,9 +464,9 @@ final class Checks
 
     /**
      * Error logs a visitor could download: the one WordPress writes while
-     * WP_DEBUG is on, and one left behind – wherever such a file lies inside the
-     * installation or wp-content, which the web server serves. Path => whether
-     * WordPress writes to it now.
+     * WP_DEBUG is on, and one left behind – wherever such a file lies in a folder
+     * the web server serves (webRoots()). Path => whether WordPress writes to it
+     * now.
      *
      * @param mixed $setting   the value of WP_DEBUG_LOG
      * @param bool  $debugging whether WP_DEBUG is on
@@ -487,14 +487,14 @@ final class Checks
             }
         }
 
-        $roots = array_map(static fn (string $root): string => trailingslashit(self::resolved($root)), [ABSPATH, WP_CONTENT_DIR]);
+        $roots = self::webRoots();
 
         return array_filter($logs, static function (string $path) use ($roots): bool {
-            $path = self::resolved($path);
-
-            foreach ($roots as $root) {
-                if (str_starts_with($path, $root)) {
-                    return true;
+            foreach (self::forms($path) as $form) {
+                foreach ($roots as $root) {
+                    if (str_starts_with($form, $root)) {
+                        return true;
+                    }
                 }
             }
 
@@ -504,9 +504,10 @@ final class Checks
 
     /**
      * The files WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
-     * is wp-content/debug.log, any other text a path. A relative one (even
-     * "false") lands in the directory each request runs in: the installation's
-     * for the shop, wp-admin's for the administration – both are named.
+     * is wp-content/debug.log, nothing at all ("" or "0") is none, any other text
+     * a path. A relative one (even "false") lands in the directory each request
+     * runs in: the installation's and wp-admin's, and the site's root where
+     * WordPress lives in a folder of its own – all are named.
      *
      * @return list<string>
      */
@@ -516,7 +517,7 @@ final class Checks
             return [WP_CONTENT_DIR.'/debug.log'];
         }
 
-        if (! is_string($setting) || $setting === '') {
+        if (! is_string($setting) || ! $setting) {
             return [];
         }
 
@@ -526,26 +527,73 @@ final class Checks
 
         $relative = ltrim($setting, '/\\');
 
-        return [ABSPATH.$relative, ABSPATH.'wp-admin/'.$relative];
+        return array_map(static fn (string $directory): string => trailingslashit($directory).$relative, array_filter([ABSPATH, ABSPATH.'wp-admin', self::siteRoot()]));
     }
 
     /**
-     * A path as the system finds it: "." and ".." taken out, and links followed
-     * wherever its directory exists – a log configured one level above the
-     * installation lies outside the web, however it is written.
+     * The folders the web server serves files from: the installation, wp-content
+     * and, where WordPress lives in a folder of its own, the site's root above it
+     * – each as written and as the system finds it, links followed.
+     *
+     * @return list<string>
      */
-    private static function resolved(string $path): string
+    private static function webRoots(): array
     {
-        $path = wp_normalize_path($path);
-        $directory = realpath(dirname($path));
+        $roots = [];
 
-        if (is_string($directory)) {
-            return rtrim(wp_normalize_path($directory), '/').'/'.basename($path);
+        foreach (array_filter([ABSPATH, WP_CONTENT_DIR, self::siteRoot()]) as $root) {
+            $roots[] = trailingslashit(self::lexical($root));
+            $real = realpath($root);
+
+            if (is_string($real)) {
+                $roots[] = trailingslashit(wp_normalize_path($real));
+            }
         }
 
+        return array_values(array_unique($roots));
+    }
+
+    /**
+     * The folder above the installation that serves the site where WordPress
+     * lives in a folder of its own (the site at https://shop.example, WordPress
+     * at https://shop.example/wp); null where it does not.
+     */
+    private static function siteRoot(): ?string
+    {
+        $home = trim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/');
+        $site = trim((string) wp_parse_url(site_url(), PHP_URL_PATH), '/');
+
+        if ($site === $home || ($home !== '' && ! str_starts_with($site, $home.'/'))) {
+            return null;
+        }
+
+        $folder = $home === '' ? $site : substr($site, strlen($home) + 1);
+        $installation = rtrim(wp_normalize_path(ABSPATH), '/');
+
+        return str_ends_with($installation, '/'.$folder) ? substr($installation, 0, -strlen($folder)) : null;
+    }
+
+    /**
+     * A path as written, with "." and ".." taken out, and as the system finds
+     * it where its folder exists, links followed: a log reached through a link
+     * in the web is in the web, one configured above the installation is not.
+     *
+     * @return list<string>
+     */
+    private static function forms(string $path): array
+    {
+        $lexical = self::lexical($path);
+        $directory = realpath(dirname($lexical));
+
+        return array_values(array_unique([$lexical, is_string($directory) ? rtrim(wp_normalize_path($directory), '/').'/'.basename($lexical) : $lexical]));
+    }
+
+    /** A path with "." and ".." taken out, without asking the file system. */
+    private static function lexical(string $path): string
+    {
         $parts = [];
 
-        foreach (explode('/', $path) as $index => $part) {
+        foreach (explode('/', wp_normalize_path($path)) as $index => $part) {
             if ($part === '..') {
                 if (count($parts) > 1) {
                     array_pop($parts);
