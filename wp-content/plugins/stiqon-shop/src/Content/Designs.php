@@ -204,14 +204,12 @@ final class Designs
     /**
      * WordPress keeps the list of addresses it answers to. It has to rebuild
      * that list once after the designs got their addresses – on a new
-     * installation as well as after an update of the plugin.
+     * installation as well as after an update of the plugin – and once more
+     * when it was rebuilt without them while the plugin was off (Addresses).
      */
     public static function learnAddresses(): void
     {
-        if (get_option(self::RULES_OPTION) !== self::RULES) {
-            flush_rewrite_rules(false);
-            update_option(self::RULES_OPTION, self::RULES);
-        }
+        Addresses::learn(self::RULES_OPTION, self::RULES, self::ARCHIVE);
     }
 
     /**
