@@ -89,6 +89,19 @@ if (TwoFactorRequired::available()) {
     Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
     $expect(count($sessions->get_all()) === 1, 'Adding a second method ends sessions that went through the first.');
 
+    // Losing one of two methods changes nothing about the sessions; losing the last one – another
+    // administrator resets it after a phone went missing – ends every session: the phone's too.
+    Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Email');
+    $expect(count($sessions->get_all()) === 1, 'Switching off one of two methods ends the account\'s sessions.');
+    Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $expect($sessions->get_all() === [], 'Sessions stay valid after the account lost its last second factor: '.count($sessions->get_all()).' left.');
+
+    // The same where the methods are deleted outright, as "wp two-factor disable" ends.
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    delete_user_meta($staff->ID, Two_Factor_Core::ENABLED_PROVIDERS_USER_META_KEY);
+    $expect($sessions->get_all() === [], 'Sessions stay valid after the account\'s methods were deleted.');
+
     // The local site's own administrator alone logs in without one (tools/dev/mu-plugins/stiqon-dev-login.php).
     $exempt = get_users(['meta_key' => 'stiqon_dev_without_second_factor', 'fields' => 'all']);
 
@@ -260,6 +273,19 @@ foreach (['-12', "-\u{0661}\u{0662}", "-\u{0967}\u{0968}", "-\u{FF11}\u{FF12}", 
 
 $expect($locked(wp_authenticate($digits, 'falsch')), 'Writing the digits of a name in another script gets past the brake.');
 
+// Spaces at the end that the database fills away – a no-break space, an ideographic space and the
+// others that weigh like a space – make no new name either.
+[$padded, $paddedPassword] = $account('customer');
+$names[] = $padded->user_login;
+
+foreach (["\u{00A0}", "\u{3000}", "\u{2002}\u{00A0}", "\u{202F}", "\u{205F}\u{3000}"] as $attempt => $end) {
+    $expect(get_user_by('login', sanitize_user($padded->user_login.$end))?->ID === $padded->ID, 'The database does not find the account with space '.($attempt + 1).' at the end of its name: '.bin2hex($end).'.');
+    $expect($failed(wp_authenticate($padded->user_login.$end, 'falsch')), 'A name with space '.($attempt + 1).' at its end is not answered as a failed login.');
+}
+
+$expect($locked(wp_authenticate($padded->user_login, $paddedPassword)), 'Spaces at the end of a name get past the brake.');
+$expect($locked(wp_authenticate($padded->user_login."\u{00A0}", $paddedPassword)), 'A locked name gets in with a no-break space at its end.');
+
 // A name of nothing but what the database ignores is still a name – not a free pass.
 $from($addresses[2]);
 
@@ -335,13 +361,19 @@ $from('::ffff:'.$addresses[0]);
 $expect(LoginThrottle::address() === $addresses[0], 'An IPv4 address written as IPv6 is a connection of its own.');
 
 // With a second factor, a login is finished at the right code – not at the password. So the
-// password does not forgive the failures of the name, a locked name gets no code checked, and the
-// right code forgives.
+// password does not forgive the failures of the name, a locked name gets no code checked – at the
+// login and where Two Factor asks for the code again –, and the right code forgives. All of it as
+// Two Factor calls it: through its hooks, ahead of its own handlers.
 if (TwoFactorRequired::available()) {
+    $expect(has_action('login_form_validate_2fa', [LoginThrottle::class, 'refuseCode']) === 0 && has_action('login_form_validate_2fa', ['Two_Factor_Core', 'login_form_validate_2fa']) === 10, 'The brake does not look at a code before Two Factor checks it.');
+    $expect(has_action('login_form_revalidate_2fa', [LoginThrottle::class, 'refuseRevalidation']) === 0 && has_action('login_form_revalidate_2fa', ['Two_Factor_Core', 'login_form_revalidate_2fa']) === 10, 'The brake does not look at a code asked again before Two Factor checks it.');
+
     $from($addresses[0]);
     [$staffer, $stafferPassword] = $account('shop_manager');
     $names[] = $staffer->user_login;
-    Two_Factor_Totp::get_instance()->set_user_totp_key($staffer->ID, Two_Factor_Totp::generate_key());
+    $names[] = $staffer->user_email;
+    $totp = Two_Factor_Totp::get_instance();
+    $totp->set_user_totp_key($staffer->ID, Two_Factor_Totp::generate_key());
     Two_Factor_Core::enable_provider_for_user($staffer->ID, 'Two_Factor_Totp');
 
     for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
@@ -349,34 +381,66 @@ if (TwoFactorRequired::available()) {
     }
 
     $expect(wp_authenticate($staffer->user_login, $stafferPassword) instanceof WP_User, 'The right password of an account with a second factor is refused before the limit.');
+    // As WordPress announces the login (wp_login) – where Two Factor's own handler shows the form for
+    // the code and ends the request, so not through the hook here.
     LoginThrottle::forgive($staffer->user_login, $staffer);
-    // Two Factor reports a wrong code like a failed login: this one is the name's fifth failure.
+    // Two Factor turns codes away unchecked while they come too fast: no failure.
+    do_action('wp_login_failed', $staffer->user_login, new WP_Error('two_factor_too_fast', 'Zu schnell'));
+    $expect(wp_authenticate($staffer->user_login, $stafferPassword) instanceof WP_User, 'Two Factor\'s answer that codes come too fast counts as a failed login.');
+    // A wrong code is a failure: this one is the name's fifth.
     do_action('wp_login_failed', $staffer->user_login, new WP_Error('invalid_code', 'Code'));
     $expect($locked(wp_authenticate($staffer->user_login, $stafferPassword)), 'The right password forgives the failures of an account whose login is finished only with the code.');
 
+    // The code step itself, with Two Factor's own handlers out of the way (they end the request).
+    $refusedBy = static function (string $hook): ?string {
+        remove_action($hook, ['Two_Factor_Core', $hook]);
+
+        try {
+            do_action($hook);
+
+            return null;
+        } catch (RuntimeException $refusal) {
+            return $refusal->getMessage();
+        } finally {
+            add_action($hook, ['Two_Factor_Core', $hook]);
+        }
+    };
     $dying = static fn (): Closure => static function (string $message): never {
         throw new RuntimeException($message);
     };
-    $_REQUEST['wp-auth-id'] = (string) $staffer->ID;
     add_filter('wp_die_handler', $dying);
+    $_REQUEST['wp-auth-id'] = (string) $staffer->ID;
 
-    try {
-        LoginThrottle::refuseCode();
-        $expect(false, 'The code of a locked name is checked.');
-    } catch (RuntimeException $refusal) {
-        $expect(str_contains($refusal->getMessage(), 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is turned away without saying why: '.$refusal->getMessage());
+    // Without the nonce of a login in progress, the brake says nothing – it would tell whose
+    // account a locked name is.
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request without a login nonce.');
+    $_REQUEST['wp-auth-nonce'] = 'erfunden';
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request with a nonce that was never handed out.');
+
+    $nonce = Two_Factor_Core::create_login_nonce($staffer->ID);
+    $_REQUEST['wp-auth-nonce'] = $nonce['key'];
+    $refusal = $refusedBy('login_form_validate_2fa');
+    $expect($refusal !== null && str_contains($refusal, 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is checked at the login: '.($refusal ?? 'not refused').'.');
+
+    wp_set_current_user($staffer->ID);
+    $refusal = $refusedBy('login_form_revalidate_2fa');
+    $expect($refusal !== null && str_contains($refusal, 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is checked where Two Factor asks for it again: '.($refusal ?? 'not refused').'.');
+
+    do_action('two_factor_user_authenticated', $staffer, $totp);
+    $expect($refusedBy('login_form_validate_2fa') === null && $refusedBy('login_form_revalidate_2fa') === null, 'After the right code the name is still locked.');
+
+    // Logged in with the e-mail address: the right code forgives the address too.
+    for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
+        wp_authenticate($staffer->user_email, 'falsch');
     }
 
-    LoginThrottle::forgiveCode($staffer);
+    do_action('two_factor_user_revalidated', $staffer, $totp);
+    $expect($failed(wp_authenticate($staffer->user_email, 'falsch')) && wp_authenticate($staffer->user_email, $stafferPassword) instanceof WP_User, 'The right code does not forgive the failures of the e-mail address that was typed.');
 
-    try {
-        LoginThrottle::refuseCode();
-    } catch (RuntimeException $refusal) {
-        $expect(false, 'After the right code the name is still locked.');
-    }
-
+    Two_Factor_Core::delete_login_nonce($staffer->ID);
     remove_filter('wp_die_handler', $dying);
-    unset($_REQUEST['wp-auth-id']);
+    unset($_REQUEST['wp-auth-id'], $_REQUEST['wp-auth-nonce']);
+    wp_set_current_user(0);
 }
 
 // --- Tidying up --------------------------------------------------------------------

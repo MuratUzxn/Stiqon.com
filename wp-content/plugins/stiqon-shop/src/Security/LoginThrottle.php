@@ -24,8 +24,11 @@ use WP_Error;
  * - One connection is one connection however many addresses it has: IPv6
  *   counts by its /64 network (LoginKeys::network()).
  * - With a second factor, a login is finished only when its code is right: a
- *   locked name gets no code checked, and the failures of a name are forgiven
- *   after the code, not after the password.
+ *   locked name gets no code checked – at the login, and where Two Factor asks
+ *   a logged-in account for its code again –, and the failures of a name, and
+ *   of the account's e-mail address, are forgiven after the code, not after the
+ *   password. Two Factor's answer that codes come too fast checks no code and
+ *   counts as no failure.
  * - Logins from one connection are checked one after the other, under a lock of
  *   the database: requests sent all at once cannot slip past the count before
  *   it is written.
@@ -76,10 +79,12 @@ final class LoginThrottle
         add_filter('authenticate', [self::class, 'answer'], PHP_INT_MAX);
         add_action('wp_login_failed', [self::class, 'count'], 10, 2);
         add_action('wp_login', [self::class, 'forgive'], 10, 2);
-        // Two Factor's step for the code, before Two Factor checks it (10); and its word that a
-        // login is finished.
+        // Two Factor's steps for the code – at the login, and asked again of a logged-in account –
+        // before Two Factor checks it (10); and its word that the code was right.
         add_action('login_form_validate_2fa', [self::class, 'refuseCode'], 0);
+        add_action('login_form_revalidate_2fa', [self::class, 'refuseRevalidation'], 0);
         add_action('two_factor_user_authenticated', [self::class, 'forgiveCode'], 10, 1);
+        add_action('two_factor_user_revalidated', [self::class, 'forgiveCode'], 10, 1);
         add_action('shutdown', [self::class, 'release']);
     }
 
@@ -176,7 +181,9 @@ final class LoginThrottle
         $name = is_string($username) ? trim($username) : '';
         $connection = self::address();
 
-        if ($name === '' || $connection === null || ($error instanceof WP_Error && $error->get_error_code() === self::LOCKED)) {
+        // Not counted: a login the brake turned away, and Two Factor's answer that codes come too
+        // fast – it checked none.
+        if ($name === '' || $connection === null || ($error instanceof WP_Error && in_array($error->get_error_code(), [self::LOCKED, 'two_factor_too_fast'], true))) {
             self::release();
 
             return;
@@ -209,30 +216,61 @@ final class LoginThrottle
         self::forgiveNames([self::$given, is_string($login) ? $login : '']);
     }
 
-    /** The code was right: the login is finished, and its name's failures are forgiven. */
+    /**
+     * The code was right: the login is finished, and the failures of the
+     * account's names are forgiven – its login name and its e-mail address,
+     * whichever was typed at the password.
+     */
     public static function forgiveCode(mixed $user = null): void
     {
         if ($user instanceof \WP_User) {
-            self::forgiveNames([$user->user_login]);
+            self::forgiveNames([$user->user_login, $user->user_email]);
         }
     }
 
     /**
      * Turns the code of a locked name away before Two Factor checks it – as the
-     * password is turned away before WordPress checks it.
+     * password is turned away before WordPress checks it. Only for a login in
+     * progress, one that carries the nonce Two Factor hands out after the
+     * password: Two Factor turns any other request away itself, and answering it
+     * here would tell which account belongs to a name somebody locked.
      */
     public static function refuseCode(): void
     {
         $user = get_userdata(absint($_REQUEST['wp-auth-id'] ?? 0));
+        $nonce = isset($_REQUEST['wp-auth-nonce']) && is_scalar($_REQUEST['wp-auth-nonce']) ? sanitize_text_field(wp_unslash((string) $_REQUEST['wp-auth-nonce'])) : '';
+
+        if (! $user instanceof \WP_User || $nonce === '' || ! TwoFactorRequired::available()) {
+            return;
+        }
+
+        // The nonce is looked at only for a locked name: Two Factor checks it again right after,
+        // and notes every one that does not match in the error log.
+        self::refuseIfLocked($user, static fn (): bool => \Two_Factor_Core::verify_login_nonce($user->ID, $nonce));
+    }
+
+    /** The same, where Two Factor asks a logged-in account for its code again. */
+    public static function refuseRevalidation(): void
+    {
+        $user = wp_get_current_user();
+
+        if ($user->exists()) {
+            self::refuseIfLocked($user);
+        }
+    }
+
+    /** @param ?callable(): bool $genuine whether the request may be answered at all */
+    private static function refuseIfLocked(\WP_User $user, ?callable $genuine = null): void
+    {
         $connection = self::address();
 
-        if (! $user instanceof \WP_User || $connection === null) {
+        if ($connection === null) {
             return;
         }
 
         $wait = Attempts::waitFor(get_transient(self::key($connection)), self::nameKey($user->user_login), time());
 
-        if ($wait > 0) {
+        if ($wait > 0 && ($genuine === null || $genuine())) {
             wp_die(self::message($wait), 'Anmeldung gesperrt', ['response' => 429]);
         }
     }
@@ -353,6 +391,10 @@ final class LoginThrottle
      */
     private static function nameKey(string $name): string
     {
+        // The database compares names as if the shorter were filled up with spaces, so a no-break
+        // space, an ideographic space and the others that weigh like a space make no new name at
+        // the end of one – but its weight keeps them. They go before weighing.
+        $name = preg_replace('/[\s\p{Zs}]+$/u', '', $name) ?? $name;
         $weight = self::weight($name);
 
         // Where the database cannot weigh it, the brake's own spelling rules; a name that keeps
