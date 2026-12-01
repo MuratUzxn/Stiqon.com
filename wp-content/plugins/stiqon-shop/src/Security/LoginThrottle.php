@@ -458,13 +458,18 @@ final class LoginThrottle
             $weigh = static fn (string $text): ?string => $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $text));
             $weight = $weigh($name);
 
-            // The weight of a space: what "a a" weighs more than "aa", between the two letters.
+            // The weight of a space: what " x" weighs more than "x" – a space in front, where no
+            // collation joins it to the letter (in Danish, "aa" is one letter: å).
             if (self::$space === null) {
-                $spaced = (string) $weigh('a a');
-                $joined = (string) $weigh('aa');
-                $letter = substr($joined, 0, intdiv(strlen($joined), 2));
-                $unit = substr($spaced, strlen($letter), strlen($spaced) - strlen($joined));
-                self::$space = $letter !== '' && $spaced === $letter.$unit.$letter ? $unit : '';
+                $spaced = (string) $weigh(' x');
+                $plain = (string) $weigh('x');
+                self::$space = $plain !== '' && strlen($spaced) > strlen($plain) && str_ends_with($spaced, $plain) ? substr($spaced, 0, -strlen($plain)) : '';
+            }
+
+            // A database whose space cannot be weighed: the brake's own spelling rules, which take
+            // spaces at the end off themselves – rather than a weight that keeps them.
+            if (self::$space === '') {
+                $weight = null;
             }
 
             // The database compares names as if the shorter were filled up with spaces: whatever

@@ -111,6 +111,23 @@ if (TwoFactorRequired::available()) {
     Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Totp');
     $expect(! Two_Factor_Core::is_user_using_two_factor($staff->ID) && $sessions->get_all() === [], 'Sessions stay valid after the app was reset of an account whose recovery codes are used up.');
 
+    // What else takes an account's last factor: its last recovery code used at a login, and the
+    // app's secret deleted where the app is the only method.
+    [$coder] = $account('editor');
+    Two_Factor_Core::enable_provider_for_user($coder->ID, 'Two_Factor_Backup_Codes');
+    [$lastCode] = Two_Factor_Backup_Codes::get_instance()->generate_codes($coder, ['number' => 1]);
+    $coderSessions = WP_Session_Tokens::get_instance($coder->ID);
+    $coderSessions->create(time() + HOUR_IN_SECONDS);
+    $expect(Two_Factor_Backup_Codes::get_instance()->validate_code($coder, $lastCode) && $coderSessions->get_all() === [], 'Sessions stay valid after the account used its last recovery code, its only method.');
+
+    [$appOnly] = $account('editor');
+    Two_Factor_Totp::get_instance()->set_user_totp_key($appOnly->ID, Two_Factor_Totp::generate_key());
+    Two_Factor_Core::enable_provider_for_user($appOnly->ID, 'Two_Factor_Totp');
+    $appSessions = WP_Session_Tokens::get_instance($appOnly->ID);
+    $appSessions->create(time() + HOUR_IN_SECONDS);
+    delete_user_meta($appOnly->ID, Two_Factor_Totp::SECRET_META_KEY);
+    $expect($appSessions->get_all() === [], 'Sessions stay valid after the secret of the account\'s only method, the app, was deleted.');
+
     // The local site's own administrator alone logs in without one (tools/dev/mu-plugins/stiqon-dev-login.php).
     $exempt = get_users(['meta_key' => 'stiqon_dev_without_second_factor', 'fields' => 'all']);
 
@@ -437,12 +454,22 @@ if (TwoFactorRequired::available()) {
     $_REQUEST['wp-auth-nonce'] = 'erfunden';
     $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request with a nonce that was never handed out.');
 
-    // While a login of the account is in progress, a made-up nonce and the real one once it has
-    // expired get no answer either – only the login in progress does.
+    // While a login of the account is in progress, a made-up nonce gets no answer either – and the
+    // brake reports no failed nonce of its own: Two Factor does that, once.
+    $failedNonces = 0;
+    $countFailedNonce = static function () use (&$failedNonces): void {
+        $failedNonces++;
+    };
+    add_action('two_factor_login_nonce_failed', $countFailedNonce);
     $nonce = Two_Factor_Core::create_login_nonce($staffer->ID);
     $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a made-up nonce while a login of the account is in progress.');
+    $expect($failedNonces === 0, 'The brake reports a failed login nonce of its own – Two Factor reports it again.');
+    remove_action('two_factor_login_nonce_failed', $countFailedNonce);
+
+    // An expired nonce, as Two Factor would have stored it: its hash made with its expiration.
     $stored = get_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, true);
-    update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, ['expiration' => time() - 1] + $stored);
+    $past = time() - 1;
+    update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, ['expiration' => $past, 'key' => wp_hash(wp_json_encode(['user_id' => $staffer->ID, 'expiration' => $past, 'key' => $nonce['key']]), 'nonce')]);
     $_REQUEST['wp-auth-nonce'] = $nonce['key'];
     $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers an expired nonce.');
     update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, $stored);
