@@ -314,8 +314,14 @@ test.describe('mobile navigation', () => {
             await expect(area).toBeInViewport({ ratio: 1 });
         }
 
-        // The current register is set in the text colour. (A type style once shared its name with a colour and greyed links.)
-        await expect(link).toHaveCSS('color', await page.evaluate(() => getComputedStyle(document.body).color));
+        // The current register and every area are set in the text colour. (A type style once shared its name with a colour and greyed links.)
+        const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+
+        await expect(link).toHaveCSS('color', ink);
+
+        for (const area of await areaLinks.all()) {
+            await expect(area).toHaveCSS('color', ink);
+        }
         await expect(page.getByRole('navigation', { name: 'Übersicht' }).getByRole('link', { name: 'Flyer' })).toBeVisible();
 
         // The row ends on the column's line, under the cart: it does not stick out past the icons above it.
