@@ -1,7 +1,8 @@
 <?php
 /**
- * The theme's building blocks: icon, button, chip, segments and tabs, cards,
- * section heading, logo.
+ * The theme's building blocks: class and attribute lists, icon, button, filter
+ * chips (one, or a row of links) and tabs, the cards of designs, products and
+ * references, section heading, motif button, logo.
  *
  * Each function returns finished markup – everything variable is escaped
  * inside – so templates print the result as it is.
