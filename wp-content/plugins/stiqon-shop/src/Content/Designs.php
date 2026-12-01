@@ -102,6 +102,7 @@ final class Designs
         add_action('after_setup_theme', [self::class, 'imageSize']);
         add_filter('the_posts', [self::class, 'onlyShown'], 10, 2);
         add_filter('redirect_canonical', [self::class, 'noWayToHidden']);
+        add_filter('old_slug_redirect_post_id', [self::class, 'noOldAddress']);
         add_action('pre_get_posts', [self::class, 'listed']);
         add_action('save_post_'.self::TYPE, [self::class, 'forgetShown']);
         add_action('deleted_post', [self::class, 'forgetShown']);
@@ -787,9 +788,18 @@ final class Designs
             return $redirect;
         }
 
-        $post = get_post(url_to_postid($redirect));
+        return self::unknown(url_to_postid($redirect)) ? false : $redirect;
+    }
 
-        return $post instanceof WP_Post && self::isHidden($post) && ! current_user_can('edit_post', $post->ID) ? false : $redirect;
+    /**
+     * WordPress remembers the old address of a published post that was given a
+     * new one, and forwards from there (wp_old_slug_redirect(), before the guess
+     * above): a design renamed while it waits for its release would give its new
+     * address away, and so would its picture.
+     */
+    public static function noOldAddress(mixed $id): mixed
+    {
+        return is_numeric($id) && self::unknown((int) $id) ? 0 : $id;
     }
 
     /**
@@ -1040,11 +1050,16 @@ final class Designs
     }
 
     /**
-     * An embed would name a design that is not shown.
+     * An embed (oEmbed) would name a design that is not shown and show its
+     * picture – asked for by the design's address or by its picture's: its page,
+     * ?attachment_id=… or ?p=…. Not for its editors either: an embed is for
+     * other pages, which show what the shop shows.
      */
     public static function noEmbed(mixed $id): mixed
     {
-        return is_numeric($id) && get_post_type((int) $id) === self::TYPE && ! self::isShown((int) $id) ? 0 : $id;
+        $post = is_numeric($id) && (int) $id > 0 ? get_post((int) $id) : null;
+
+        return $post instanceof WP_Post && self::isHidden($post) ? 0 : $id;
     }
 
     /**

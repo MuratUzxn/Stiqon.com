@@ -1239,7 +1239,7 @@ test.describe('designs the shop does not show', () => {
         });
     }
 
-    test('the picture under review is not in the media library', async ({ page, request }) => {
+    test('the picture under review is not in the media library', async ({ page, request, baseURL }) => {
         const id = designId('beispiel-herbstmarkt');
         const picture = cli('post', 'meta', 'get', id, '_thumbnail_id');
         const released = cli('post', 'meta', 'get', designId('beispiel-konfetti'), '_thumbnail_id');
@@ -1285,6 +1285,16 @@ test.describe('designs the shop does not show', () => {
         // Its page would name it, and the redirect to its file as well.
         expect((await page.request.get(`/?attachment_id=${picture}`, { maxRedirects: 0 })).status()).toBe(404);
 
+        // Nor is it embedded (oEmbed), whichever address of it is given.
+        const slug = cli('post', 'get', picture, '--field=post_name');
+
+        for (const address of [`/?attachment_id=${picture}`, `/?p=${picture}`, `/design/beispiel-herbstmarkt/${slug}/`]) {
+            const response = await request.get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(new URL(address, baseURL).href)}`);
+
+            expect(response.status(), address).toBe(404);
+            expect(await response.text(), address).not.toContain('Herbstmarkt');
+        }
+
         // No trackback address forwards to it.
         for (const path of [`/design/?tb=1&z=/${picture}`, `/wp-trackback.php?z=/${picture}`]) {
             const response = await request.get(path, { maxRedirects: 0 });
@@ -1294,7 +1304,7 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
-    test('a draft\'s preview chosen from the media library is kept back with it', async ({ page, request }) => {
+    test('a draft\'s preview chosen from the media library is kept back with it', async ({ page, request, baseURL }) => {
         // The library counts a picture no post was uploaded for as published, wherever it is used.
         const picture = cli('eval', 'echo wp_insert_attachment(["post_title" => "Entwurfsvorschau", "post_name" => "entwurfsvorschau", "post_mime_type" => "image/png", "post_status" => "inherit"], false, 0);');
         const draft = cli('post', 'create', '--post_type=stiqon_design', '--post_status=draft', '--post_title=Entwurf mit Vorschau', '--porcelain');
@@ -1307,6 +1317,7 @@ test.describe('designs the shop does not show', () => {
             expect(library.map((item) => String(item.id))).not.toContain(picture);
             expect(await (await request.get(`/wp-json/wp/v2/media?include=${picture}`)).json()).toEqual([]);
             expect(await answer(request, 'GET', `/wp-json/wp/v2/media/${picture}`)).toEqual(await answer(request, 'GET', `/wp-json/wp/v2/media/${missing}`));
+            expect((await request.get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(new URL(`/?attachment_id=${picture}`, baseURL).href)}`)).status()).toBe(404);
             expect((await page.request.get(`/?attachment_id=${picture}`, { maxRedirects: 0 })).status()).toBe(404);
 
             // The draft itself: unknown, not "forbidden".
@@ -1314,6 +1325,26 @@ test.describe('designs the shop does not show', () => {
         } finally {
             cli('post', 'delete', draft, '--force');
             cli('post', 'delete', picture, '--force');
+        }
+    });
+
+    test('a design renamed while it waits for its release does not lead from its old address to the new one', async ({ request }) => {
+        const id = designId('beispiel-herbstmarkt');
+
+        // WordPress keeps the old address of a published post that is given a new one.
+        cli('post', 'update', id, '--post_name=beispiel-herbstmarkt-2027');
+
+        try {
+            for (const path of ['/design/beispiel-herbstmarkt/', '/design/beispiel-herbstmarkt/embed/']) {
+                const response = await request.get(path, { maxRedirects: 0 });
+
+                expect(response.status(), path).toBe(404);
+                expect(response.headers().location, path).toBeUndefined();
+                expect(await response.text(), path).not.toContain('herbstmarkt-2027');
+            }
+        } finally {
+            cli('post', 'update', id, '--post_name=beispiel-herbstmarkt');
+            cli('post', 'meta', 'delete', id, '_wp_old_slug');
         }
     });
 

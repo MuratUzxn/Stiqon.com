@@ -169,6 +169,7 @@ try {
         $expect(get_post_status($id) === $status && in_array($id, Designs::hidden()['designs'], true), "A design in the state {$status} is not kept back.");
         $expect(in_array($previews[$status], Designs::hidden()['images'], true), "The preview of a design in the state {$status}, chosen from the media library, is not kept back.");
         $expect($guest('/wp/v2/media/'.$previews[$status])->get_status() === 404 && $guest('/wp/v2/media', ['include' => [$previews[$status]]])->get_data() === [], "The interface hands out the preview of a design in the state {$status}.");
+        $expect(apply_filters('oembed_request_post_id', $previews[$status], '') === 0, "The preview of a design in the state {$status} is embedded.");
     }
 
     $expect(in_array($uploaded, Designs::hidden()['images'], true), 'A picture uploaded for a draft is not kept back.');
@@ -204,6 +205,24 @@ if (is_wp_error($contributor)) {
     } finally {
         wp_set_current_user(0);
         wp_delete_user($contributor);
+    }
+}
+
+// WordPress forwards from the old address of a renamed post, and embeds the post an address
+// names – neither names what the shop does not show. Staff, who may edit it, are still forwarded.
+if ($unreleased !== null) {
+    $waiting = (int) get_post_thumbnail_id($unreleased);
+
+    $expect(apply_filters('old_slug_redirect_post_id', $unreleased->ID) === 0 && apply_filters('old_slug_redirect_post_id', $waiting) === 0, 'The old address of a design that is not shown, or of its picture, leads to the new one.');
+    $expect(apply_filters('old_slug_redirect_post_id', Designs::shownIds()[0]) === Designs::shownIds()[0], 'The old address of a shown design no longer leads to the new one.');
+    $expect(apply_filters('oembed_request_post_id', $waiting, '') === 0 && apply_filters('oembed_request_post_id', $used, '') === $used, 'Embeds of pictures do not follow what the shop shows.');
+
+    $administrator = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+
+    if ($administrator instanceof WP_User) {
+        wp_set_current_user($administrator->ID);
+        $expect(apply_filters('old_slug_redirect_post_id', $unreleased->ID) === $unreleased->ID, 'Staff are not forwarded from the old address of a design that waits for its release.');
+        wp_set_current_user(0);
     }
 }
 
