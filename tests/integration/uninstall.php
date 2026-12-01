@@ -15,7 +15,7 @@ $expect = static function (bool $holds, string $problem) use (&$problems): void 
     }
 };
 
-$own = ['stiqon_shop_defaults_applied', 'stiqon_shop_rules'];
+$own = ['stiqon_shop_defaults_applied', 'stiqon_shop_rules', 'stiqon_shop_design_rules', 'stiqon_shop_design_media'];
 $kept = array_combine($own, array_map(static fn (string $option): mixed => get_option($option, null), $own));
 $brake = 'stiqon_login_'.wp_hash('uninstall check '.wp_generate_password(8, false, false));
 
@@ -26,6 +26,8 @@ set_transient('stiqon_loginless_probe', 'stays', 600);
 $shop = [
     'products' => (int) wp_count_posts('product')->publish,
     'references' => (int) wp_count_posts('stiqon_referenz')->publish,
+    'designs' => (int) wp_count_posts('stiqon_design')->publish,
+    'media' => (int) wp_count_terms(['taxonomy' => 'stiqon_design_medium', 'hide_empty' => false]),
     'city' => get_option('woocommerce_store_city'),
     'privacy' => get_option('show_avatars'),
 ];
@@ -46,6 +48,8 @@ $expect(get_transient($brake) === false, 'Deleting the plugin leaves the login b
 $expect(get_transient('stiqon_loginless_probe') === 'stays', 'Deleting the plugin removes a transient that only begins like the login brake\'s.');
 $expect((int) wp_count_posts('product')->publish === $shop['products'], 'Deleting the plugin removes products.');
 $expect((int) wp_count_posts('stiqon_referenz')->publish === $shop['references'], 'Deleting the plugin removes references.');
+$expect((int) wp_count_posts('stiqon_design')->publish === $shop['designs'], 'Deleting the plugin removes designs.');
+$expect((int) wp_count_terms(['taxonomy' => 'stiqon_design_medium', 'hide_empty' => false]) === $shop['media'], 'Deleting the plugin removes the media of the designs.');
 $expect(get_option('woocommerce_store_city') === $shop['city'] && get_option('show_avatars') === $shop['privacy'], 'Deleting the plugin changes the shop\'s settings.');
 
 // Back as it was.

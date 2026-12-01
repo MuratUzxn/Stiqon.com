@@ -483,7 +483,7 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   statt des Satzes.
 - **Plugin löschen** (nicht nur ausschalten) entfernt seine Einstellungen, das Suchverzeichnis
   und die Zähler der Anmeldebremse (`uninstall.php`). Produkte mit ihren Einstellungen für die
-  Zeichnung, Referenzen und Bestellungen bleiben.
+  Zeichnung, Referenzen, Designs mit ihren Werbemitteln und Anlässen und Bestellungen bleiben.
 
 ## Suche
 
