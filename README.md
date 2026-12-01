@@ -228,7 +228,9 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
   verlangt, an einer Stelle statt über die Seite verteilt. Die beiden Zeilen stehen überall, wo
   WooCommerce die Bankverbindung druckt: auf der Bestätigung, im Kundenkonto und in der E-Mail
   (`woocommerce_bacs_account_fields`, `inc/shop.php`). Wer Zahlungen nach etwas anderem als der
-  Bestellnummer zuordnet, ändert den Verwendungszweck dort.
+  Bestellnummer zuordnet, ändert den Verwendungszweck dort. Die Nummer steht da, wie sie ist –
+  WordPress setzte sonst „2026x0042“ als „2026×0042“. Ist kein Konto hinterlegt, weil die Bank im
+  Satz darüber steht, bleibt die Liste ganz weg, wie bei WooCommerce selbst.
 - **Kasse und Anmeldung:** Die Fragen nach Kundenkonto und Gutschein sind zwei schlichte Zeilen
   über dem Formular – die meisten brauchen keine von beiden. Anmelden und Registrieren stehen als
   zwei Karten nebeneinander, jede mit ihrem einen Knopf über die ganze Breite.

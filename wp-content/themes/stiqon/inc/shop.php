@@ -737,11 +737,22 @@ add_filter('woocommerce_bacs_account_fields', static function (mixed $fields, mi
         return $fields;
     }
 
+    // An account without a single entry is not printed at all: a shop may name its bank in the
+    // sentence above the list instead. The two lines alone would bring the heading back, over
+    // an account that is not there.
+    if (array_filter(array_column($fields, 'value')) === []) {
+        return $fields;
+    }
+
     // As plain text: the list also goes into e-mails that carry no markup.
     $amount = html_entity_decode(wp_strip_all_tags(wc_price((float) $order->get_total(), ['currency' => $order->get_currency()])), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
+    // The number as it is, to be typed or copied: WooCommerce sets every entry as running text,
+    // which makes "2026x0042" a "2026×0042" and "A - 12" an "A – 12". What stands in <code> it leaves alone.
+    $number = '<code>'.esc_html((string) $order->get_order_number()).'</code>';
+
     $fields['amount'] = ['label' => 'Betrag', 'value' => $amount];
-    $fields['reference'] = ['label' => 'Verwendungszweck', 'value' => 'Bestellung '.$order->get_order_number()];
+    $fields['reference'] = ['label' => 'Verwendungszweck', 'value' => 'Bestellung '.$number];
 
     return $fields;
 }, 10, 2);

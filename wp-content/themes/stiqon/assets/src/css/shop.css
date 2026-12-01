@@ -1042,6 +1042,11 @@
     margin-top: 0;
 }
 
+/* The order's number is marked as text to be taken literally (inc/shop.php); it looks like the rest. */
+.woocommerce .woocommerce-bacs-bank-details code {
+    font: inherit;
+}
+
 .woocommerce table.woocommerce-table--order-details tbody td,
 .woocommerce table.woocommerce-table--order-details thead th {
     padding-block: 0.75rem;
