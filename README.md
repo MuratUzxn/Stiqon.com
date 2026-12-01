@@ -391,6 +391,9 @@ alle seine Varianten; eine Variante erscheint, wenn nach ihr gefragt ist („kra
   in wessen Anfrage es entsteht.
 - Eine Suche nur nach Produkten (`/?s=…&post_type=product`, das Suchfeld von WooCommerce) führt auf
   dieselbe Ergebnisseite.
+- Designs kennt die Suche nicht. Findet sie nichts, während sie über der Liste oder einer Seite der
+  Designs geöffnet ist, sagt sie, dass Designs über Werbemittel und Anlass zu finden sind, und führt
+  zur Liste.
 - Solange WooCommerce den Shop als „Demnächst verfügbar“ ankündigt, findet die Suche für Besucher
   nichts; wer den Shop verwaltet, sucht normal.
 
