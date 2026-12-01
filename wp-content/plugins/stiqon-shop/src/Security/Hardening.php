@@ -13,7 +13,9 @@ use WP_REST_Request;
  *   the brake or the second factor, and pingbacks that make the shop call
  *   other servers.
  * - The file editor of the administration, which writes PHP into theme and
- *   plugins: one stolen session would be enough to take over the server.
+ *   plugins: the shortest way from a stolen session to code on the server.
+ *   (Administrators can still install plugins – the second factor is what
+ *   guards their sessions.)
  * - Application passwords, logins for programs that skip the second factor.
  *   WooCommerce's own REST keys are separate and keep working.
  * - Everything that shows the names of the accounts behind the shop, half of
@@ -68,11 +70,14 @@ final class Hardening
     /**
      * An author page, by name or by number, or a feed is a page that is not
      * there. The administration and the REST interface read the same query
-     * variables for their own purposes and are left alone.
+     * variables for their own purposes and are left alone – the REST interface
+     * only where it answers: WordPress serves it for a rest_route that is not
+     * empty (rest_api_loaded()). An empty one, as in /?author=1&rest_route=, is
+     * an ordinary page request and must not open the author page again.
      */
     public static function withoutAuthorsAndFeeds(mixed $vars): mixed
     {
-        if (! is_array($vars) || is_admin() || isset($vars['rest_route'])) {
+        if (! is_array($vars) || is_admin() || (defined('WP_ADMIN') && WP_ADMIN) || ! empty($vars['rest_route'])) {
             return $vars;
         }
 

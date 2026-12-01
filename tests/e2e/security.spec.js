@@ -61,10 +61,14 @@ test.describe('what every page tells the browser', () => {
             expect(headers['strict-transport-security'], path).toBeUndefined();
         }
 
+        // The administration: WordPress sends its own frame headers there; the others are the plugin's.
         await logInAsAdministrator(page);
 
         const admin = (await page.goto('/wp-admin/edit.php?post_type=page')).headers();
 
+        expect(admin['x-content-type-options']).toBe('nosniff');
+        expect(admin['referrer-policy']).toBe('strict-origin-when-cross-origin');
+        expect(admin['permissions-policy']).toBe('camera=(), microphone=(), geolocation=()');
         expect(admin['x-frame-options']).toBe('SAMEORIGIN');
         expect(admin['content-security-policy']).toContain("frame-ancestors 'self'");
     });
@@ -74,7 +78,7 @@ test.describe('what the shop does not give away', () => {
     test.use({ expectedStatuses: [404] });
 
     test('author pages and feeds are not there, and no address leads to an account\'s name', async ({ page }) => {
-        for (const path of ['/?author=1', '/author/admin/', '/feed/', '/comments/feed/', '/produkt/runde-sticker/feed/']) {
+        for (const path of ['/?author=1', '/?author=1&rest_route=', '/author/admin/', '/feed/', '/?feed=rss2&rest_route=', '/comments/feed/', '/produkt/runde-sticker/feed/']) {
             const response = await page.goto(path);
 
             expect(response.status(), path).toBe(404);
@@ -163,12 +167,41 @@ test.describe('the login brake', () => {
     });
 });
 
+test.describe('logins sent all at once', () => {
+    test('do not slip past the count: they are checked one after the other', async ({ request }, testInfo) => {
+        // A connection of this run alone – an IPv6 network from the range for documentation –
+        // and ten wrong passwords for one name at the same moment. The local server answers six
+        // requests at once; counted only afterwards, all ten would get through to the password.
+        const network = `2001:db8:${(Date.now() % 0xffff).toString(16)}:${testInfo.project.name === 'mobile' ? 2 : 1}`;
+        const name = unique('ansturm', testInfo);
+        const answers = await Promise.all(Array.from({ length: 10 }, (_, attempt) => request.post('/wp-login.php', {
+            form: { log: name, pwd: `falsch-${attempt}` },
+            headers: { 'X-Stiqon-Test-Address': `${network}::${attempt + 1}` },
+        }).then((response) => response.text())));
+
+        const failed = answers.filter((answer) => answer.includes('passen nicht zusammen')).length;
+        const refused = answers.filter((answer) => answer.includes('Zu viele fehlgeschlagene Anmeldungen')).length;
+
+        expect(failed + refused).toBe(10);
+        expect(failed).toBe(5);
+        expect(refused).toBe(5);
+    });
+});
+
 test.describe('a second factor for everyone who runs the shop', () => {
-    test('a new member of staff sets it up before anything else, and logs in with it from then on', async ({ page }, testInfo) => {
+    test('a new member of staff sets it up before anything else, and logs in with it from then on', async ({ page, browser }, testInfo) => {
         const login = unique('team', testInfo);
         const password = `Team-${Date.now()}-Passwort`;
 
         cli('user', 'create', login, `${login}@example.com`, '--role=shop_manager', `--user_pass=${password}`);
+
+        // Somewhere else, the same password was used before the second factor existed.
+        const elsewhere = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+        const before = await elsewhere.newPage();
+
+        await logInAt(before, login, password);
+        await expect(before).toHaveURL(/\/wp-admin\/profile\.php$/);
+        await before.waitForLoadState('load');
 
         // Every page of the administration leads to the profile, which says why.
         await logInAt(page, login, password);
@@ -191,6 +224,15 @@ test.describe('a second factor for everyone who runs the shop', () => {
         await page.locator('#two-factor-totp-authcode').fill(authenticatorCode(secret));
         await page.locator('#two-factor-totp-options .totp-submit').click();
         await expect(page.locator('#two-factor-totp-options .success')).toBeVisible();
+
+        // The backup codes, right away in the same session: it has just shown the app's code.
+        await page.locator('.button-two-factor-backup-codes-generate').click();
+        await expect(page.locator('.two-factor-backup-codes-unused-codes li')).toHaveCount(10);
+
+        // The session from before the setup is over: its cookie no longer opens anything.
+        await before.goto('/wp-admin/');
+        await expect(before).toHaveURL(/wp-login\.php/);
+        await elsewhere.close();
 
         // From now on the administration is open...
         await page.goto('/wp-admin/edit.php?post_type=product');

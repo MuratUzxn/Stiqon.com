@@ -292,7 +292,11 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   ein: eine Authenticator-App (empfohlen) oder Codes per E-Mail, dazu Ersatzcodes. Die übrigen
   Seiten der Verwaltung sind bis dahin gesperrt; danach fragt jede Anmeldung nach dem Code.
   Kundenkonten bleiben unberührt. Bis zur Einrichtung schützt allein das Passwort – neue
-  Mitarbeiterkonten richten den Faktor deshalb gleich bei der ersten Anmeldung ein. Two Factors
+  Mitarbeiterkonten richten den Faktor deshalb gleich bei der ersten Anmeldung ein. Sobald ein
+  Konto seinen ersten Faktor hat, enden alle anderen Sitzungen des Kontos (ein vorher
+  gestohlenes Passwort behält kein Cookie), und die Sitzung, die ihn eingerichtet hat, darf gleich
+  die Ersatzcodes erzeugen. Two Factor tut beides selbst nur, wenn der Faktor über das
+  Profil-Formular eingeschaltet wird, nicht beim Knopf „Bestätigen“ der App. Two Factors
   Testverfahren (ein Knopf statt eines Codes, angeboten, sobald `WP_DEBUG` an ist) ist immer
   abgeschaltet. Fehlt Two Factor, sagt die Verwaltung es jedem Administrator; erzwungen wird dann
   nichts, und der Shop läuft weiter.
@@ -300,12 +304,18 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   Administrator den Faktor im Profil des Kontos zurück (Benutzer → Konto bearbeiten →
   Zwei-Faktor-Optionen) oder, wo der Hoster WP-CLI anbietet, `wp two-factor disable <name> --yes`.
   Danach richtet das Konto bei der nächsten Anmeldung einen neuen Faktor ein.
-- **Anmeldebremse:** Fünf Fehlversuche mit demselben Namen von derselben Adresse innerhalb von
+- **Anmeldebremse:** Fünf Fehlversuche mit demselben Namen vom selben Anschluss innerhalb von
   15 Minuten sperren diesen Namen dort für 15 Minuten, auch für das richtige Passwort; 30
-  Fehlversuche von einer Adresse sperren die Adresse für alle Namen. Das gilt für WordPress'
-  Anmeldung und die des Kundenkontos. Ein Name ohne Konto wird genauso gebremst wie einer mit, und
-  die Meldung sagt nur, wie lange es dauert. Gespeichert wird keine Adresse und kein Name, nur
-  ein Schlüssel daraus, der mit der Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
+  Fehlversuche von einem Anschluss sperren ihn für alle Namen. Das gilt für WordPress' Anmeldung,
+  die des Kundenkontos und die Codes des zweiten Faktors. Ein Name ist ein Name, wie immer er
+  geschrieben ist (Groß und klein, unsichtbare Zeichen, Vollbreite-Buchstaben, Akzente), und ein
+  Anschluss ist bei IPv6 sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter
+  einer Sperre der Datenbank nacheinander geprüft, damit gleichzeitige Anfragen die Zählung nicht
+  überholen. Eine gesperrte Anmeldung wird abgewiesen, bevor WordPress das Passwort prüft: Sie
+  kostet nichts, und an der Antwortzeit lässt sich nicht ablesen, ob es das Konto gibt. Ein Name
+  ohne Konto wird genauso gebremst wie einer mit, und die Meldung sagt nur, wie lange es dauert.
+  Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
+  der mit der letzten Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
 - **Hinter einem Proxy oder CDN**, der alle Besucher unter seiner eigenen Adresse zeigt, sperrte
   die Bremse alle zugleich. Dann nennt ein kleines Plugin der Bremse die Adresse des Besuchers
   aus dem Kopf, den nur dieser Proxy setzt (Filter `stiqon_login_client_address`) – nie aus
@@ -316,15 +326,19 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   `Permissions-Policy` ohne Kamera, Mikrofon und Standort; über HTTPS zusätzlich
   `Strict-Transport-Security` für ein Jahr, ohne Subdomains. Eine Richtlinie für Skripte gibt es
   bewusst nicht: WooCommerce, Germanized und die Zahlungs-Plugins schreiben eigene Skripte in
-  die Seiten, eine solche Richtlinie bräche Kasse und Zahlung. Bilder, Stylesheets und Skripte
+  die Seiten, eine solche Richtlinie bräche Kasse und Zahlung. Was WordPress oder ein Plugin für
+  eine Antwort schon gesetzt hat, bleibt (etwa WooCommerces strengere Referrer-Regel beim
+  Zurücksetzen eines Passworts). Bilder, Stylesheets und Skripte
   liefert der Webserver ohne WordPress aus; dieselben Header setzt dort, wer möchte, in der
   Konfiguration des Servers.
 - **Geschlossen:** XML-RPC (alte Schnittstelle für Blog-Programme und Pingbacks – Anmeldungen an
-  Bremse und zweitem Faktor vorbei); der Datei-Editor der Verwaltung; Anwendungspasswörter
+  Bremse und zweitem Faktor vorbei); der Datei-Editor der Verwaltung (der kürzeste Weg von einer
+  gestohlenen Sitzung zu Code auf dem Server – Plugins installieren können Administratoren
+  weiterhin; ihre Sitzungen schützt der zweite Faktor); Anwendungspasswörter
   (Anmeldungen für Programme ohne zweiten Faktor; WooCommerces REST-Schlüssel sind davon
   getrennt und funktionieren weiter). Und alles, was die Namen der Konten zeigt, also die Hälfte
   einer Anmeldung: Autorenseiten (auch `/?author=1`, das WordPress sonst auf den Namen
-  weiterleitet), Feeds (sie nennen den Autor jedes Eintrags; der Shop hat kein Blog), die
+  weiterleitet, und mit einem leeren `rest_route` dahinter), Feeds (sie nennen den Autor jedes Eintrags; der Shop hat kein Blog), die
   Benutzerliste der REST-Schnittstelle (nur für Mitarbeiter, die sie im Editor brauchen),
   WordPress' Sitemap der Benutzer und der Autor in Einbettungen (oEmbed).
 - **Lokale Seiten:** Das Verwaltungskonto der Entwicklung meldet sich ohne zweiten Faktor an, und

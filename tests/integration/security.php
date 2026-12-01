@@ -75,6 +75,20 @@ if (TwoFactorRequired::available()) {
 
     $expect(Two_Factor_Core::is_user_using_two_factor($manager->ID) && ! TwoFactorRequired::outstanding($manager), 'An account with the authenticator app set up is still asked to set up a second factor.');
 
+    // The first second factor ends the account's other sessions: a password stolen before the
+    // setup must not keep its cookie. A further method changes nothing about the sessions.
+    [$staff] = $account('editor');
+    $sessions = WP_Session_Tokens::get_instance($staff->ID);
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Email');
+    $expect($sessions->get_all() === [], 'Sessions from before the first second factor stay valid: '.count($sessions->get_all()).' left.');
+
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    Two_Factor_Totp::get_instance()->set_user_totp_key($staff->ID, Two_Factor_Totp::generate_key());
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $expect(count($sessions->get_all()) === 1, 'Adding a second method ends sessions that went through the first.');
+
     // The local site's own administrator alone logs in without one (tools/dev/mu-plugins/stiqon-dev-login.php).
     $exempt = get_users(['meta_key' => 'stiqon_dev_without_second_factor', 'fields' => 'all']);
 
@@ -95,7 +109,9 @@ foreach (['edit_files', 'edit_plugins', 'edit_themes'] as $capability) {
 }
 
 // Author pages, by name and by number, and feeds are pages that are not there.
-foreach ([['author' => '1'], ['author_name' => 'admin'], ['feed' => 'feed'], ['feed' => 'rss2', 'post_type' => 'product']] as $asked) {
+// An empty rest_route is no REST request (WordPress serves REST only for one that is not
+// empty) and must not open them again: /?author=1&rest_route= forwarded to the author's name.
+foreach ([['author' => '1'], ['author_name' => 'admin'], ['feed' => 'feed'], ['feed' => 'rss2', 'post_type' => 'product'], ['author' => '1', 'rest_route' => ''], ['feed' => 'rss2', 'rest_route' => '']] as $asked) {
     $vars = apply_filters('request', $asked);
 
     $expect(($vars['error'] ?? '') === '404' && ! isset($vars['author']) && ! isset($vars['author_name']) && ! isset($vars['feed']), 'A request for '.http_build_query($asked).' is not answered as a page that is not there.');
@@ -141,8 +157,11 @@ $from = static function (string $address): void {
 };
 
 $base = random_int(1, 200);
-$addresses = ['192.0.2.'.$base, '192.0.2.'.($base + 1), '192.0.2.'.($base + 2), '192.0.2.'.($base + 3)];
-$names = [];
+$addresses = ['192.0.2.'.$base, '192.0.2.'.($base + 1), '192.0.2.'.($base + 2), '192.0.2.'.($base + 3), '192.0.2.'.($base + 4)];
+// IPv6 from the range set aside for documentation (RFC 3849): one /64 network, and a second one.
+$network = sprintf('2001:db8:%x:1', $base);
+$addresses[] = $network.'::/64';
+$addresses[] = sprintf('2001:db8:%x:2', $base).'::/64';
 
 $expect(has_action('wp_login_failed', [LoginThrottle::class, 'count']) !== false && has_action('wp_login', [LoginThrottle::class, 'forgive']) !== false, 'The login brake is not told about failed and successful logins.');
 
@@ -205,14 +224,74 @@ for ($attempt = 1; $attempt <= Attempts::PER_ADDRESS; $attempt++) {
 $names[] = $fresh = 'neu-'.strtolower(wp_generate_password(8, false, false));
 $expect($locked(wp_authenticate($fresh, 'falsch')), 'After '.Attempts::PER_ADDRESS.' failed logins from one address, a new name from there is not locked.');
 
+// One name however it is written: capitals, an invisible character, full-width letters – the
+// database finds the same account under each, so each must count against it.
+$from($addresses[4]);
+[$spelled, $spelledPassword] = $account('customer');
+$fullWidth = static fn (string $text): string => implode('', array_map(static fn (string $character): string => ord($character) >= 0x21 && ord($character) <= 0x7E ? mb_chr(ord($character) + 0xFEE0, 'UTF-8') : $character, str_split($text)));
+$spellings = [$spelled->user_login, strtoupper($spelled->user_login), "\u{200B}".$spelled->user_login, $fullWidth($spelled->user_login), ' '.$spelled->user_login."\u{00AD}"];
+
+foreach (array_slice($spellings, 0, Attempts::PER_NAME) as $spelling) {
+    wp_authenticate($spelling, 'falsch');
+}
+
+$expect($locked(wp_authenticate($spelled->user_login, $spelledPassword)), 'Writing a name differently each time gets past the brake.');
+
+// A refused login is refused before the password is checked: it costs nothing, and how long it
+// takes does not tell whether the account exists. WordPress checks passwords again afterwards.
+$checked = 0;
+$counter = static function (mixed $check) use (&$checked): mixed {
+    $checked++;
+
+    return $check;
+};
+
+add_filter('check_password', $counter);
+wp_authenticate($spelled->user_login, $spelledPassword);
+$expect($checked === 0, 'A locked login still has its password checked.');
+$from($addresses[2]);
+wp_authenticate($spelled->user_login, $spelledPassword);
+$expect($checked === 1, 'After a refused login, the next login does not have its password checked.');
+remove_filter('check_password', $counter);
+$expect(has_filter('authenticate', 'wp_authenticate_username_password') === 20 && has_filter('authenticate', 'wp_authenticate_email_password') === 20, 'After a refused login WordPress\' password checks are not back in place.');
+
+// The count is kept under a lock of the database, taken before the password is checked: logins
+// from one connection sent all at once are checked one after the other.
+$lock = null;
+$probe = static function (mixed $user) use (&$lock): mixed {
+    global $wpdb;
+
+    $lock = $wpdb->get_var($wpdb->prepare('SELECT IS_USED_LOCK(%s) = CONNECTION_ID()', 'stiqon_login_'.wp_hash('connection '.LoginThrottle::address())));
+
+    return $user;
+};
+
+$from($addresses[4]);
+add_filter('authenticate', $probe, 20);
+wp_authenticate('irgendwer-'.strtolower(wp_generate_password(6, false, false)), 'falsch');
+remove_filter('authenticate', $probe, 20);
+$expect((string) $lock === '1', 'The password is checked without the lock of the connection being held.');
+
+// IPv6: one /64 network is one connection, whatever address within it each attempt uses.
+$names[] = $six = 'sechs-'.strtolower(wp_generate_password(8, false, false));
+
+for ($attempt = 1; $attempt <= Attempts::PER_NAME; $attempt++) {
+    $from($network.'::'.dechex($attempt * 4099));
+    wp_authenticate($six, 'falsch');
+}
+
+$from($network.':ffff:ffff:ffff:ffff');
+$expect(LoginThrottle::address() === $network.'::/64', 'An IPv6 address is not counted by its /64 network: '.LoginThrottle::address().'.');
+$expect($locked(wp_authenticate($six, 'falsch')), 'Changing addresses within one IPv6 network gets past the brake.');
+$from(sprintf('2001:db8:%x:2::1', $base));
+$expect($failed(wp_authenticate($six, 'falsch')), 'Another IPv6 network is locked along with the one that was tried.');
+$from('::ffff:'.$addresses[0]);
+$expect(LoginThrottle::address() === $addresses[0], 'An IPv4 address written as IPv6 is a connection of its own.');
+
 // --- Tidying up --------------------------------------------------------------------
 
 foreach ($addresses as $address) {
     LoginThrottle::forget($address);
-
-    foreach ($names as $name) {
-        LoginThrottle::forget($address, $name);
-    }
 }
 
 unset($_SERVER['REMOTE_ADDR']);

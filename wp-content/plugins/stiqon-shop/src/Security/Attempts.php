@@ -83,4 +83,82 @@ final class Attempts
 
         return max(0, max($ends) - $now);
     }
+
+    /*
+     * What the brake keeps per connection: the connection's own failures and
+     * lock, and under "names" the same for each name tried from it (by a key the
+     * brake makes from the name). One record per connection, so that trying many
+     * names adds no records – and they are counted under one lock.
+     */
+
+    /**
+     * @return array{failures: list<int>, until: int, names: array<string, array{failures: list<int>, until: int}>}
+     */
+    public static function connection(mixed $state): array
+    {
+        $names = [];
+
+        foreach (is_array($state) && is_array($state['names'] ?? null) ? $state['names'] : [] as $key => $entry) {
+            if (is_string($key) && $key !== '') {
+                $names[$key] = self::normalised($entry);
+            }
+        }
+
+        return self::normalised($state) + ['names' => $names];
+    }
+
+    /** How many seconds logins with a name from a connection are still refused at $now. */
+    public static function waitFor(mixed $state, string $name, int $now): int
+    {
+        $state = self::connection($state);
+
+        return max(self::lockedFor($state, $now), self::lockedFor($state['names'][$name] ?? null, $now));
+    }
+
+    /**
+     * The connection's state after a failed login with a name at $now: counted
+     * for the connection (Attempts::PER_ADDRESS) and for the name
+     * (Attempts::PER_NAME). Names whose failures have all left the window are
+     * forgotten on the way.
+     *
+     * @return array{failures: list<int>, until: int, names: array<string, array{failures: list<int>, until: int}>}
+     */
+    public static function failedWith(mixed $state, string $name, int $now): array
+    {
+        $state = self::connection($state);
+        $names = $state['names'];
+        $names[$name] = self::failed($names[$name] ?? null, $now, self::PER_NAME);
+
+        return self::failed($state, $now, self::PER_ADDRESS) + [
+            'names' => array_filter($names, static fn (array $entry): bool => self::keepFor($entry, $now) > 0),
+        ];
+    }
+
+    /**
+     * The connection's state after a login with a name succeeded: the name's
+     * failures are forgiven. The connection's own count stays – many names tried
+     * and one that worked is still many names tried.
+     *
+     * @return array{failures: list<int>, until: int, names: array<string, array{failures: list<int>, until: int}>}
+     */
+    public static function succeededWith(mixed $state, string $name): array
+    {
+        $state = self::connection($state);
+        unset($state['names'][$name]);
+
+        return $state;
+    }
+
+    /** For how many seconds from $now a connection's state still matters; 0 when it can go. */
+    public static function keepConnectionFor(mixed $state, int $now): int
+    {
+        $state = self::connection($state);
+        $keep = [self::keepFor($state, $now)];
+
+        foreach ($state['names'] as $entry) {
+            $keep[] = self::keepFor($entry, $now);
+        }
+
+        return max($keep);
+    }
 }

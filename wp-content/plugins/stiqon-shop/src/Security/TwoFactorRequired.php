@@ -20,11 +20,24 @@ use WP_User;
  *
  * Without Two Factor nothing is enforced: the administration says so plainly,
  * and the shop keeps working.
+ *
+ * The moment an account gets its first second factor, every other session of
+ * it ends – a password stolen before the setup must not keep its cookie – and
+ * the session that set the factor up counts as one that went through it, so
+ * the backup codes can be made right away. Two Factor does both when a factor
+ * is switched on in the profile form, but not when the authenticator app is
+ * set up with its button "Bestätigen", the way everybody does it.
  */
 final class TwoFactorRequired
 {
     /** Two Factor's method for trying things out: a button instead of a code. */
     private const NO_FACTOR = 'Two_Factor_Dummy';
+
+    /** Where Two Factor keeps an account's switched-on methods (Two_Factor_Core::ENABLED_PROVIDERS_USER_META_KEY). */
+    private const METHODS = '_two_factor_enabled_providers';
+
+    /** Accounts that had no second factor before the change being saved. */
+    private static array $withoutFactor = [];
 
     public static function register(): void
     {
@@ -33,6 +46,67 @@ final class TwoFactorRequired
         add_filter('two_factor_providers', [self::class, 'withoutTestMethod'], 100);
         add_action('admin_init', [self::class, 'leadToSetup'], 0);
         add_action('admin_notices', [self::class, 'explain']);
+
+        add_action('add_user_meta', [self::class, 'beforeAdding'], 10, 2);
+        add_action('update_user_meta', [self::class, 'beforeUpdating'], 10, 3);
+        add_action('added_user_meta', [self::class, 'afterSaving'], 10, 4);
+        add_action('updated_user_meta', [self::class, 'afterSaving'], 10, 4);
+    }
+
+    public static function beforeAdding(mixed $userId, mixed $key): void
+    {
+        self::remember($userId, $key);
+    }
+
+    public static function beforeUpdating(mixed $metaId, mixed $userId, mixed $key): void
+    {
+        self::remember($userId, $key);
+    }
+
+    private static function remember(mixed $userId, mixed $key): void
+    {
+        if ($key === self::METHODS && is_numeric($userId)) {
+            self::$withoutFactor[(int) $userId] = self::none(get_user_meta((int) $userId, self::METHODS, true));
+        }
+    }
+
+    /**
+     * After an account's methods were saved: if it had none before and has one
+     * now, its other sessions end, and the current one – if it is that account's –
+     * counts as having gone through the second factor.
+     */
+    public static function afterSaving(mixed $metaId, mixed $userId, mixed $key, mixed $value): void
+    {
+        if ($key !== self::METHODS || ! is_numeric($userId)) {
+            return;
+        }
+
+        $userId = (int) $userId;
+        $first = (self::$withoutFactor[$userId] ?? false) && ! self::none($value);
+
+        unset(self::$withoutFactor[$userId]);
+
+        if (! $first) {
+            return;
+        }
+
+        if (get_current_user_id() !== $userId) {
+            \WP_Session_Tokens::get_instance($userId)->destroy_all();
+
+            return;
+        }
+
+        wp_destroy_other_sessions();
+
+        if (self::available() && method_exists('Two_Factor_Core', 'update_current_user_session')) {
+            \Two_Factor_Core::update_current_user_session(['two-factor-provider' => '', 'two-factor-login' => time()]);
+        }
+    }
+
+    /** Whether a stored list of methods names none. */
+    private static function none(mixed $methods): bool
+    {
+        return ! is_array($methods) || array_filter($methods, static fn (mixed $method): bool => is_string($method) && $method !== '') === [];
     }
 
     /** Whether the plugin "Two Factor" is active. */

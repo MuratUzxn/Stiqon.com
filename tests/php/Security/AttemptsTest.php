@@ -106,6 +106,75 @@ final class AttemptsTest extends TestCase
         $this->assertSame(300, Attempts::keepFor(['failures' => [], 'until' => self::NOW + 300], self::NOW));
     }
 
+    public function test_a_connection_counts_each_name_and_all_names_together(): void
+    {
+        $state = null;
+
+        for ($i = 0; $i < Attempts::PER_NAME; $i++) {
+            $state = Attempts::failedWith($state, 'erika', self::NOW + $i);
+        }
+
+        $now = self::NOW + Attempts::PER_NAME;
+
+        // The name is locked at this connection; another name is not.
+        $this->assertGreaterThan(0, Attempts::waitFor($state, 'erika', $now));
+        $this->assertSame(0, Attempts::waitFor($state, 'max', $now));
+        $this->assertCount(Attempts::PER_NAME, $state['failures']);
+
+        // Many names: the connection is locked for every name, also one never tried.
+        for ($i = 0; $i < Attempts::PER_ADDRESS - Attempts::PER_NAME; $i++) {
+            $state = Attempts::failedWith($state, 'name-'.$i, $now);
+        }
+
+        $this->assertSame(Attempts::WINDOW, Attempts::waitFor($state, 'jemand', $now));
+    }
+
+    public function test_a_login_that_succeeds_forgives_its_name_but_not_the_connection(): void
+    {
+        $state = null;
+
+        for ($i = 0; $i < Attempts::PER_NAME - 1; $i++) {
+            $state = Attempts::failedWith($state, 'erika', self::NOW);
+            $state = Attempts::failedWith($state, 'max', self::NOW);
+        }
+
+        $state = Attempts::succeededWith($state, 'erika');
+
+        $this->assertArrayNotHasKey('erika', $state['names']);
+        $this->assertCount(Attempts::PER_NAME - 1, $state['names']['max']['failures']);
+        $this->assertCount(2 * (Attempts::PER_NAME - 1), $state['failures']);
+    }
+
+    public function test_names_whose_failures_are_over_are_forgotten_and_the_record_stays_small(): void
+    {
+        $state = Attempts::failedWith(null, 'alt', self::NOW);
+        $state = Attempts::failedWith($state, 'neu', self::NOW + Attempts::WINDOW);
+
+        $this->assertSame(['neu'], array_keys($state['names']));
+        $this->assertSame(Attempts::WINDOW, Attempts::keepConnectionFor($state, self::NOW + Attempts::WINDOW));
+        $this->assertSame(0, Attempts::keepConnectionFor($state, self::NOW + 2 * Attempts::WINDOW));
+    }
+
+    public function test_a_locked_name_keeps_the_record_alive_until_its_lock_is_over(): void
+    {
+        $state = null;
+
+        for ($i = 0; $i < Attempts::PER_NAME; $i++) {
+            $state = Attempts::failedWith($state, 'erika', self::NOW);
+        }
+
+        $state['failures'] = [];
+
+        $this->assertSame(Attempts::WINDOW - 60, Attempts::keepConnectionFor($state, self::NOW + 60));
+    }
+
+    public function test_anything_that_is_not_a_connection_record_counts_as_none(): void
+    {
+        $this->assertSame(['failures' => [], 'until' => 0, 'names' => []], Attempts::connection(false));
+        $this->assertSame(['failures' => [], 'until' => 0, 'names' => ['ok' => ['failures' => [], 'until' => 0]]], Attempts::connection(['names' => ['ok' => 'garbage', 7 => [], '' => []]]));
+        $this->assertSame(0, Attempts::waitFor('garbage', 'erika', self::NOW));
+    }
+
     /**
      * What a transient gives back when there is none, or when something else wrote it.
      */

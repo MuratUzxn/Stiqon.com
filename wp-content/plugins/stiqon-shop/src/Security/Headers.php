@@ -59,9 +59,15 @@ final class Headers
             return;
         }
 
+        // What WordPress or a plugin has already set for this response stays as it is: WordPress
+        // sends its own frame headers in the administration and at the login, WooCommerce a
+        // stricter referrer policy where a password is reset.
+        $set = array_map(static fn (string $line): string => strtolower(trim(explode(':', $line, 2)[0])), headers_list());
+
         foreach (self::for(is_ssl()) as $name => $value) {
-            // A policy another plugin sends stays in force beside this one: browsers apply both.
-            header($name.': '.$value, $name !== 'Content-Security-Policy');
+            if (! in_array(strtolower($name), $set, true)) {
+                header($name.': '.$value);
+            }
         }
     }
 }
