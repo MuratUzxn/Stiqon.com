@@ -59,9 +59,11 @@ final class Page
         echo '<h1>Go-Live-Prüfung</h1>';
         echo '<p>Was vor der Eröffnung des Shops stehen muss – und was stehen sollte. Jeder Punkt sagt, was er gefunden hat und wo es sich ändern lässt. Die Prüfung läuft bei jedem Aufruf dieser Seite neu.</p>';
 
-        if ($result === 'yes') {
+        // What the address says happened is believed only where the shop's state agrees: an old
+        // bookmark with "stiqon-opened=yes" must not announce an opening that did not happen.
+        if ($result === 'yes' && ! $announced) {
             echo '<div class="notice notice-success"><p><strong>Der Shop ist eröffnet.</strong> Besucher sehen ab jetzt den ganzen Shop.</p></div>';
-        } elseif ($result === 'refused') {
+        } elseif ($result === 'refused' && $announced) {
             echo '<div class="notice notice-error"><p><strong>Der Shop ist noch nicht eröffnet:</strong> Nicht alle Pflichtpunkte sind erfüllt.</p></div>';
         }
 
@@ -119,7 +121,7 @@ final class Page
                     ? '<span class="dashicons dashicons-yes-alt" style="color:#007017" aria-hidden="true"></span> Erfüllt'
                     : '<span class="dashicons dashicons-warning" style="color:'.($check['required'] ? '#b32d2e' : '#996800').'" aria-hidden="true"></span> Offen',
                 esc_html($check['detail']),
-                $check['fix'] === null ? '' : sprintf('<a href="%s">%s</a>', esc_url($check['fix']['url']), esc_html($check['fix']['label'])),
+                self::fix($check['fix']),
             );
         }
 
@@ -127,24 +129,58 @@ final class Page
     }
 
     /**
-     * Opens the shop – only when every required check is met at this moment.
+     * The link to where a point is put right – for an account that may open
+     * that page; a shop manager is told who can.
+     *
+     * @param ?array{label: string, url: string, capability?: string} $fix
+     */
+    private static function fix(?array $fix): string
+    {
+        if ($fix === null) {
+            return '';
+        }
+
+        if (! current_user_can($fix['capability'] ?? self::CAPABILITY)) {
+            return sprintf('<span class="description">%s – nur für Administratoren</span>', esc_html($fix['label']));
+        }
+
+        return sprintf('<a href="%s">%s</a>', esc_url($fix['url']), esc_html($fix['label']));
+    }
+
+    /**
+     * Opens the shop (admin-post) – only for whoever runs it, only from the form
+     * of this page, and only when every required check is met at this moment.
      */
     public static function open(): void
+    {
+        self::guard();
+
+        wp_safe_redirect(self::url(['stiqon-opened' => self::openIfReady() ? 'yes' : 'refused']));
+        exit;
+    }
+
+    /** Turns away whoever may not open the shop, and a request not sent from this page's form. */
+    public static function guard(): void
     {
         if (! current_user_can(self::CAPABILITY)) {
             wp_die('Sie dürfen den Shop nicht eröffnen.', '', ['response' => 403]);
         }
 
         check_admin_referer(self::OPEN);
+    }
 
+    /**
+     * Ends the announcement if every required check is met now. Whether the
+     * shop was opened.
+     */
+    public static function openIfReady(): bool
+    {
         if (! Texts::canOpen(Checks::all())) {
-            wp_safe_redirect(self::url(['stiqon-opened' => 'refused']));
-            exit;
+            return false;
         }
 
         update_option('woocommerce_coming_soon', 'no');
 
-        wp_safe_redirect(self::url(['stiqon-opened' => 'yes']));
-        exit;
+        return true;
     }
 }

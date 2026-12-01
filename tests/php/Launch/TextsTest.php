@@ -19,6 +19,14 @@ final class TextsTest extends TestCase
         $this->assertTrue(Texts::isPlaceholder("<!-- wp:paragraph -->\n<p></p>\n<!-- /wp:paragraph -->"));
     }
 
+    public function test_what_germanizeds_wizard_puts_on_its_pages_is_no_text_yet(): void
+    {
+        // Its imprint: the notice on dispute resolution, nothing else. Its page of payment methods: the list.
+        $this->assertTrue(Texts::isPlaceholder("\n[gzd_complaints]"));
+        $this->assertTrue(Texts::isPlaceholder('<!-- wp:shortcode -->[payment_methods_info]<!-- /wp:shortcode -->'));
+        $this->assertFalse(Texts::isPlaceholder("<p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>\n[gzd_complaints]"));
+    }
+
     public function test_a_real_text_is_not_a_placeholder_even_where_it_says_the_word(): void
     {
         $this->assertFalse(Texts::isPlaceholder('<h2>Impressum</h2><p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>'));
@@ -38,13 +46,11 @@ final class TextsTest extends TestCase
             'city' => ['Beispielstadt'],
             'account' => ['Stiqon (Beispielkonto)'],
             'bank' => ['Beispielbank'],
-            'iban of zeros' => ['DE00 0000 0000 0000 0000 00'],
             'bic of placeholders' => ['XXXXDEXX'],
             'shipping' => ['Standardversand (Beispielpreis)'],
             'delivery time' => ['3–5 Werktage (Beispiel)'],
             'mail address of the local sites' => ['admin@example.test'],
             'documentation domain' => ['shop@example.com'],
-            'template name' => ['Max Mustermann'],
         ];
     }
 
@@ -64,7 +70,27 @@ final class TextsTest extends TestCase
             'delivery time' => ['3–5 Werktage'],
             'mail address' => ['info@stiqon.com'],
             'nothing' => [''],
+            // "Muster" is no marker of the setup, and real names have it.
+            'street with muster' => ['Am Mustergarten 3'],
+            'account holder' => ['Stoffmuster Lena Kraus'],
+            'company domain' => ['bestellung@mustermann-druck.de'],
+            'a person' => ['Max Mustermann'],
+            // "Beispiel" inside a word is no example either.
+            'word with beispiel inside' => ['Spielbeispielverlag'],
         ];
+    }
+
+    public function test_an_iban_is_one_only_with_fitting_check_digits(): void
+    {
+        $this->assertTrue(Texts::isIban('DE89 3704 0044 0532 0130 00'));
+        $this->assertTrue(Texts::isIban('de89370400440532013000'));
+        $this->assertTrue(Texts::isIban('AT61 1904 3002 3457 3201'));
+
+        // The local setup's example, a typo in one digit, words, nothing.
+        $this->assertFalse(Texts::isIban('DE00 0000 0000 0000 0000 00'));
+        $this->assertFalse(Texts::isIban('DE89 3704 0044 0532 0130 01'));
+        $this->assertFalse(Texts::isIban('hier IBAN eintragen'));
+        $this->assertFalse(Texts::isIban(''));
     }
 
     public function test_the_shop_opens_only_when_every_required_check_is_met(): void

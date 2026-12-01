@@ -139,8 +139,9 @@ if (! in_array('Deutschland', $zones, true)) {
 if (! get_option('woocommerce_gzd_default_delivery_time') && taxonomy_exists('product_delivery_time')) {
     $time = term_exists('3–5 Werktage (Beispiel)', 'product_delivery_time') ?: wp_insert_term('3–5 Werktage (Beispiel)', 'product_delivery_time', ['slug' => '3-5-werktage-beispiel']);
 
-    if (! is_wp_error($time)) {
-        update_option('woocommerce_gzd_default_delivery_time', (string) $time['term_id']);
+    // By its slug, as Germanized's own settings page stores it since version 3.8.
+    if (! is_wp_error($time) && ($term = get_term((int) $time['term_id'], 'product_delivery_time')) instanceof WP_Term) {
+        update_option('woocommerce_gzd_default_delivery_time', $term->slug);
     }
 }
 
