@@ -17,7 +17,7 @@ the_post();
 
 $data = stiqon_design(get_post());
 $design = $data['design'];
-$area = stiqon_design_area($design['medium']);
+$area = stiqon_design_area($design);
 // The motif is scaled to 1600 px in the browser anyway: a size the shop keeps of at most that, not the original.
 $image = $design['image'] > 0 ? wp_get_attachment_image_url($design['image'], '1536x1536') : false;
 // The kinds of picture a motif can be (as for a file the visitor chooses); others get no button.

@@ -103,7 +103,7 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
                                 href="<?php echo esc_url($item['url']); ?>"<?php echo $item['current'] !== null ? ' aria-current="'.esc_attr($item['current']).'"' : ''; ?>
                                 class="text-heading relative flex h-13 items-center rounded-control px-4 text-[1.625rem] text-ink hover:bg-mist"
                             ><?php if ($item['current'] !== null) : ?><span class="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-ink" aria-hidden="true"></span><?php endif; ?><?php echo esc_html($item['label']); ?></a>
-                            <?php if ($item['slug'] === 'produkte') : ?>
+                            <?php if ($item['slug'] === 'produkte' && $areas !== []) : ?>
                                 <ul class="mb-2 grid grid-cols-2 gap-1 pl-4">
                                     <?php foreach ($areas as $area) : ?>
                                         <li>
@@ -148,7 +148,8 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
     // rather than a row that scrolls sideways – a mouse could not reach the ones beyond
     // the edge. Under "Design" and on pages of no register the first row stands alone.
     ?>
-    <?php if (stiqon_current_register() === 'produkte') : ?>
+    <?php // A shop without a published area page yet has no row: an empty navigation would still be announced. ?>
+    <?php if (stiqon_current_register() === 'produkte' && $areas !== []) : ?>
         <nav aria-label="Bereiche" class="hidden md:block">
             <?php // The first word lines up with the logo and the last with the cart; the padding above keeps the focus ring inside the row. ?>
             <ul class="bleed-row fade-edges -mt-3.5 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] pr-[calc(var(--bleed-gutter)-0.625rem)] max-[73rem]:flex-wrap lg:-mt-5.5">

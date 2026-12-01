@@ -130,7 +130,7 @@ add_action('template_redirect', function (): void {
     if (! function_exists('stiqon_design')) {
         function stiqon_design(WP_Post $post, int $beside = 3): array
         {
-            return ['design' => ['id' => $post->ID, 'title' => get_the_title($post), 'url' => (string) get_permalink($post), 'image' => 0, 'text' => '', 'medium' => null, 'occasion' => null, 'example' => false], 'beside' => []];
+            return ['design' => ['id' => $post->ID, 'title' => get_the_title($post), 'url' => (string) get_permalink($post), 'image' => 0, 'text' => '', 'medium' => null, 'media' => [], 'occasion' => null, 'example' => false], 'beside' => []];
         }
     }
 }, 0);

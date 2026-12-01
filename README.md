@@ -145,7 +145,7 @@ Die zwölf Bereiche sind der Inhalt von „Produkte“: Ab 768 px stehen sie auf
 zweite Zeile unter den Registern (Navigation „Bereiche“), die seitlich rollt, wenn das Fenster zu
 schmal ist; der aktuelle Bereich ist unterstrichen. Auf den Seiten der Designs und auf Seiten ohne
 Register steht die erste Zeile allein. Die Bereichsseiten selbst führen mit dem Pfad zurück zur
-Startseite und mit „<verwandter Bereich> ansehen“ weiter. Unter 768 px passen die Register nicht
+Startseite und mit „<verwandter Bereich> ansehen“ weiter, solange dessen Seite veröffentlicht ist. Unter 768 px passen die Register nicht
 mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine eigene Zeile unter
 der Leiste und stehen zusätzlich oben im Menü – darunter die Bereiche in zwei Spalten als Inhalt
 von „Produkte“, danach die Referenzen und das Kundenkonto. Der Fuß nennt auf jeder Seite unter
@@ -243,8 +243,9 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
   gewählt, bietet der Filter nur die Werbemittel an, zu denen es für diesen Anlass ein Design
   gibt, und umgekehrt – keine Wahl führt zu einer leeren Liste; die gewählte bleibt immer stehen. Die Designseite führt
   mit „<Bereich> ansehen“ und mit „Als Motiv ausprobieren“ zum Bereich ihres Werbemittels; hat sie
-  mehrere, zum ersten in der Reihenfolge der Bereiche, ohne Bereich mit „Zu den Produkten“ zur
-  Startseite.
+  mehrere, zum ersten in der Reihenfolge der Bereiche. Wie die Navigation führt sie nur zu Bereichen,
+  deren Seite veröffentlicht ist; ohne einen solchen führt „Zu den Produkten“ zur Startseite. In der
+  Liste und ihren Filtern bleibt das Design unter seinem Werbemittel stehen.
 - **Wann ein Design erscheint:** Es ist veröffentlicht, hat ein Vorschaubild, und genau dieses Bild
   ist freigegeben. Die Freigabe gilt dem geprüften Bild (gespeichert wird dessen Nummer): Ein neues
   oder ausgetauschtes Vorschaubild nimmt das Design aus dem Shop, bis jemand es geprüft und erneut

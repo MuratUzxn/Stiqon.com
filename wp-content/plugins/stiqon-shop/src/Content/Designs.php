@@ -600,19 +600,22 @@ final class Designs
     }
 
     /**
-     * A design as the theme shows it.
+     * A design as the theme shows it. "media" are all its media that are
+     * areas, in the areas' order; "medium" is the first of them.
      *
-     * @return array{id: int, title: string, url: string, image: int, text: string, medium: ?array{slug: string, name: string}, occasion: ?array{slug: string, name: string}, example: bool}
+     * @return array{id: int, title: string, url: string, image: int, text: string, medium: ?array{slug: string, name: string}, media: list<array{slug: string, name: string}>, occasion: ?array{slug: string, name: string}, example: bool}
      */
     public static function card(WP_Post $post): array
     {
-        $first = static function (string $taxonomy) use ($post): ?array {
+        $terms = static function (string $taxonomy) use ($post): array {
             $terms = get_the_terms($post, $taxonomy);
-            $terms = self::plain(is_array($terms) ? $terms : []);
 
-            // Made for several media, a design is named by – and leads to – the first area in the shop's order.
-            return ($taxonomy === self::MEDIUM ? self::inAreaOrder($terms, Areas::all()) : $terms)[0] ?? null;
+            return self::plain(is_array($terms) ? $terms : []);
         };
+
+        // Made for several media, a design is named by the first area in the shop's order. Where it leads
+        // is the theme's to say: the first of them whose page is published (stiqon_design_area()).
+        $media = self::inAreaOrder($terms(self::MEDIUM), Areas::all());
 
         return [
             'id' => $post->ID,
@@ -620,8 +623,9 @@ final class Designs
             'url' => (string) get_permalink($post),
             'image' => (int) get_post_thumbnail_id($post),
             'text' => trim($post->post_excerpt),
-            'medium' => $first(self::MEDIUM),
-            'occasion' => $first(self::OCCASION),
+            'medium' => $media[0] ?? null,
+            'media' => $media,
+            'occasion' => $terms(self::OCCASION)[0] ?? null,
             'example' => get_post_meta($post->ID, '_stiqon_example', true) === '1',
         ];
     }

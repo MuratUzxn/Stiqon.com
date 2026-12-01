@@ -125,6 +125,25 @@ $imageless = $kept('beispiel-kaffeepause');
 $expect($unreleased !== null && $unreleased->post_status === 'publish' && has_post_thumbnail($unreleased) && ! Designs::isShown($unreleased->ID), 'There is no published design with its picture that waits for its release.');
 $expect($imageless !== null && $imageless->post_status === 'publish' && get_post_meta($imageless->ID, Designs::RELEASED, true) !== '' && ! has_post_thumbnail($imageless) && ! Designs::isShown($imageless->ID), 'There is no released design that waits for its picture.');
 
+// A design leads only to an area whose page is published, as the navigation does: with the
+// posters' page withdrawn, a poster leads to the products, a design for posters and shirts to the shirts.
+$posters = get_page_by_path('plakate');
+$medium = static fn (string $slug): array => ['slug' => $slug, 'name' => Areas::all()[$slug]];
+
+$expect(stiqon_design_area(['medium' => $medium('plakate'), 'media' => [$medium('plakate')]]) === ['url' => stiqon_page_url('plakate'), 'label' => 'Plakate ansehen'], 'A poster design does not lead to the posters.');
+
+if ($posters instanceof WP_Post) {
+    try {
+        wp_update_post(['ID' => $posters->ID, 'post_status' => 'draft']);
+
+        $expect(stiqon_design_area(['medium' => $medium('plakate'), 'media' => [$medium('plakate')]]) === ['url' => home_url('/'), 'label' => 'Zu den Produkten'], 'With the posters\' page withdrawn, a poster design still leads there.');
+        $expect(stiqon_design_area(['medium' => $medium('plakate'), 'media' => [$medium('plakate'), $medium('textilien')]])['label'] === 'Textilien ansehen', 'With the posters\' page withdrawn, a design for posters and shirts does not lead to the shirts.');
+        $expect(! in_array('plakate', array_column(stiqon_areas(), 'slug'), true), 'With the posters\' page withdrawn, the navigation still names them.');
+    } finally {
+        wp_update_post(['ID' => $posters->ID, 'post_status' => 'publish']);
+    }
+}
+
 // The header names both registers.
 $expect(array_column(stiqon_registers(), 'slug') === ['design', 'produkte'], 'The header does not name the registers Design and Produkte.');
 

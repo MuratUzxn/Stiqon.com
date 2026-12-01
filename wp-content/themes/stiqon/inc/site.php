@@ -316,21 +316,26 @@ function stiqon_registers(): array
 /**
  * Where a design's medium is sold, for the design's page: the area page and a
  * label for the way there, worded like the button an area page has to its
- * related area ("Plakate ansehen"). Products in general for a design without
- * a medium that is an area.
+ * related area ("Plakate ansehen"). The first of its media, in the areas'
+ * order, whose page is published – as the navigation leads only to those
+ * (stiqon_areas()); a page that is not there would answer with WordPress'
+ * guess of a product, or "not found". Products in general for a design
+ * without such a medium.
  *
- * @param  array{slug: string, name: string}|null  $medium
+ * @param  array{medium: ?array{slug: string, name: string}, media?: list<array{slug: string, name: string}>}  $design  as stiqon_design() gives it
  * @return array{url: string, label: string}
  */
-function stiqon_design_area(?array $medium): array
+function stiqon_design_area(array $design): array
 {
-    $area = stiqon_area_definitions()[$medium['slug'] ?? ''] ?? null;
+    $definitions = stiqon_area_definitions();
 
-    if ($area === null) {
-        return ['url' => home_url('/'), 'label' => 'Zu den Produkten'];
+    foreach ($design['media'] ?? array_filter([$design['medium'] ?? null]) as $medium) {
+        if (isset($definitions[$medium['slug']]) && stiqon_page_published($medium['slug'])) {
+            return ['url' => stiqon_page_url($medium['slug']), 'label' => $definitions[$medium['slug']]['label'].' ansehen'];
+        }
     }
 
-    return ['url' => stiqon_page_url($medium['slug']), 'label' => $area['label'].' ansehen'];
+    return ['url' => home_url('/'), 'label' => 'Zu den Produkten'];
 }
 
 /**

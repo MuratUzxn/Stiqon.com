@@ -871,6 +871,60 @@ test.describe('a design\'s page', () => {
     });
 });
 
+test.describe('areas whose page is not published', () => {
+    /** Sets the pages of the given areas to draft or back to published. */
+    const pages = (slugs, status) => cli('eval', `foreach ([${slugs.map((slug) => `'${slug}'`).join(', ')}] as $slug) { wp_update_post(['ID' => get_page_by_path($slug)->ID, 'post_status' => '${status}']); }`);
+    const slugs = ['sticker', 'flyer', 'visitenkarten', 'karten', 'briefpapier', 'broschueren', 'plakate', 'kalender', 'werbetechnik', 'verpackungen', 'textilien', 'werbeartikel'];
+
+    test('are left out of the row, the menu and the footer, and a design does not lead there', async ({ page }) => {
+        const others = areas.filter((area) => area !== 'Plakate');
+
+        await page.goto('/werbetechnik/');
+        await expect(page.getByRole('main').getByRole('link', { name: 'Plakate ansehen' })).toHaveAttribute('href', /\/plakate\/$/);
+
+        pages(['plakate'], 'draft');
+
+        try {
+            await page.goto('/sticker/');
+            await expect(page.locator('header nav[aria-label="Bereiche"] a')).toHaveText(others);
+            await expect(page.locator('header details nav li a')).toHaveText(others);
+            await expect(page.getByRole('navigation', { name: 'Übersicht' }).getByRole('link')).toHaveText(['Designs', ...others]);
+
+            // The poster stays among the designs, but leads to the products, not to a page that is not there.
+            await page.goto('/design/beispiel-sommerkonzert/');
+
+            const main = page.getByRole('main');
+
+            await expect(main.getByRole('link', { name: 'Alle Designs für Plakate' })).toHaveAttribute('href', /\/design\/\?werbemittel=plakate$/);
+            await expect(main.getByRole('link', { name: 'Zu den Produkten' })).toHaveAttribute('href', /127\.0\.0\.1:\d+\/$/);
+            await expect(main.getByRole('link', { name: 'Plakate ansehen' })).toHaveCount(0);
+            await expect(main.locator('[x-data="designMotif"]')).toHaveAttribute('data-target', /127\.0\.0\.1:\d+\/$/);
+
+            // Nor does the area whose related area the posters are: it offers no way on, rather than one to a page that is not there.
+            await page.goto('/werbetechnik/');
+            await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werbetechnik');
+            await expect(page.getByRole('main').getByRole('link', { name: 'Plakate ansehen' })).toHaveCount(0);
+        } finally {
+            pages(['plakate'], 'publish');
+        }
+    });
+
+    test('none published: no empty navigation of areas', async ({ page }) => {
+        pages(slugs, 'draft');
+
+        try {
+            for (const path of ['/', '/warenkorb/']) {
+                await page.goto(path);
+                expect(await registers(page), path).toEqual([['Design', null], ['Produkte', path === '/' ? 'page' : 'true']]);
+                await expect(page.locator('header nav[aria-label="Bereiche"]'), path).toHaveCount(0);
+                await expect(page.locator('header details nav ul'), path).toHaveCount(0);
+            }
+        } finally {
+            pages(slugs, 'publish');
+        }
+    });
+});
+
 test.describe('designs the shop does not show', () => {
     test.use({ expectedStatuses: [404] });
 
