@@ -196,14 +196,18 @@ function stiqon_page_published(string $slug): bool
  *
  * "current" is the value of aria-current, as for the registers: "page" on the
  * area's own page, "true" on a product of it – the area its path names
- * (stiqon_product_area()) –, null elsewhere.
+ * (stiqon_product_area()) –, null elsewhere, and on any page outside the
+ * register "Produkte".
  *
  * @return list<array{slug: string, label: string, url: string, current: ?string}>
  */
 function stiqon_areas(): array
 {
     $areas = [];
-    $product = function_exists('is_product') && is_product() && function_exists('stiqon_product_area') ? wc_get_product(get_queried_object_id()) : null;
+    // Only a page of "Produkte" marks an area: the announcement that stands in for an area or a product
+    // belongs to no register, and so to no area either.
+    $inside = stiqon_current_register() === 'produkte';
+    $product = $inside && function_exists('is_product') && is_product() && function_exists('stiqon_product_area') ? wc_get_product(get_queried_object_id()) : null;
     $within = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;
 
     foreach (stiqon_required_pages() as $slug => $label) {
@@ -215,7 +219,7 @@ function stiqon_areas(): array
             'slug' => $slug,
             'label' => $label,
             'url' => stiqon_page_url($slug),
-            'current' => is_page($slug) ? 'page' : ($slug === $within ? 'true' : null),
+            'current' => $inside && is_page($slug) ? 'page' : ($slug === $within ? 'true' : null),
         ];
     }
 

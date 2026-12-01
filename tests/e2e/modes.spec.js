@@ -190,6 +190,8 @@ test.describe('"coming soon" for the shop pages only', () => {
             // The announcement belongs to neither register.
             await expect(page.locator('header nav[aria-label="Hauptnavigation"]').first().locator('a[aria-current]'), path).toHaveCount(0);
             await expect(page.locator('header nav[aria-label="Register"] a[aria-current]'), path).toHaveCount(0);
+            // Nor any area in the menu: the announcement stands in for the area or the product.
+            await expect(page.locator('header details nav a[aria-current]'), path).toHaveCount(0);
             // Nor does the row of the areas, which belongs to "Produkte".
             await expect(page.locator('header nav[aria-label="Bereiche"]'), path).toHaveCount(0);
             await expect(page.locator('footer nav[aria-labelledby="footer-legal"]'), path).toBeAttached();
