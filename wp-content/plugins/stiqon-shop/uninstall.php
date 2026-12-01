@@ -22,8 +22,8 @@ delete_option('stiqon_shop_design_rules');
 delete_option('stiqon_shop_design_media');
 delete_transient('stiqon_search_index');
 
-// Switching the plugin off has made WordPress forget /referenzen/ already. Once more, for
-// a plugin that was switched off without that – because its folder had gone missing, say.
+// Switching the plugin off has made WordPress forget /referenzen/ and /design/ already. Once
+// more, for a plugin that was switched off without that – because its folder had gone missing, say.
 flush_rewrite_rules(false);
 
 // The login brake keeps one transient per address and per name at an address

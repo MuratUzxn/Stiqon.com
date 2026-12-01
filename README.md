@@ -536,12 +536,13 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   WooCommerce → Einstellungen → Konten & Datenschutz – so, wie der Rechtsberater es vorgibt. Wer
   Germanizeds eigene Checkbox für die Registrierung einschaltet, bekommt dort diese statt des
   Satzes.
-- **Plugin ausschalten** nimmt die Adresse `/referenzen/` aus WordPress' Liste der Adressen; sie
-  und alles darunter antworten dann mit „nicht gefunden“. **Plugin löschen** entfernt außerdem
-  seine Einstellungen, das Suchverzeichnis und die Zähler der Anmeldebremse (`uninstall.php`).
-  Produkte mit ihren Einstellungen für die Zeichnung, Referenzen, Designs mit ihren Werbemitteln
-  und Anlässen und Bestellungen bleiben – und der Vermerk, welche Voreinstellungen schon gesetzt
-  wurden: Wer das Plugin löscht und wieder hinzufügt, behält, was er seitdem geändert hat.
+- **Plugin ausschalten** nimmt die Adressen `/referenzen/` und `/design/` aus WordPress' Liste
+  der Adressen; sie und alles darunter antworten dann mit „nicht gefunden“. **Plugin löschen**
+  entfernt außerdem seine Einstellungen, das Suchverzeichnis und die Zähler der Anmeldebremse
+  (`uninstall.php`). Produkte mit ihren Einstellungen für die Zeichnung, Referenzen, Designs mit
+  ihren Werbemitteln und Anlässen und Bestellungen bleiben – und der Vermerk, welche
+  Voreinstellungen schon gesetzt wurden: Wer das Plugin löscht und wieder hinzufügt, behält, was
+  er seitdem geändert hat.
 
 ## Suche
 

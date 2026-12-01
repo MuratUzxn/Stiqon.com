@@ -276,11 +276,24 @@ final class Designs
     }
 
     /**
-     * For when the plugin is switched off: while it is off, WordPress may
-     * rebuild its list without the addresses, and has to learn them again later.
+     * For when the plugin is switched off. WordPress keeps the addresses it has
+     * learnt until something makes it rebuild its list: /design/ and every
+     * address below it would go on answering – with the front page, as the type
+     * is gone – instead of "not found". So the list goes, and WordPress builds
+     * it anew, without the plugin, on the next request; switched on again, the
+     * plugin teaches the addresses anew.
+     *
+     * Dropped rather than rebuilt here: a rebuild keeps, for the rest of the
+     * request, the addresses below every type registered at the time, and
+     * taking a type out afterwards takes out only the address of its list.
+     * References::forgetAddresses() has rebuilt the list before this runs (the
+     * hooks run in the order Plugin::boot() adds them), while the designs were
+     * still registered – a second rebuild would keep /design/<name>/.
      */
     public static function forgetAddresses(): void
     {
+        unregister_post_type(self::TYPE);
+        delete_option('rewrite_rules');
         delete_option(self::RULES_OPTION);
     }
 
