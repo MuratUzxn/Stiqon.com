@@ -179,14 +179,19 @@ $expect(array_key_exists($inside, Checks::publicErrorLogs($inside, true)), 'A lo
 $outside = ABSPATH.'../stiqon-aussen-'.$name;
 $expect(! array_key_exists($outside, Checks::publicErrorLogs($outside, true)), 'A log beside the installation, written with "..", counts as one in the web.');
 
-// A folder in the web that is a link to a folder elsewhere: what lies in it is served all the same.
-$target = sys_get_temp_dir().'/stiqon-ziel-'.strtolower(wp_generate_password(6, false, false));
+// A folder in the web that is a link to a folder elsewhere (a shared folder of a deployment): what lies in
+// it is served, however its path is written – but ".." after the link leads where the system takes it.
+$outer = sys_get_temp_dir().'/stiqon-ziel-'.strtolower(wp_generate_password(6, false, false));
+$target = $outer.'/innen';
 $link = WP_CONTENT_DIR.'/stiqon-link-'.strtolower(wp_generate_password(6, false, false));
 
-if (mkdir($target) && symlink($target, $link)) {
-    $expect(array_key_exists($link.'/debug.log', Checks::publicErrorLogs($link.'/debug.log', true)), 'A log in a linked folder inside wp-content is not counted as one in the web.');
+if (mkdir($target, 0777, true) && symlink($target, $link)) {
+    $expect(array_key_exists($link.'/debug.log', Checks::publicErrorLogs($link.'/debug.log', true)), 'A log in a linked folder inside wp-content, written through the link, is not counted as one in the web.');
+    $expect(array_key_exists($target.'/debug.log', Checks::publicErrorLogs($target.'/debug.log', true)), 'A log in a folder linked into wp-content, written by where it lies, is not counted as one in the web.');
+    $expect(! array_key_exists($link.'/../aussen.log', Checks::publicErrorLogs($link.'/../aussen.log', true)), 'A log beside the target of a link, written with ".." after the link, counts as one in the web.');
     unlink($link);
     rmdir($target);
+    rmdir($outer);
 } else {
     $problems[] = 'Could not make a linked folder in wp-content for the check of error logs.';
 }
