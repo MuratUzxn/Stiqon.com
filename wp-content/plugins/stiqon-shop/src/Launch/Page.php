@@ -1,0 +1,150 @@
+<?php
+
+namespace Stiqon\Shop\Launch;
+
+/**
+ * Administration → Stiqon → Go-Live-Prüfung: the checks of Checks, one row
+ * each with what was found and where to put it right, and – while WooCommerce
+ * announces the shop as coming soon – the button that opens it, which works
+ * only when every required check is met.
+ *
+ * WooCommerce's own switch (Einstellungen → Sichtbarkeit der Website) still
+ * opens the shop without asking; the page says so.
+ */
+final class Page
+{
+    public const SLUG = 'stiqon';
+
+    /** The admin-post action that opens the shop. */
+    public const OPEN = 'stiqon_open_shop';
+
+    /** Who sees the checks and may open the shop: whoever runs the shop in WooCommerce. */
+    private const CAPABILITY = 'manage_woocommerce';
+
+    public static function register(): void
+    {
+        add_action('admin_menu', [self::class, 'menu']);
+        add_action('admin_post_'.self::OPEN, [self::class, 'open']);
+    }
+
+    public static function url(array $arguments = []): string
+    {
+        return add_query_arg($arguments, admin_url('admin.php?page='.self::SLUG));
+    }
+
+    public static function menu(): void
+    {
+        add_menu_page('Go-Live-Prüfung', 'Stiqon', self::CAPABILITY, self::SLUG, [self::class, 'render'], 'dashicons-store', 56);
+        add_submenu_page(self::SLUG, 'Go-Live-Prüfung', 'Go-Live-Prüfung', self::CAPABILITY, self::SLUG, [self::class, 'render']);
+    }
+
+    public static function render(): void
+    {
+        $checks = Checks::all();
+        $required = array_values(array_filter($checks, static fn (array $check): bool => $check['required']));
+        $recommended = array_values(array_filter($checks, static fn (array $check): bool => ! $check['required']));
+        $open = count(array_filter($required, static fn (array $check): bool => ! $check['ok']));
+        $announced = get_option('woocommerce_coming_soon') === 'yes';
+        $result = isset($_GET['stiqon-opened']) && is_string($_GET['stiqon-opened']) ? sanitize_key($_GET['stiqon-opened']) : '';
+
+        // On a phone the administration is 390 pixels wide: each point becomes a block of its
+        // own instead of a table row that runs off the screen and over the button below.
+        echo '<style>@media screen and (max-width: 782px) {',
+            '.stiqon-launch-checks thead { display: none; }',
+            '.stiqon-launch-checks, .stiqon-launch-checks tbody, .stiqon-launch-checks tr, .stiqon-launch-checks th, .stiqon-launch-checks td { display: block; width: auto; box-sizing: border-box; }',
+            '.stiqon-launch-checks tr { padding: 8px 0; }',
+            '.stiqon-launch-checks th, .stiqon-launch-checks td { padding: 4px 12px; }',
+            '}</style>';
+        echo '<div class="wrap stiqon-launch">';
+        echo '<h1>Go-Live-Prüfung</h1>';
+        echo '<p>Was vor der Eröffnung des Shops stehen muss – und was stehen sollte. Jeder Punkt sagt, was er gefunden hat und wo es sich ändern lässt. Die Prüfung läuft bei jedem Aufruf dieser Seite neu.</p>';
+
+        if ($result === 'yes') {
+            echo '<div class="notice notice-success"><p><strong>Der Shop ist eröffnet.</strong> Besucher sehen ab jetzt den ganzen Shop.</p></div>';
+        } elseif ($result === 'refused') {
+            echo '<div class="notice notice-error"><p><strong>Der Shop ist noch nicht eröffnet:</strong> Nicht alle Pflichtpunkte sind erfüllt.</p></div>';
+        }
+
+        echo '<h2>Pflicht</h2>';
+        echo '<p>', $open === 0 ? 'Alle Pflichtpunkte sind erfüllt.' : esc_html(sprintf('%d von %d Pflichtpunkten sind noch offen.', $open, count($required))), '</p>';
+        self::table($required, 'Pflichtpunkte');
+
+        echo '<h2>Empfehlungen</h2>';
+        self::table($recommended, 'Empfehlungen');
+
+        echo '<h2>Eröffnen</h2>';
+
+        if (! $announced) {
+            echo '<p>Der Shop ist geöffnet: Besucher sehen ihn ganz. Solange WooCommerce ihn als „Demnächst verfügbar“ ankündigt, lässt er sich hier eröffnen.</p>';
+        } else {
+            printf('<form method="post" action="%s">', esc_url(admin_url('admin-post.php')));
+            printf('<input type="hidden" name="action" value="%s">', esc_attr(self::OPEN));
+            wp_nonce_field(self::OPEN);
+
+            if ($open === 0) {
+                echo '<p>Alles Nötige steht. Nach dem Eröffnen sehen Besucher den ganzen Shop und können bestellen.</p>';
+                echo '<p><button type="submit" class="button button-primary">Shop eröffnen</button></p>';
+            } else {
+                echo '<p id="stiqon-launch-why">Eröffnen lässt sich der Shop hier, sobald alle Pflichtpunkte erfüllt sind.</p>';
+                echo '<p><button type="submit" class="button button-primary" disabled aria-describedby="stiqon-launch-why">Shop eröffnen</button></p>';
+            }
+
+            echo '</form>';
+        }
+
+        printf(
+            '<p class="description">WooCommerces eigener Schalter unter <a href="%s">Einstellungen → Sichtbarkeit der Website</a> öffnet den Shop ohne diese Prüfung.</p>',
+            esc_url(admin_url('admin.php?page=wc-settings&tab=site-visibility')),
+        );
+
+        echo '</div>';
+    }
+
+    /**
+     * @param list<array{id: string, title: string, required: bool, ok: bool, detail: string, fix: ?array{label: string, url: string}}> $checks
+     */
+    private static function table(array $checks, string $caption): void
+    {
+        echo '<table class="widefat striped stiqon-launch-checks">';
+        printf('<caption class="screen-reader-text">%s</caption>', esc_html($caption));
+        echo '<thead><tr><th scope="col">Punkt</th><th scope="col">Stand</th><th scope="col">Befund</th><th scope="col"><span class="screen-reader-text">Ändern</span></th></tr></thead><tbody>';
+
+        foreach ($checks as $check) {
+            printf(
+                '<tr data-check="%1$s" data-ok="%2$s"><th scope="row">%3$s</th><td style="white-space:nowrap">%4$s</td><td>%5$s</td><td>%6$s</td></tr>',
+                esc_attr($check['id']),
+                $check['ok'] ? 'yes' : 'no',
+                esc_html($check['title']),
+                $check['ok']
+                    ? '<span class="dashicons dashicons-yes-alt" style="color:#007017" aria-hidden="true"></span> Erfüllt'
+                    : '<span class="dashicons dashicons-warning" style="color:'.($check['required'] ? '#b32d2e' : '#996800').'" aria-hidden="true"></span> Offen',
+                esc_html($check['detail']),
+                $check['fix'] === null ? '' : sprintf('<a href="%s">%s</a>', esc_url($check['fix']['url']), esc_html($check['fix']['label'])),
+            );
+        }
+
+        echo '</tbody></table>';
+    }
+
+    /**
+     * Opens the shop – only when every required check is met at this moment.
+     */
+    public static function open(): void
+    {
+        if (! current_user_can(self::CAPABILITY)) {
+            wp_die('Sie dürfen den Shop nicht eröffnen.', '', ['response' => 403]);
+        }
+
+        check_admin_referer(self::OPEN);
+
+        if (! Texts::canOpen(Checks::all())) {
+            wp_safe_redirect(self::url(['stiqon-opened' => 'refused']));
+            exit;
+        }
+
+        update_option('woocommerce_coming_soon', 'no');
+
+        wp_safe_redirect(self::url(['stiqon-opened' => 'yes']));
+        exit;
+    }
+}

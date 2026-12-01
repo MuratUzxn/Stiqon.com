@@ -3,12 +3,16 @@
 # and Germanized in pinned versions, in German, with the theme and the plugin of
 # this repository linked in and the shop set up for Germany.
 #
-#   tools/dev/setup-wordpress.sh [--site dev] [--port 8200] [--fresh]
+#   tools/dev/setup-wordpress.sh [--site dev] [--port 8200] [--fresh] [--from-packages DIR]
 #
 #   --site NAME   which installation to build (default "dev"); each has its own
 #                 directory and database, so a preview and a test run can coexist
 #   --port PORT   port the site is served on (default 8200)
 #   --fresh       throw the site's files and database away first
+#   --from-packages DIR
+#                 install theme and plugin from the packages in DIR
+#                 (tools/release/build-packages.sh) instead of linking them in
+#                 from this repository – as a shop gets them
 #
 # Running it again without --fresh keeps the site's content and passwords. It
 # brings WordPress and the plugins to the pinned versions and puts the settings
@@ -26,12 +30,14 @@ set -euo pipefail
 SITE_ARG=""
 PORT=8200
 FRESH=0
+PACKAGES=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --site) SITE_ARG="${2:-}"; shift 2 ;;
         --port) PORT="${2:-}"; shift 2 ;;
         --fresh) FRESH=1; shift ;;
+        --from-packages) PACKAGES="${2:-}"; shift 2 ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
@@ -43,6 +49,11 @@ done
 # Both values end up in file names, database names and SQL.
 [[ "$SITE_NAME" =~ ^[a-z0-9]+$ ]] || fail "The site name may only contain lowercase letters and digits."
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || fail "The port has to be a number."
+
+if [ -n "$PACKAGES" ]; then
+    [ -f "$PACKAGES/stiqon-theme.zip" ] && [ -f "$PACKAGES/stiqon-shop.zip" ] || fail "No packages in $PACKAGES. Build them: tools/release/build-packages.sh"
+    PACKAGES="$(cd "$PACKAGES" && pwd)"
+fi
 
 URL="http://127.0.0.1:$PORT"
 DB_NAME="stiqon_$SITE_NAME"
@@ -126,6 +137,7 @@ fetch "https://downloads.wordpress.org/release/wordpress-$WORDPRESS_VERSION.zip"
 fetch "https://downloads.wordpress.org/plugin/woocommerce.$WOOCOMMERCE_VERSION.zip" "$DOWNLOADS/woocommerce.$WOOCOMMERCE_VERSION.zip" sha256 "$WOOCOMMERCE_SHA256"
 fetch "https://downloads.wordpress.org/plugin/woocommerce-germanized.$GERMANIZED_VERSION.zip" "$DOWNLOADS/woocommerce-germanized.$GERMANIZED_VERSION.zip" sha256 "$GERMANIZED_SHA256"
 fetch "https://downloads.wordpress.org/plugin/mollie-payments-for-woocommerce.$MOLLIE_VERSION.zip" "$DOWNLOADS/mollie-payments-for-woocommerce.$MOLLIE_VERSION.zip" sha256 "$MOLLIE_SHA256"
+fetch "https://downloads.wordpress.org/plugin/two-factor.$TWO_FACTOR_VERSION.zip" "$DOWNLOADS/two-factor.$TWO_FACTOR_VERSION.zip" sha256 "$TWO_FACTOR_SHA256"
 
 # --- Start over, if asked ---------------------------------------------------------
 
@@ -285,6 +297,7 @@ install_plugin() { # slug version
 install_plugin woocommerce "$WOOCOMMERCE_VERSION"
 install_plugin woocommerce-germanized "$GERMANIZED_VERSION"
 install_plugin mollie-payments-for-woocommerce "$MOLLIE_VERSION"
+install_plugin two-factor "$TWO_FACTOR_VERSION"
 
 # --- This repository's theme and plugin -------------------------------------------
 
@@ -297,14 +310,36 @@ link_into_site() { # source target
     as_site_user ln -sfn "$1" "$2"
 }
 
-link_into_site "$REPO/wp-content/themes/stiqon" "$SITE_DIR/wp-content/themes/stiqon"
-link_into_site "$REPO/wp-content/plugins/stiqon-shop" "$SITE_DIR/wp-content/plugins/stiqon-shop"
+if [ -n "$PACKAGES" ]; then
+    # From the packages, with WordPress' own installer – the one behind the upload forms of
+    # the administration. The site then holds copies, not links to this repository.
+    for linked in "$SITE_DIR/wp-content/themes/stiqon" "$SITE_DIR/wp-content/plugins/stiqon-shop"; do
+        if [ -L "$linked" ]; then
+            as_site_user rm "$linked"
+        fi
+    done
+
+    say "Installing theme and plugin from $PACKAGES"
+    wp theme install "$PACKAGES/stiqon-theme.zip" --force --quiet
+    wp plugin install "$PACKAGES/stiqon-shop.zip" --force --quiet
+else
+    link_into_site "$REPO/wp-content/themes/stiqon" "$SITE_DIR/wp-content/themes/stiqon"
+    link_into_site "$REPO/wp-content/plugins/stiqon-shop" "$SITE_DIR/wp-content/plugins/stiqon-shop"
+fi
 
 # A local site sends no mail: what it would send is written to $SITE_MAILS instead.
 as_site_user mkdir -p "$SITE_DIR/wp-content/mu-plugins"
 link_into_site "$REPO/tools/dev/mu-plugins/stiqon-dev-mail.php" "$SITE_DIR/wp-content/mu-plugins/stiqon-dev-mail.php"
 
-[ -f "$REPO/wp-content/themes/stiqon/assets/build/manifest.json" ] || fail "The theme is not built yet. Run: npm ci && npm run build"
+# The site's own administrator logs in with the password alone; every other account that may
+# do more than a customer sets up a second factor, as in the shop. And tests may say which
+# address a login comes from, so that the login brake keeps them apart.
+link_into_site "$REPO/tools/dev/mu-plugins/stiqon-dev-login.php" "$SITE_DIR/wp-content/mu-plugins/stiqon-dev-login.php"
+wp user meta update "$ADMIN_USER" stiqon_dev_without_second_factor 1 --quiet
+
+if [ -z "$PACKAGES" ]; then
+    [ -f "$REPO/wp-content/themes/stiqon/assets/build/manifest.json" ] || fail "The theme is not built yet. Run: npm ci && npm run build"
+fi
 
 wp plugin is-active stiqon-shop || wp plugin activate stiqon-shop --quiet
 wp theme activate stiqon --quiet

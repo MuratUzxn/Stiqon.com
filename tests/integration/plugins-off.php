@@ -7,6 +7,7 @@
  *
  *   tools/dev/wp.sh --skip-plugins=stiqon-shop eval-file tests/integration/plugins-off.php shop-plugin
  *   tools/dev/wp.sh --skip-plugins=woocommerce,woocommerce-germanized eval-file tests/integration/plugins-off.php woocommerce
+ *   tools/dev/wp.sh --skip-plugins=two-factor eval-file tests/integration/plugins-off.php two-factor
  */
 
 $problems = [];
@@ -57,8 +58,35 @@ if ($state === 'shop-plugin') {
     $labels = array_column(stiqon_legal_links(), 'label');
     $expect(in_array('Impressum', $labels, true) && in_array('Datenschutzerklärung', $labels, true), 'Without WooCommerce the footer does not link imprint and privacy policy, but: '.implode(', ', $labels).'.');
     $expect(stiqon_cart_link() === null, 'Without WooCommerce the header still offers a cart.');
+} elseif ($state === 'two-factor') {
+    if (class_exists('Two_Factor_Core') || ! class_exists(\Stiqon\Shop\Security\TwoFactorRequired::class)) {
+        WP_CLI::error('Run this with --skip-plugins=two-factor: Two Factor off, the shop plugin on.');
+    }
+
+    require_once ABSPATH.'wp-admin/includes/user.php';
+
+    // Nobody is sent to set up a second factor that cannot be set up: the administration stays usable...
+    $id = wp_insert_user(['user_login' => 'ohne-zweiten-faktor-'.strtolower(wp_generate_password(8, false, false)), 'user_pass' => wp_generate_password(24), 'role' => 'shop_manager']);
+
+    if (is_wp_error($id)) {
+        WP_CLI::error('Could not create a shop manager: '.$id->get_error_message());
+    }
+
+    $manager = new WP_User($id);
+    $expect(\Stiqon\Shop\Security\TwoFactorRequired::required($manager) && ! \Stiqon\Shop\Security\TwoFactorRequired::outstanding($manager), 'Without Two Factor a shop manager would be sent to set up a second factor nobody can set up.');
+    wp_delete_user($id);
+
+    // ...and says plainly that logins go by password alone.
+    $administrator = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+    wp_set_current_user($administrator?->ID ?? 0);
+    ob_start();
+    \Stiqon\Shop\Security\TwoFactorRequired::explain();
+    $notice = (string) ob_get_clean();
+    wp_set_current_user(0);
+
+    $expect(str_contains($notice, 'Two Factor') && str_contains($notice, 'nur mit ihrem Passwort'), 'Without Two Factor the administration does not say that logins go by password alone.');
 } else {
-    WP_CLI::error('Say which plugins are off: "shop-plugin" or "woocommerce".');
+    WP_CLI::error('Say which plugins are off: "shop-plugin", "woocommerce" or "two-factor".');
 }
 
 // The theme defines stand-ins for the plugin's functions while a page is drawn (inc/plugin-missing.php),
@@ -87,8 +115,8 @@ if ($standIns !== null) {
         $expect(array_keys($designs['selection']) === ['werbemittel', 'anlass'], 'stiqon_designs() names the filters '.implode(', ', array_keys($designs['selection'])).'.');
         $expect(is_string(stiqon_designs_url()) && stiqon_designs_url() !== '', 'stiqon_designs_url() gives no address.');
 
-        // A shown design where the plugin is on; any post will do for the stand-in.
-        $post = $state === 'woocommerce' ? get_post(Stiqon\Shop\Content\Designs::shownIds()[0] ?? 0) : get_page_by_path('sticker');
+        // Any post will do for the stand-in; where the plugin is on (every state but "shop-plugin"), a shown design.
+        $post = $state === 'shop-plugin' ? get_page_by_path('sticker') : get_post(Stiqon\Shop\Content\Designs::shownIds()[0] ?? 0);
 
         if ($post instanceof WP_Post) {
             $design = stiqon_design($post);
@@ -108,4 +136,8 @@ if ($problems !== []) {
     WP_CLI::halt(1);
 }
 
-WP_CLI::success($state === 'shop-plugin' ? 'Without the shop plugin WooCommerce\'s own requests still answer.' : 'Without WooCommerce the footer still names who runs the site.');
+WP_CLI::success([
+    'shop-plugin' => 'Without the shop plugin WooCommerce\'s own requests still answer.',
+    'woocommerce' => 'Without WooCommerce the footer still names who runs the site.',
+    'two-factor' => 'Without Two Factor the administration stays usable and says what is missing.',
+][$state]);

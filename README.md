@@ -10,9 +10,11 @@ Dieses Repository enthält, was den Shop von einer Standard-Installation untersc
 | `wp-content/plugins/stiqon-shop` | das Plugin „Stiqon Shop-Funktionen“: gezeichnete Produktansichten, Motiv-Vorschau und weitere Funktionen |
 | `tools/dev` | Skripte, die eine lokale WordPress-Umgebung aufbauen |
 | `tools/brand` | Logo-Original und das Skript, das daraus die Logo-Dateien des Themes erzeugt |
+| `tools/release` | das Skript, das die Installationspakete für Theme und Plugin baut |
+| `docs` | Anleitungen für den Betrieb: Installation, Eröffnung |
 | `tests` | Browser-Tests (`e2e`), Unit-Tests des Plugins (`php`), Prüfungen in der Installation (`integration`) |
 
-WordPress selbst, WooCommerce, Germanized und Mollie gehören nicht ins Repository. Welche Versionen
+WordPress selbst, WooCommerce, Germanized, Mollie und Two Factor gehören nicht ins Repository. Welche Versionen
 verwendet und getestet werden, steht in `tools/dev/versions.env`.
 
 Die frühere Fassung des Shops als eigene Laravel-Anwendung liegt in der Git-Historie (bis Commit
@@ -41,14 +43,14 @@ tools/dev/serve.sh
 ```
 
 Das Einrichtungsskript baut unter `~/.stiqon-wp` (als root: `/srv/stiqon-wp`) eine vollständige
-Installation auf: WordPress, WooCommerce, Germanized und Mollie in den festgelegten Versionen, auf Deutsch,
+Installation auf: WordPress, WooCommerce, Germanized, Mollie und Two Factor in den festgelegten Versionen, auf Deutsch,
 mit Theme und Plugin aus diesem Repository als Verknüpfung. Der Shop läuft danach unter
 `http://127.0.0.1:8200`. Benutzer und Passwort der lokalen Verwaltung stehen in
 `sites/dev.env` neben der Installation – nie im Repository.
 
 Gut zu wissen:
 
-- WordPress, WooCommerce, Germanized, Mollie und WP-CLI kommen von festen Adressen und werden gegen die
+- WordPress, WooCommerce, Germanized, Mollie, Two Factor und WP-CLI kommen von festen Adressen und werden gegen die
   Prüfsummen in `tools/dev/versions.env` geprüft; ein Paket, das nicht passt, wird gelöscht und
   abgelehnt. Nicht festlegbar sind die Sprachpakete: Sie werden ohne neue Versionsnummer
   überarbeitet.
@@ -113,6 +115,27 @@ tests/integration/run.sh
   in PHP 8.1, das keine Korrekturen mehr bekommt. Auf PHP 8.3 lief derselbe Testlauf im
   November 2026 auch mit JIT durch. Für den Betrieb heißt das: den JIT ausgeschaltet lassen
   (PHPs Voreinstellung und die der meisten Hoster) – und PHP 8.3 nehmen, wo es zur Wahl steht.
+
+## Installationspakete
+
+```bash
+tools/release/build-packages.sh
+```
+
+- Das Skript baut `dist/stiqon-theme.zip` und `dist/stiqon-shop.zip` samt `SHA256SUMS`. Das Theme
+  kommt mit seinem Build, aber ohne die Quellen der Styles und Skripte. Es enthält nur, was git
+  verwaltet, und dieselbe Version ergibt Byte für Byte dieselben Pakete (feste Reihenfolge, Datum
+  des Commits).
+- Der CI-Job **„Packages“** baut die Pakete bei jedem Lauf und bietet sie zum Herunterladen an
+  (Artefakt `stiqon-packages`, 30 Tage).
+- Derselbe Job richtet daraus eine frische Seite ein (`tools/dev/setup-wordpress.sh
+  --from-packages dist`). Theme und Plugin installiert dabei WordPress' eigener Installer,
+  derselbe wie hinter den Upload-Formularen der Verwaltung.
+- Diese Seite wird im Browser geprüft: die Seiten im Theme, die Go-Live-Prüfung, die
+  Datenschutzhinweise und eine Bestellung mit Vorkasse. Dazu kommt `tests/integration/packages.php`.
+  Lokal geht dasselbe mit `STIQON_E2E_PACKAGES=$PWD/dist npm run e2e`.
+- Installation auf einem Webspace: [docs/INSTALL.de.md](docs/INSTALL.de.md); vor der Eröffnung:
+  [docs/GO-LIVE.de.md](docs/GO-LIVE.de.md).
 
 ## Seiten
 
@@ -329,7 +352,7 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
   wirklich zurückhalten will, lässt die Produkte bis dahin unveröffentlicht. Ebenso offen bleiben
   WordPress' Suche (`/wp-json/wp/v2/search`), Kategorien, Merkmale und Preisspanne
   (`/wp-json/wp/v2/product_cat`, `/wp-json/wc/store/v1/products/collection-data` und
-  Verwandte), oEmbed und Feed einzelner Produkte, die Weiterleitung von `/?p=<id>` und – solange
+  Verwandte), oEmbed einzelner Produkte, die Weiterleitung von `/?p=<id>` und – solange
   Suchmaschinen zugelassen sind – WordPress' Sitemap mit den Produktadressen; wenn nur die
   Shop-Seiten angekündigt sind, außerdem Kundenkonto und „Vertrag widerrufen“. Was das Theme
   schließen kann, schließt es: Eine Seite, an deren Stelle die Ankündigung steht, bittet
@@ -370,6 +393,97 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
 - **Vorlagen aktuell halten:** Jede Vorlage unter `woocommerce/` nennt im Kopf (`@version`) die
   Fassung von WooCommerces Vorlage, aus der sie entstand. `tests/integration/templates.php`
   meldet, wenn WooCommerce eine davon geändert hat.
+
+## Sicherheit
+
+Was das Plugin „Stiqon Shop-Funktionen“ von sich aus schützt (`src/Security/` im Plugin; geprüft
+von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
+
+- **Zweiter Faktor für alle, die mehr dürfen als ein Kunde** – Administrator, Shop-Manager,
+  Redakteur, Autor, Mitarbeiter –, über das Plugin „Two Factor“ von wordpress.org. Ein solches
+  Konto landet nach der Anmeldung auf seinem Profil und richtet dort zuerst den zweiten Faktor
+  ein: eine Authenticator-App (empfohlen) oder Codes per E-Mail, dazu Ersatzcodes. Die übrigen
+  Seiten der Verwaltung sind bis dahin gesperrt; danach fragt jede Anmeldung nach dem Code.
+  Kundenkonten bleiben unberührt. Bis zur Einrichtung schützt allein das Passwort – neue
+  Mitarbeiterkonten richten den Faktor deshalb gleich bei der ersten Anmeldung ein. Sobald ein
+  Konto seinen ersten Faktor hat, enden alle anderen Sitzungen des Kontos (ein vorher
+  gestohlenes Passwort behält kein Cookie), und die Sitzung, die ihn eingerichtet hat, darf gleich
+  die Ersatzcodes erzeugen. Two Factor tut beides selbst nur, wenn der Faktor über das
+  Profil-Formular eingeschaltet wird, nicht beim Knopf „Bestätigen“ der App. Two Factors
+  Testverfahren (ein Knopf statt eines Codes, angeboten, sobald `WP_DEBUG` an ist) ist immer
+  abgeschaltet. Fehlt Two Factor, sagt die Verwaltung es jedem Administrator; erzwungen wird dann
+  nichts, und der Shop läuft weiter.
+- **Zweiter Faktor verloren:** mit einem Ersatzcode anmelden. Ohne Ersatzcodes setzt ein anderer
+  Administrator den Faktor im Profil des Kontos zurück (Benutzer → Konto bearbeiten →
+  Zwei-Faktor-Optionen) oder, wo der Hoster WP-CLI anbietet, `wp two-factor disable <name> --yes`.
+  Danach richtet das Konto bei der nächsten Anmeldung einen neuen Faktor ein.
+- **Anmeldebremse:** Fünf Fehlversuche mit demselben Namen vom selben Anschluss innerhalb von
+  15 Minuten sperren diesen Namen dort für 15 Minuten, auch für das richtige Passwort; 30
+  Fehlversuche von einem Anschluss sperren ihn für alle Namen. Das gilt für WordPress' Anmeldung,
+  die des Kundenkontos und die Codes des zweiten Faktors. Ein Name ist ein Name, wie immer er
+  geschrieben ist (Groß und klein, unsichtbare Zeichen, Vollbreite-Buchstaben, Akzente), und ein
+  Anschluss ist bei IPv6 sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter
+  einer Sperre der Datenbank nacheinander geprüft, damit gleichzeitige Anfragen die Zählung nicht
+  überholen. Eine gesperrte Anmeldung wird abgewiesen, bevor WordPress das Passwort prüft: Sie
+  kostet nichts, und an der Antwortzeit lässt sich nicht ablesen, ob es das Konto gibt. Ein Name
+  ohne Konto wird genauso gebremst wie einer mit, und die Meldung sagt nur, wie lange es dauert.
+  Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
+  der mit der letzten Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
+- **Hinter einem Proxy oder CDN**, der alle Besucher unter seiner eigenen Adresse zeigt, sperrte
+  die Bremse alle zugleich. Dann nennt ein kleines Plugin der Bremse die Adresse des Besuchers
+  aus dem Kopf, den nur dieser Proxy setzt (Filter `stiqon_login_client_address`) – nie aus
+  einem Kopf, den jeder Besucher selbst schicken kann.
+- **Schutz-Header** auf jeder Seite, der Anmeldung und der Verwaltung: `X-Content-Type-Options:
+  nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, Einbetten nur durch den Shop
+  selbst (`X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'`),
+  `Permissions-Policy` ohne Kamera, Mikrofon und Standort; über HTTPS zusätzlich
+  `Strict-Transport-Security` für ein Jahr, ohne Subdomains. Eine Richtlinie für Skripte gibt es
+  bewusst nicht: WooCommerce, Germanized und die Zahlungs-Plugins schreiben eigene Skripte in
+  die Seiten, eine solche Richtlinie bräche Kasse und Zahlung. Was WordPress oder ein Plugin für
+  eine Antwort schon gesetzt hat, bleibt (etwa WooCommerces strengere Referrer-Regel beim
+  Zurücksetzen eines Passworts). Bilder, Stylesheets und Skripte
+  liefert der Webserver ohne WordPress aus; dieselben Header setzt dort, wer möchte, in der
+  Konfiguration des Servers.
+- **Geschlossen:** XML-RPC (alte Schnittstelle für Blog-Programme und Pingbacks – Anmeldungen an
+  Bremse und zweitem Faktor vorbei); der Datei-Editor der Verwaltung (der kürzeste Weg von einer
+  gestohlenen Sitzung zu Code auf dem Server – Plugins installieren können Administratoren
+  weiterhin; ihre Sitzungen schützt der zweite Faktor); Anwendungspasswörter
+  (Anmeldungen für Programme ohne zweiten Faktor; WooCommerces REST-Schlüssel sind davon
+  getrennt und funktionieren weiter). Und alles, was die Namen der Konten zeigt, also die Hälfte
+  einer Anmeldung: Autorenseiten (auch `/?author=1`, das WordPress sonst auf den Namen
+  weiterleitet, und mit einem leeren `rest_route` dahinter), Feeds (sie nennen den Autor jedes Eintrags; der Shop hat kein Blog), die
+  Benutzerliste der REST-Schnittstelle (nur für Mitarbeiter, die sie im Editor brauchen),
+  WordPress' Sitemap der Benutzer und der Autor in Einbettungen (oEmbed).
+- **Lokale Seiten:** Das Verwaltungskonto der Entwicklung meldet sich ohne zweiten Faktor an, und
+  Tests dürfen sagen, von welcher Adresse eine Anmeldung kommt (`tools/dev/mu-plugins/
+  stiqon-dev-login.php`, nur in der Umgebung `local` wirksam). Die Datei gehört nie auf einen
+  echten Server.
+
+## Vor dem Start
+
+- **Go-Live-Prüfung** (Verwaltung → Stiqon; `src/Launch/` im Plugin): zehn Pflichtpunkte, ohne die
+  der Shop nicht eröffnen sollte – Rechtstexte ohne Platzhalter, Angaben zum Unternehmen und
+  Bankverbindung ohne Beispielwerte, echte Versandkosten und Lieferzeit, keine veröffentlichten
+  Beispielprodukte, eine Zahlungsart (Mollie, falls aktiv, im Live-Modus mit Schlüssel), der zweite
+  Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und fünf Empfehlungen:
+  Suchmaschinen, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
+  Datenschutz-Voreinstellungen. Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle,
+  an der es sich ändern lässt. Beispielwerte erkennt die Prüfung an den Markierungen der lokalen
+  Einrichtung („Beispiel…“, „Muster…“, `example.…`, eine IBAN aus Nullen), Rechtstexte an ihrem
+  Anfang „Platzhalter.“. Sie läuft bei jedem Aufruf der Seite neu.
+- **„Shop eröffnen“** steht dort, solange WooCommerce den Shop als „Demnächst verfügbar“
+  ankündigt, und schaltet die Ankündigung erst ab, wenn alle Pflichtpunkte erfüllt sind.
+  WooCommerces eigener Schalter (Einstellungen → Sichtbarkeit der Website) öffnet den Shop ohne
+  diese Prüfung; die Seite sagt es.
+- **Datenschutzhinweis:** An der Registrierung und an der Kasse steht, wofür die Angaben verwendet
+  werden, mit Link zur Datenschutzerklärung (`src/Legal/PrivacyNotes.php`). Es sind WooCommerces
+  eigene Sätze: Germanized nimmt sie heraus, das Plugin setzt sie wieder ein. Den Wortlaut ändert
+  man unter WooCommerce → Einstellungen → Konten & Datenschutz – so, wie der Rechtsberater es
+  vorgibt. Wer Germanizeds eigene Checkbox für die Registrierung einschaltet, bekommt dort diese
+  statt des Satzes.
+- **Plugin löschen** (nicht nur ausschalten) entfernt seine Einstellungen, das Suchverzeichnis
+  und die Zähler der Anmeldebremse (`uninstall.php`). Produkte mit ihren Einstellungen für die
+  Zeichnung, Referenzen und Bestellungen bleiben.
 
 ## Suche
 

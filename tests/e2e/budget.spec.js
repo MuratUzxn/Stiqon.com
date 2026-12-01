@@ -69,8 +69,10 @@ const pages = {
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
     // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results.
-    // Measured: document 13.4, stylesheets 19.3, scripts 104.7, all 233.2 kB in 27 requests, 524 elements.
-    '/kasse/': { withCart: true, document: 13.7, total: 238, elements: 540, stylesheet: 19.5, script: 108, requests: 28 },
+    // The note on personal data above the terms – WooCommerce's sentence, put back where Germanized
+    // takes it out – adds 0.2 kB to the document.
+    // Measured: document 13.6, stylesheets 19.3, scripts 104.7, all 233.5 kB in 27 requests, 527 elements.
+    '/kasse/': { withCart: true, document: 13.9, total: 238, elements: 540, stylesheet: 19.5, script: 108, requests: 28 },
 };
 
 // Stylesheets: the theme's own, measured at 11.7 kB on every page outside WooCommerce's.

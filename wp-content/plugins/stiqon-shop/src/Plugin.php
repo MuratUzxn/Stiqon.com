@@ -24,6 +24,12 @@ final class Plugin
         Catalog\SupplierCataloguePage::register();
         Search\Index::register();
         Security\LoginMessages::register();
+        Security\LoginThrottle::register();
+        Security\Headers::register();
+        Security\Hardening::register();
+        Security\TwoFactorRequired::register();
+        Legal\PrivacyNotes::register();
+        Launch\Page::register();
         Content\References::register();
         Content\Designs::register();
 

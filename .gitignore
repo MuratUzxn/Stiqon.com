@@ -2,6 +2,8 @@
 /node_modules
 /vendor
 /wp-content/themes/stiqon/assets/build
+# Installation packages (tools/release/build-packages.sh)
+/dist
 
 # Test output
 /test-results
