@@ -22,11 +22,23 @@ final class Texts
     private const FURNITURE = ['gzd_complaints', 'payment_methods_info'];
 
     /**
+     * How WordPress marks the suggestions in its own template for a privacy
+     * policy ("Textvorschlag: …", the hints for each section) – the page a new
+     * installation drafts, and Germanized's wizard takes over.
+     */
+    private const SUGGESTION = 'privacy-policy-tutorial';
+
+    /**
      * Whether a page's content is a placeholder rather than a text: empty once
-     * Germanized's furniture is taken out, or beginning with the marker.
+     * Germanized's furniture is taken out, beginning with the marker, or still
+     * WordPress' template with its suggestions.
      */
     public static function isPlaceholder(string $content): bool
     {
+        if (str_contains($content, self::SUGGESTION)) {
+            return true;
+        }
+
         $content = (string) preg_replace('/\[\/?(?:'.implode('|', self::FURNITURE).')\b[^\]]*\]/i', '', $content);
         $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
 

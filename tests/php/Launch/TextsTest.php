@@ -27,6 +27,18 @@ final class TextsTest extends TestCase
         $this->assertFalse(Texts::isPlaceholder("<p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>\n[gzd_complaints]"));
     }
 
+    public function test_wordpress_own_privacy_template_is_no_text_yet(): void
+    {
+        // As WordPress drafts it (WP_Privacy_Policy_Content::get_default_content()): each section with its
+        // suggestion, marked as such – published unchanged, it is still nobody's privacy policy.
+        $template = '<!-- wp:heading --><h2 class="wp-block-heading">Wer wir sind</h2><!-- /wp:heading -->'
+            .'<!-- wp:paragraph {"className":"privacy-policy-tutorial"} --><p class="privacy-policy-tutorial">In diesem Abschnitt solltest du die URL deiner Website angeben.</p><!-- /wp:paragraph -->'
+            .'<!-- wp:paragraph --><p><strong class="privacy-policy-tutorial">Textvorschlag: </strong>Die Adresse unserer Website ist: https://stiqon.de.</p><!-- /wp:paragraph -->';
+
+        $this->assertTrue(Texts::isPlaceholder($template));
+        $this->assertFalse(Texts::isPlaceholder('<h2>Wer wir sind</h2><p>Die Adresse unserer Website ist https://stiqon.de.</p>'));
+    }
+
     public function test_a_real_text_is_not_a_placeholder_even_where_it_says_the_word(): void
     {
         $this->assertFalse(Texts::isPlaceholder('<h2>Impressum</h2><p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>'));

@@ -70,7 +70,11 @@ final class PrivacyNotes
         wc_checkout_privacy_policy_text();
     }
 
-    /** Whether the owner switched on Germanized's own checkbox for the registration. */
+    /**
+     * Whether the owner switched on Germanized's own checkbox for the registration
+     * – on, and placed there: switched on for the checkout only, it leaves the
+     * registration without either.
+     */
     private static function germanizedAsksAtRegistration(): bool
     {
         if (! class_exists('WC_GZD_Legal_Checkbox_Manager')) {
@@ -79,6 +83,7 @@ final class PrivacyNotes
 
         $checkbox = \WC_GZD_Legal_Checkbox_Manager::instance()->get_checkbox('privacy');
 
-        return is_object($checkbox) && method_exists($checkbox, 'is_enabled') && $checkbox->is_enabled();
+        return is_object($checkbox) && method_exists($checkbox, 'is_enabled') && method_exists($checkbox, 'get_locations')
+            && $checkbox->is_enabled() && in_array('register', (array) $checkbox->get_locations(), true);
     }
 }

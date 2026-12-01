@@ -44,6 +44,7 @@ final class Page
         $required = array_values(array_filter($checks, static fn (array $check): bool => $check['required']));
         $recommended = array_values(array_filter($checks, static fn (array $check): bool => ! $check['required']));
         $open = count(array_filter($required, static fn (array $check): bool => ! $check['ok']));
+        $ready = Checks::ready($checks);
         $announced = get_option('woocommerce_coming_soon') === 'yes';
         $result = isset($_GET['stiqon-opened']) && is_string($_GET['stiqon-opened']) ? sanitize_key($_GET['stiqon-opened']) : '';
 
@@ -63,12 +64,16 @@ final class Page
         // bookmark with "stiqon-opened=yes" must not announce an opening that did not happen.
         if ($result === 'yes' && ! $announced) {
             echo '<div class="notice notice-success"><p><strong>Der Shop ist eröffnet.</strong> Besucher sehen ab jetzt den ganzen Shop.</p></div>';
-        } elseif ($result === 'refused' && $announced) {
+        } elseif ($result === 'refused' && $announced && ! $ready) {
             echo '<div class="notice notice-error"><p><strong>Der Shop ist noch nicht eröffnet:</strong> Nicht alle Pflichtpunkte sind erfüllt.</p></div>';
         }
 
         echo '<h2>Pflicht</h2>';
-        echo '<p>', $open === 0 ? 'Alle Pflichtpunkte sind erfüllt.' : esc_html(sprintf('%d von %d Pflichtpunkten sind noch offen.', $open, count($required))), '</p>';
+        echo '<p>', match (true) {
+            $ready => 'Alle Pflichtpunkte sind erfüllt.',
+            $required === [] => 'Es gibt keine Pflichtpunkte zu prüfen: Ein Filter hat sie entfernt.',
+            default => esc_html(sprintf('%d von %d Pflichtpunkten sind noch offen.', $open, count($required))),
+        }, '</p>';
         self::table($required, 'Pflichtpunkte');
 
         echo '<h2>Empfehlungen</h2>';
@@ -83,7 +88,7 @@ final class Page
             printf('<input type="hidden" name="action" value="%s">', esc_attr(self::OPEN));
             wp_nonce_field(self::OPEN);
 
-            if ($open === 0) {
+            if ($ready) {
                 echo '<p>Alles Nötige steht. Nach dem Eröffnen sehen Besucher den ganzen Shop und können bestellen.</p>';
                 echo '<p><button type="submit" class="button button-primary">Shop eröffnen</button></p>';
             } else {
@@ -175,7 +180,7 @@ final class Page
      */
     public static function openIfReady(): bool
     {
-        if (! Texts::canOpen(Checks::all())) {
+        if (! Checks::ready(Checks::all())) {
             return false;
         }
 

@@ -68,9 +68,43 @@ final class Checks
          *
          * @param list<array> $checks As described in the class.
          */
-        $checks = apply_filters('stiqon_launch_checks', $checks);
+        $filtered = apply_filters('stiqon_launch_checks', $checks);
 
-        return is_array($checks) ? array_values($checks) : [];
+        // A callback that forgets to return the list changes nothing. What is no check is left out;
+        // a check that does not say it is met, or that it is only a recommendation, is a required
+        // point that is open.
+        if (! is_array($filtered)) {
+            $filtered = $checks;
+        }
+
+        return array_values(array_map([self::class, 'normalised'], array_filter($filtered, 'is_array')));
+    }
+
+    /**
+     * Whether the shop may open: there are required points, and every one is met.
+     *
+     * @param list<array{required: bool, ok: bool}> $checks
+     */
+    public static function ready(array $checks): bool
+    {
+        return array_filter($checks, static fn (array $check): bool => $check['required']) !== [] && Texts::canOpen($checks);
+    }
+
+    private static function normalised(array $check): array
+    {
+        $fix = $check['fix'] ?? null;
+        $text = static fn (mixed $value, string $instead): string => is_string($value) && trim($value) !== '' ? $value : $instead;
+
+        return [
+            'id' => $text($check['id'] ?? null, 'unbekannt'),
+            'title' => $text($check['title'] ?? null, 'Unbenannter Punkt'),
+            'required' => ($check['required'] ?? true) !== false,
+            'ok' => ($check['ok'] ?? false) === true,
+            'detail' => $text($check['detail'] ?? null, 'Der Punkt sagt nicht, was er gefunden hat.'),
+            'fix' => is_array($fix) && is_string($fix['label'] ?? null) && is_string($fix['url'] ?? null)
+                ? ['label' => $fix['label'], 'url' => $fix['url'], 'capability' => $text($fix['capability'] ?? null, 'manage_woocommerce')]
+                : null,
+        ];
     }
 
     private static function check(string $id, string $title, bool $required, bool $ok, string $detail, ?string $label = null, ?string $url = null, string $capability = 'manage_woocommerce'): array
@@ -111,7 +145,7 @@ final class Checks
 
             if ($id <= 0 || get_post_status($id) !== 'publish' || (string) get_post_field('post_password', $id) !== '') {
                 $missing[] = $title;
-            } elseif (Texts::isPlaceholder((string) get_post_field('post_content', $id))) {
+            } elseif (Texts::isPlaceholder(self::rendered((string) get_post_field('post_content', $id)))) {
                 $placeholders[] = $title;
             }
         }
@@ -138,6 +172,15 @@ final class Checks
             admin_url('edit.php?post_type=page'),
             'edit_pages',
         );
+    }
+
+    /**
+     * A page's content with its blocks drawn: a text kept in a synced pattern, or
+     * written by a legal-text service's block, is the page's text too.
+     */
+    private static function rendered(string $content): string
+    {
+        return function_exists('do_blocks') && has_blocks($content) ? do_blocks($content) : $content;
     }
 
     private static function company(): array
@@ -256,7 +299,7 @@ final class Checks
             $ok,
             $ok ? "Produkte ohne eigene Lieferzeit nennen „{$name}“." : ($name === '' ? 'Es ist keine Lieferzeit für alle Produkte eingestellt.' : "Noch das Beispiel „{$name}“."),
             'Germanized: Lieferzeiten',
-            admin_url('admin.php?page=wc-settings&tab=germanized-shopmarks'),
+            admin_url('admin.php?page=wc-settings&tab=germanized-shopmarks&section=delivery_times'),
         );
     }
 
@@ -404,17 +447,10 @@ final class Checks
             $problems[] = 'Fehlermeldungen erscheinen auf den Seiten (WP_DEBUG ohne WP_DEBUG_DISPLAY = false).';
         }
 
-        // Where WordPress writes its error log (as wp_debug_mode() reads WP_DEBUG_LOG): true or "1"
-        // means wp-content/debug.log – inside the web, for anybody to download, as is any path below
-        // the installation or wp-content.
-        $log = self::debugLog();
-
-        if ($log !== null && defined('WP_DEBUG') && WP_DEBUG) {
-            $public = array_filter([ABSPATH, WP_CONTENT_DIR], static fn (string $root): bool => str_starts_with(wp_normalize_path($log), trailingslashit(wp_normalize_path($root))));
-
-            if ($public !== []) {
-                $problems[] = 'Das Fehlerprotokoll liegt im Web-Verzeichnis ('.$log.') und lässt sich von außen abrufen (WP_DEBUG_LOG in wp-config.php).';
-            }
+        foreach (self::publicErrorLogs(defined('WP_DEBUG_LOG') ? WP_DEBUG_LOG : false, defined('WP_DEBUG') && WP_DEBUG) as $log => $written) {
+            $problems[] = $written
+                ? 'WordPress schreibt sein Fehlerprotokoll ins Web-Verzeichnis ('.$log.'); von dort lässt es sich abrufen (WP_DEBUG_LOG in wp-config.php).'
+                : 'Im Web-Verzeichnis liegt ein altes Fehlerprotokoll ('.$log.'), das sich abrufen lässt: bitte löschen.';
         }
 
         return self::check(
@@ -426,16 +462,59 @@ final class Checks
         );
     }
 
-    /** The file WordPress writes its error log to while WP_DEBUG is on, or null for none. */
-    private static function debugLog(): ?string
+    /**
+     * Error logs a visitor could download: the one WordPress writes while
+     * WP_DEBUG is on, and one left behind – wherever such a file lies inside the
+     * installation or wp-content, which the web server serves. Path => whether
+     * WordPress writes to it now.
+     *
+     * @param mixed $setting   the value of WP_DEBUG_LOG
+     * @param bool  $debugging whether WP_DEBUG is on
+     * @return array<string, bool>
+     */
+    public static function publicErrorLogs(mixed $setting, bool $debugging): array
     {
-        $setting = defined('WP_DEBUG_LOG') ? WP_DEBUG_LOG : false;
+        $file = self::errorLogFile($setting);
+        $logs = [];
 
+        if ($file !== null && $debugging) {
+            $logs[$file] = true;
+        }
+
+        foreach ([WP_CONTENT_DIR.'/debug.log', $file] as $path) {
+            if ($path !== null && ! isset($logs[$path]) && is_file($path) && filesize($path) > 0) {
+                $logs[$path] = false;
+            }
+        }
+
+        return array_filter($logs, static function (string $path): bool {
+            foreach ([ABSPATH, WP_CONTENT_DIR] as $root) {
+                if (str_starts_with(wp_normalize_path($path), trailingslashit(wp_normalize_path($root)))) {
+                    return true;
+                }
+            }
+
+            return false;
+        }, ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * The file WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
+     * is wp-content/debug.log, any other text a path – a relative one (even
+     * "false") lands in the directory the request runs in, which is the
+     * installation's or one of its folders.
+     */
+    private static function errorLogFile(mixed $setting): ?string
+    {
         if (in_array(strtolower(is_scalar($setting) ? (string) $setting : ''), ['true', '1'], true)) {
             return WP_CONTENT_DIR.'/debug.log';
         }
 
-        return is_string($setting) && $setting !== '' ? $setting : null;
+        if (! is_string($setting) || $setting === '') {
+            return null;
+        }
+
+        return path_is_absolute($setting) ? $setting : ABSPATH.ltrim($setting, '/\\');
     }
 
     private static function searchEngines(): array
@@ -459,11 +538,13 @@ final class Checks
         require_once ABSPATH.'wp-admin/includes/class-wp-automatic-updater.php';
 
         // As WordPress decides it: switched off by AUTOMATIC_UPDATER_DISABLED, DISALLOW_FILE_MODS
-        // or a plugin, for its core by WP_AUTO_UPDATE_CORE – or a checkout of a version control
-        // system, which it never updates.
+        // or a plugin, for its core's security releases by WP_AUTO_UPDATE_CORE or a plugin (as
+        // WordPress' own site health test reads them) – or a checkout of a version control system,
+        // which it never updates.
         $updater = new \WP_Automatic_Updater();
         $off = $updater->is_disabled()
             || (defined('WP_AUTO_UPDATE_CORE') && WP_AUTO_UPDATE_CORE === false)
+            || ! apply_filters('allow_minor_auto_core_updates', true)
             || $updater->is_vcs_checkout(ABSPATH);
 
         return self::check(
@@ -471,7 +552,7 @@ final class Checks
             'Automatische Sicherheitsupdates',
             false,
             ! $off,
-            $off ? 'WordPress spielt Sicherheitsupdates nicht von selbst ein (abgeschaltet in wp-config.php – AUTOMATIC_UPDATER_DISABLED, DISALLOW_FILE_MODS oder WP_AUTO_UPDATE_CORE –, durch ein Plugin oder weil die Installation aus einer Versionsverwaltung stammt).' : 'WordPress spielt Sicherheitsupdates von selbst ein. Für Plugins lässt es sich je Plugin unter „Plugins“ einschalten.',
+            $off ? 'WordPress spielt Sicherheitsupdates nicht von selbst ein (abgeschaltet in wp-config.php – AUTOMATIC_UPDATER_DISABLED, DISALLOW_FILE_MODS oder WP_AUTO_UPDATE_CORE –, durch ein Plugin oder weil die Installation aus einer Versionsverwaltung stammt).' : 'WordPress spielt Sicherheitsupdates von selbst ein, soweit kein Plugin ein einzelnes zurückhält. Für Plugins lässt es sich je Plugin unter „Plugins“ einschalten.',
             'Plugins',
             admin_url('plugins.php'),
             'activate_plugins',

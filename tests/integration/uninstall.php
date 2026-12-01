@@ -6,7 +6,9 @@
  *
  *   before   with the plugin on: marks what has to go and what has to stay, and
  *            changes one of the plugin's privacy defaults, as an owner may
- *   off      after `wp plugin deactivate`: /referenzen/ is no address any more
+ *   off      after `wp plugin deactivate`: /referenzen/ is no address any more –
+ *            then its rules are put back, as a plugin switched off without its
+ *            hook (its folder gone missing, say) leaves them
  *   deleted  after `wp plugin uninstall --skip-delete`: the plugin's own
  *            settings, search index and login counts are gone; the shop's
  *            products, references and settings are not
@@ -58,6 +60,7 @@ switch ($step) {
             'choice' => get_option($choice),
             'owner' => $owner,
             'brake' => $brake,
+            'rules' => get_option('rewrite_rules'),
         ], false);
 
         update_option($choice, $owner);
@@ -72,6 +75,16 @@ switch ($step) {
     case 'off':
         $expect($referenceRules() === [], 'Switched off, the plugin leaves /referenzen/ among WordPress\' addresses – there it shows the front page instead of "not found": '.implode(', ', array_keys($referenceRules())));
         $expect(get_option('stiqon_shop_rules', 'gone') === 'gone', 'Switched off, the plugin still says WordPress knows its addresses – switched on again, it would not teach them anew.');
+
+        // As a plugin that was switched off without its hook leaves them: deleting it has to take
+        // them out by itself.
+        $before = (array) get_option($memo, []);
+
+        if (is_array($before['rules'] ?? null)) {
+            update_option('rewrite_rules', $before['rules']);
+        }
+
+        $expect($referenceRules() !== [], 'The rules of /referenzen/ could not be put back for the next step.');
 
         break;
 

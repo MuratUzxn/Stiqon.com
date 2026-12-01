@@ -11,6 +11,7 @@
 use Stiqon\Shop\Launch\Checks;
 use Stiqon\Shop\Launch\Page;
 use Stiqon\Shop\Launch\Texts;
+use Stiqon\Shop\Legal\PrivacyNotes;
 
 require_once ABSPATH.'wp-admin/includes/user.php';
 
@@ -125,6 +126,85 @@ $expect(str_contains($checks()['legal-pages']['detail'], 'hinter einem Passwort'
 remove_filter('woocommerce_get_imprint_page_id', $pointImprint);
 wp_delete_post($imprint, true);
 
+// WordPress' own template for a privacy policy – drafted by every new installation, taken over by
+// Germanized's wizard – is no written text, published or not.
+require_once ABSPATH.'wp-admin/includes/class-wp-privacy-policy-content.php';
+$template = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Datenschutzerklärung (Prüfung)', 'post_content' => WP_Privacy_Policy_Content::get_default_content()]);
+$pointPrivacy = static fn (): int => $template;
+add_filter('woocommerce_get_data_security_page_id', $pointPrivacy);
+$expect(str_contains($checks()['legal-pages']['detail'], 'Platzhalter') && str_contains($checks()['legal-pages']['detail'], '„Datenschutzerklärung“'), 'WordPress\' template for a privacy policy counts as a written text.');
+remove_filter('woocommerce_get_data_security_page_id', $pointPrivacy);
+wp_delete_post($template, true);
+
+// A text kept in a synced pattern is the page's text: the page holds only the reference to it.
+$pattern = wp_insert_post(['post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Impressum (Muster der Prüfung)', 'post_content' => "<!-- wp:paragraph -->\n<p>Stiqon GmbH, Hauptstraße 5, 10115 Berlin</p>\n<!-- /wp:paragraph -->"]);
+$referring = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Impressum (Prüfung)', 'post_content' => '<!-- wp:block {"ref":'.$pattern.'} /-->']);
+$pointImprint = static fn (): int => $referring;
+add_filter('woocommerce_get_imprint_page_id', $pointImprint);
+$expect(! str_contains($checks()['legal-pages']['detail'], '„Impressum“'), 'An imprint kept in a synced pattern counts as a placeholder: '.$checks()['legal-pages']['detail']);
+remove_filter('woocommerce_get_imprint_page_id', $pointImprint);
+wp_delete_post($referring, true);
+wp_delete_post($pattern, true);
+
+// Error logs a visitor could download, as WordPress reads WP_DEBUG_LOG: a relative path – "false"
+// included – lands in the installation; a log left behind counts while WP_DEBUG is off.
+// (A local site's own wp-content/debug.log may be among them as well: it is one.)
+$expect((Checks::publicErrorLogs('false', true)[ABSPATH.'false'] ?? null) === true, 'WP_DEBUG_LOG = "false" is not read as the file WordPress writes in the installation.');
+$expect((Checks::publicErrorLogs('logs/debug.log', true)[ABSPATH.'logs/debug.log'] ?? null) === true, 'A relative WP_DEBUG_LOG is not read as a file in the installation.');
+$expect((Checks::publicErrorLogs(true, true)[WP_CONTENT_DIR.'/debug.log'] ?? null) === true && (Checks::publicErrorLogs('1', true)[WP_CONTENT_DIR.'/debug.log'] ?? null) === true, 'WP_DEBUG_LOG = true or "1" is not read as wp-content/debug.log.');
+$outside = '/var/log/php/stiqon-'.wp_generate_password(6, false, false).'.log';
+$expect(! array_key_exists($outside, Checks::publicErrorLogs($outside, true)), 'A log outside the web counts as one that can be downloaded.');
+$leftover = WP_CONTENT_DIR.'/stiqon-pruefung-'.strtolower(wp_generate_password(6, false, false)).'.log';
+file_put_contents($leftover, "PHP Notice: Prüfung\n");
+$expect((Checks::publicErrorLogs($leftover, false)[$leftover] ?? null) === false, 'A log left behind in wp-content is not noticed while WP_DEBUG is off.');
+unlink($leftover);
+
+// What a filter of the checks hands back: forgetting to return the list changes nothing; a broken
+// point is an open required one; without any required point the shop does not open.
+$unfiltered = count(Checks::all());
+$nothing = static function (array $checks): void {
+};
+add_filter('stiqon_launch_checks', $nothing);
+$expect(count(Checks::all()) === $unfiltered && ! Checks::ready(Checks::all()), 'A filter that returns nothing empties the checks – and lets the shop open.');
+remove_filter('stiqon_launch_checks', $nothing);
+$broken = static fn (): array => [['id' => 'kaputt'], 'kein Punkt'];
+add_filter('stiqon_launch_checks', $broken);
+$expect(count(Checks::all()) === 1 && Checks::all()[0]['required'] && ! Checks::all()[0]['ok'] && ! Checks::ready(Checks::all()), 'A point that does not say it is met counts as met.');
+remove_filter('stiqon_launch_checks', $broken);
+$none = static fn (): array => [];
+add_filter('stiqon_launch_checks', $none);
+$expect(! Checks::ready(Checks::all()), 'Without any required point the shop counts as ready.');
+remove_filter('stiqon_launch_checks', $none);
+
+// The updates recommendation reads WordPress' own switches – here the one for its security releases.
+$on = static fn (): bool => false;
+add_filter('automatic_updater_disabled', $on);
+$expect($checks()['updates']['ok'], 'With automatic updates switched on, the recommendation says they are off: '.$checks()['updates']['detail']);
+add_filter('allow_minor_auto_core_updates', '__return_false');
+$expect(! $checks()['updates']['ok'], 'A plugin that holds back WordPress\' security releases goes unnoticed.');
+remove_filter('allow_minor_auto_core_updates', '__return_false');
+remove_filter('automatic_updater_disabled', $on);
+$expect(str_contains($checks()['delivery-time']['fix']['url'] ?? '', 'section=delivery_times'), 'The delivery time\'s link does not lead to the section where it is set.');
+
+// The registration: Germanized's own privacy checkbox replaces the note only where it is placed.
+if (class_exists('WC_GZD_Legal_Checkbox_Manager')) {
+    $privacyBox = WC_GZD_Legal_Checkbox_Manager::instance()->get_checkbox('privacy');
+    $was = [$privacyBox->is_enabled(), $privacyBox->get_locations()];
+    $noteAtRegistration = static function (bool $enabled, array $locations) use ($privacyBox): bool {
+        $privacyBox->set_is_enabled($enabled);
+        $privacyBox->set_locations($locations);
+        remove_action('woocommerce_register_form', 'wc_registration_privacy_policy_text', 20);
+        PrivacyNotes::restore();
+
+        return has_action('woocommerce_register_form', 'wc_registration_privacy_policy_text') !== false;
+    };
+
+    $expect($noteAtRegistration(false, ['register']), 'Without Germanized\'s checkbox the registration has no note on personal data.');
+    $expect(! $noteAtRegistration(true, ['register']), 'With Germanized\'s checkbox at the registration, the note stands there twice.');
+    $expect($noteAtRegistration(true, ['checkout']), 'Germanized\'s checkbox switched on for the checkout only leaves the registration without a note.');
+    $noteAtRegistration(...$was);
+}
+
 // Opening the shop: only for whoever runs it, only from the page's form, only when every
 // required point is met – and then it opens.
 $dying = static fn (): Closure => static function (mixed $message): never {
@@ -168,6 +248,13 @@ $expect(! Page::openIfReady() && get_option('woocommerce_coming_soon') === 'yes'
 
 $met = static fn (array $checks): array => array_map(static fn (array $check): array => ['ok' => true] + $check, $checks);
 add_filter('stiqon_launch_checks', $met);
+// Refused a moment ago, every point met since: the page no longer says it was refused.
+$_GET['stiqon-opened'] = 'refused';
+ob_start();
+Page::render();
+$page = (string) ob_get_clean();
+unset($_GET['stiqon-opened']);
+$expect(! str_contains($page, 'noch nicht eröffnet') && str_contains($page, 'Alle Pflichtpunkte sind erfüllt'), 'Once every point is met, the page still says that opening was refused.');
 $expect(Page::openIfReady() && get_option('woocommerce_coming_soon') === 'no', 'A shop with every required point met is not opened.');
 remove_filter('stiqon_launch_checks', $met);
 
