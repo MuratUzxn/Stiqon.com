@@ -22,7 +22,9 @@ $register = static fn (array $item): string => '<a href="'.esc_url($item['url'])
     .esc_html($item['label']).'</a>';
 
 // The areas' row: plain words like the registers, only smaller; the current area – or a product's – is underlined.
-$link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9375rem] whitespace-nowrap underline-offset-[6px] decoration-2 transition-opacity duration-200 hover:opacity-60';
+// The row shows from 768 px up, where tablets are tapped with a finger: the link keeps its 40 px, a pseudo-element
+// takes a tap 2 px above and below it (44 px), as on the filter chips, so the header keeps its height.
+$link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 text-[0.9375rem] whitespace-nowrap underline-offset-[6px] decoration-2 transition-opacity duration-200 after:absolute after:inset-x-0 after:-inset-y-0.5 hover:opacity-60';
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -144,15 +146,20 @@ $link = 'text-action inline-flex h-10 items-center rounded-full px-2.5 text-[0.9
     <?php
     // The areas are what lies within "Produkte": on wide screens they are the register's
     // second row, as the model's "iOS | Web" belong to "Apps". One row under the logo;
-    // where the window is too narrow for all twelve (below 73rem) they take a second line
-    // rather than a row that scrolls sideways – a mouse could not reach the ones beyond
-    // the edge. Under "Design" and on pages of no register the first row stands alone.
+    // where the window is too narrow for all twelve they take a second line rather than a
+    // row that scrolls sideways – a mouse could not reach the ones beyond the edge. Two
+    // even lines, about half the areas each: left to wrap at the window's edge, the last
+    // area stood alone below a full line, like a stray link. From 74rem the one line fits
+    // with a few pixels to spare – at 73rem it had none, and a font a fraction wider would
+    // have scrolled. Under "Design" and on pages of no register the first row stands alone.
     ?>
     <?php // A shop without a published area page yet has no row: an empty navigation would still be announced. ?>
     <?php if (stiqon_current_register() === 'produkte' && $areas !== []) : ?>
         <nav aria-label="Bereiche" class="hidden md:block">
             <?php // The first word lines up with the logo and the last with the cart; the padding above keeps the focus ring inside the row. ?>
-            <ul class="bleed-row fade-edges -mt-3.5 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] pr-[calc(var(--bleed-gutter)-0.625rem)] max-[73rem]:flex-wrap lg:-mt-5.5">
+            <?php // Two lines keep 4 px between them, so the tap areas of the links above and below meet without overlapping. ?>
+            <?php // 40rem of words to a line (inside the padding) gives the two even lines; the twelve take about 70rem. ?>
+            <ul class="bleed-row fade-edges -mt-3.5 pt-1.5 pb-3 pl-[calc(var(--bleed-gutter)-0.625rem)] pr-[calc(var(--bleed-gutter)-0.625rem)] max-[74rem]:max-w-[calc(40rem+2*var(--bleed-gutter)-1.25rem)] max-[74rem]:flex-wrap max-[74rem]:gap-y-1 lg:-mt-5.5">
                 <?php foreach ($areas as $area) : ?>
                     <li class="shrink-0">
                         <a

@@ -328,14 +328,41 @@ test.describe('mobile navigation', () => {
         expect((await row.boundingBox()).x).toBeGreaterThanOrEqual(0);
     });
 
+    test('on a tablet every area takes a finger\'s tap on 44 px, and the two lines do not share one', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop viewport only.');
+
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await page.goto('/');
+
+        const links = page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link');
+        const boxes = await links.evaluateAll((elements) => elements.map((link) => link.getBoundingClientRect().toJSON()));
+
+        // Two lines at this width.
+        expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(2);
+
+        for (const [index, box] of boxes.entries()) {
+            const x = box.left + box.width / 2;
+            const middle = box.top + box.height / 2;
+
+            // 21 px above and below the middle still lands on this link – on the first line, not the link below it.
+            for (const y of [middle - 21, middle + 21]) {
+                expect(await page.evaluate(([px, py]) => [...document.querySelectorAll('nav[aria-label="Bereiche"] a')].indexOf(document.elementFromPoint(px, py)?.closest('a')), [x, y]), `${index} at ${y}`).toBe(index);
+            }
+        }
+
+        // The look is the same: links of 40 px, the tap area is a pseudo-element.
+        expect(boxes.every((box) => Math.round(box.height) === 40)).toBe(true);
+    });
+
     test('on a tablet or a small laptop every area can be reached with a mouse', async ({ page, isMobile }) => {
         test.skip(isMobile, 'Desktop viewport only.');
 
         const navigation = page.getByRole('navigation', { name: 'Bereiche' });
         const areaLinks = navigation.getByRole('link');
 
-        // Too narrow for one row: the areas take a second line instead of hiding beyond the edge.
-        for (const width of [1024, 820]) {
+        // Too narrow for one row: the areas take a second line instead of hiding beyond the edge –
+        // two even lines, not a full one with the last area alone below it.
+        for (const width of [1183, 1100, 1024, 820, 768]) {
             await page.setViewportSize({ width, height: 800 });
             await page.goto('/');
 
@@ -346,6 +373,11 @@ test.describe('mobile navigation', () => {
                 await expect(area, `${width} px`).toBeInViewport({ ratio: 1 });
             }
 
+            const lines = Object.values(Object.groupBy(await areaLinks.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top))), (top) => top));
+
+            expect(lines.length, `${width} px`).toBe(2);
+            expect(lines.at(-1).length, `${width} px`).toBeGreaterThanOrEqual(4);
+
             expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth), `${width} px`).toBe(0);
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} px`).toBeLessThanOrEqual(0);
         }
@@ -353,11 +385,32 @@ test.describe('mobile navigation', () => {
         await areaLinks.filter({ hasText: 'Werbeartikel' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werbeartikel');
 
-        // The area just opened is marked in the row, and in view.
+        // The area just opened is marked in the row, and in view – here on the second line.
         const current = navigation.locator('a[aria-current="page"]');
 
         await expect(current).toHaveText('Werbeartikel');
         await expect(current).toBeInViewport({ ratio: 1 });
+    });
+
+    test('from 1184 px the areas take one line, which ends under the cart', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop viewport only.');
+
+        const navigation = page.getByRole('navigation', { name: 'Bereiche' });
+        const areaLinks = navigation.getByRole('link');
+
+        for (const width of [1184, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/werbeartikel/');
+
+            const tops = new Set(await areaLinks.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top))));
+            const last = await areaLinks.last().boundingBox();
+            const cart = await page.locator('header a[data-cart-count]').first().boundingBox();
+
+            expect(tops.size, `${width} px`).toBe(1);
+            expect(Math.round(last.x + last.width), `${width} px`).toBeLessThanOrEqual(Math.round(cart.x + cart.width) + 1);
+            expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth), `${width} px`).toBe(0);
+            await expect(navigation.locator('a[aria-current="page"]'), `${width} px`).toBeInViewport({ ratio: 1 });
+        }
     });
 });
 

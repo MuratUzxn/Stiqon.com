@@ -142,10 +142,14 @@ Rechtstexte (auch das Formular „Vertrag widerrufen“), Referenzen, „nicht g
 Ankündigung gehören zu keinem. Die Startseite
 eines Registers trägt `aria-current="page"`, jede andere Seite darin `aria-current="true"`.
 Die zwölf Bereiche sind der Inhalt von „Produkte“: Ab 768 px stehen sie auf dessen Seiten als
-zweite Zeile unter den Registern (Navigation „Bereiche“), die seitlich rollt, wenn das Fenster zu
-schmal ist; der aktuelle Bereich ist unterstrichen. Auf den Seiten der Designs und auf Seiten ohne
-Register steht die erste Zeile allein. Die Bereichsseiten selbst führen mit dem Pfad zurück zur
-Startseite und mit „<verwandter Bereich> ansehen“ weiter, solange dessen Seite veröffentlicht ist. Unter 768 px passen die Register nicht
+zweite Zeile unter den Registern (Navigation „Bereiche“). Ist das Fenster zu schmal für alle (unter
+74rem), stehen sie in zwei etwa gleich langen Zeilen, statt seitlich zu rollen – mit der Maus wären
+die Wörter jenseits des Rands nicht zu erreichen. Jeder Link nimmt einen Finger auf 44 px auf, ohne
+den Kopf höher zu machen. Es erscheinen nur Bereiche, deren Seite veröffentlicht ist; auf einer
+Bereichsseite ist ihr Bereich unterstrichen, auf einem Produkt der Bereich, den sein Pfad nennt.
+Auf den Seiten der Designs und auf Seiten ohne Register steht die erste Zeile allein. Die
+Bereichsseiten selbst führen mit dem Pfad zurück zur Startseite und mit „<verwandter Bereich>
+ansehen“ weiter, solange dessen Seite veröffentlicht ist. Unter 768 px passen die Register nicht
 mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine eigene Zeile unter
 der Leiste und stehen zusätzlich oben im Menü – darunter die Bereiche in zwei Spalten als Inhalt
 von „Produkte“, danach die Referenzen und das Kundenkonto. Der Fuß nennt auf jeder Seite unter
