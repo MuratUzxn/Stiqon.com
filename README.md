@@ -10,6 +10,8 @@ Dieses Repository enthält, was den Shop von einer Standard-Installation untersc
 | `wp-content/plugins/stiqon-shop` | das Plugin „Stiqon Shop-Funktionen“: gezeichnete Produktansichten, Motiv-Vorschau und weitere Funktionen |
 | `tools/dev` | Skripte, die eine lokale WordPress-Umgebung aufbauen |
 | `tools/brand` | Logo-Original und das Skript, das daraus die Logo-Dateien des Themes erzeugt |
+| `tools/release` | das Skript, das die Installationspakete für Theme und Plugin baut |
+| `docs` | Anleitungen für den Betrieb: Installation, Eröffnung |
 | `tests` | Browser-Tests (`e2e`), Unit-Tests des Plugins (`php`), Prüfungen in der Installation (`integration`) |
 
 WordPress selbst, WooCommerce, Germanized, Mollie und Two Factor gehören nicht ins Repository. Welche Versionen
@@ -109,6 +111,27 @@ tests/integration/run.sh
   in PHP 8.1, das keine Korrekturen mehr bekommt. Auf PHP 8.3 lief derselbe Testlauf im
   November 2026 auch mit JIT durch. Für den Betrieb heißt das: den JIT ausgeschaltet lassen
   (PHPs Voreinstellung und die der meisten Hoster) – und PHP 8.3 nehmen, wo es zur Wahl steht.
+
+## Installationspakete
+
+```bash
+tools/release/build-packages.sh
+```
+
+- Das Skript baut `dist/stiqon-theme.zip` und `dist/stiqon-shop.zip` samt `SHA256SUMS`. Das Theme
+  kommt mit seinem Build, aber ohne die Quellen der Styles und Skripte. Es enthält nur, was git
+  verwaltet, und dieselbe Version ergibt Byte für Byte dieselben Pakete (feste Reihenfolge, Datum
+  des Commits).
+- Der CI-Job **„Packages“** baut die Pakete bei jedem Lauf und bietet sie zum Herunterladen an
+  (Artefakt `stiqon-packages`, 30 Tage).
+- Derselbe Job richtet daraus eine frische Seite ein (`tools/dev/setup-wordpress.sh
+  --from-packages dist`). Theme und Plugin installiert dabei WordPress' eigener Installer,
+  derselbe wie hinter den Upload-Formularen der Verwaltung.
+- Diese Seite wird im Browser geprüft: die Seiten im Theme, die Go-Live-Prüfung, die
+  Datenschutzhinweise und eine Bestellung mit Vorkasse. Dazu kommt `tests/integration/packages.php`.
+  Lokal geht dasselbe mit `STIQON_E2E_PACKAGES=$PWD/dist npm run e2e`.
+- Installation auf einem Webspace: [docs/INSTALL.de.md](docs/INSTALL.de.md); vor der Eröffnung:
+  [docs/GO-LIVE.de.md](docs/GO-LIVE.de.md).
 
 ## Seiten
 
