@@ -47,13 +47,14 @@ $enquiry = $email !== '' && is_email($email) ? 'mailto:'.antispambot($email).'?s
     <ul class="mt-10 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:mt-14 lg:grid-cols-4">
         <?php foreach ($areas as $area) : ?>
             <li class="group relative">
+                <?php // The photos stand on a cool studio grey. Multiplied onto the sand of the tile they take the warmth of the page. ?>
                 <div class="overflow-hidden rounded-card bg-mist">
                     <?php if ($area['photo'] !== null) : ?>
                         <img
                             src="<?php echo esc_url(get_theme_file_uri("assets/brand/sortiment/{$area['photo']['file']}.webp")); ?>"
                             width="400" height="320" loading="lazy" decoding="async"
                             alt="<?php echo esc_attr($area['photo']['alt']); ?>"
-                            class="aspect-[5/4] w-full object-cover transition-transform duration-300 ease-soft group-hover:scale-[1.03]"
+                            class="aspect-[5/4] w-full object-cover mix-blend-multiply transition-transform duration-300 ease-soft group-hover:scale-[1.03]"
                         >
                     <?php else : ?>
                         <?php // Decorative: the area's name below is the tile's text. ?>
