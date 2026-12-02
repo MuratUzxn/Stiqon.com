@@ -1521,6 +1521,11 @@ test.describe('designs the shop does not show', () => {
         expect(media.link).toBe(`${baseURL}/design/beispiel-konfetti/konfetti/`);
         expect((media._links['wp:attached-to'] ?? []).map((link) => link.href)).toEqual([`${baseURL}/wp-json/wp/v2/stiqon_design/${konfetti}`]);
         expect((await (await request.get(`/wp-json/wp/v2/media?parent=${konfetti}`)).json()).map((item) => String(item.id))).toEqual([picture]);
+
+        // The list of designs leaves out what the visitor leaves out (?exclude=…), as WordPress' lists do.
+        const titles = async (query) => (await (await request.get(`/wp-json/wp/v2/stiqon_design?per_page=100&${query}`)).json()).map((design) => design.title.rendered).sort();
+
+        expect(await titles(`exclude=${konfetti}`)).toEqual(shown.filter((title) => title !== 'Konfetti').sort());
     });
 
     test('asked for beside a larger number, they answer as a number that does not exist beside it', async ({ request }) => {

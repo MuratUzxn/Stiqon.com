@@ -1239,7 +1239,9 @@ final class Designs
 
     /**
      * WordPress' interface lists designs, too (the editor needs it). To visitors
-     * it lists what the shop shows and nothing else.
+     * it lists what the shop shows and nothing else – of what they ask for
+     * (?include=…), and without what they leave out (?exclude=…), which
+     * WordPress lets go of once the list names posts.
      *
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
@@ -1248,7 +1250,8 @@ final class Designs
     {
         if (! self::seesAll()) {
             $asked = array_map('intval', (array) ($arguments['post__in'] ?? []));
-            $arguments['post__in'] = ($asked === [] ? self::shownIds() : array_values(array_intersect($asked, self::shownIds()))) ?: [0];
+            $shown = $asked === [] ? self::shownIds() : array_values(array_intersect($asked, self::shownIds()));
+            $arguments['post__in'] = array_values(array_diff($shown, array_map('intval', (array) ($arguments['post__not_in'] ?? [])))) ?: [0];
         }
 
         return $arguments;
