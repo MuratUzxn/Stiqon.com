@@ -166,6 +166,8 @@ unlink($leftover);
 
 // WP_DEBUG_LOG = "0" writes nothing – WordPress reads it as no log at all.
 $expect(array_filter(array_keys(Checks::publicErrorLogs('0', true)), static fn (string $path): bool => str_ends_with($path, '/0')) === [], 'WP_DEBUG_LOG = "0" counts as a log WordPress writes.');
+// Nor does "syslog": PHP sends the errors to the system's logger then, into no file.
+$expect(array_filter(array_keys(Checks::publicErrorLogs('syslog', true)), static fn (string $path): bool => str_ends_with($path, '/syslog')) === [], 'WP_DEBUG_LOG = "syslog" counts as a file WordPress writes.');
 
 // A relative log the administration left behind in wp-admin, while WP_DEBUG is off.
 $name = 'stiqon-pruefung-'.strtolower(wp_generate_password(6, false, false)).'.log';
@@ -220,22 +222,26 @@ remove_filter('pre_option_siteurl', $ownFolder);
 // Links on the way: written through a link two folders deep in wp-content, a log is served through it;
 // written through a link from outside into wp-content, it lies in the web. A log file that is itself a link
 // out of the web is served through it – reached with ".." or through a link from outside as well – and one
-// outside that links into the web has what is written land there.
+// outside that links into the web has what is written land there. A ".." after a real folder inside a
+// linked one leads where it is written; a log that is a link to /dev/null is no file anybody can download.
 $outer = sys_get_temp_dir().'/stiqon-wege-'.strtolower(wp_generate_password(6, false, false));
 $deep = WP_CONTENT_DIR.'/stiqon-tief-'.strtolower(wp_generate_password(6, false, false));
 $entrance = $outer.'/eingang';
 $fileLink = 'stiqon-dateilink-'.strtolower(wp_generate_password(6, false, false)).'.log';
 $landing = WP_CONTENT_DIR.'/stiqon-landung-'.strtolower(wp_generate_password(6, false, false)).'.log';
-$made = [$outer, $outer.'/ziel', $deep, $deep.'/aussen', $entrance, $outer.'/ziel/geheim.log', ABSPATH.$fileLink, WP_CONTENT_DIR.'/'.$fileLink, $landing, $outer.'/zeiger.log'];
+$nothing = ABSPATH.'stiqon-nichts-'.strtolower(wp_generate_password(6, false, false)).'.log';
+$made = [$outer, $outer.'/ziel', $outer.'/ziel/protokolle', $deep, $deep.'/aussen', $entrance, $outer.'/ziel/geheim.log', ABSPATH.$fileLink, WP_CONTENT_DIR.'/'.$fileLink, $landing, $outer.'/zeiger.log', $nothing];
 
 if (mkdir($outer.'/ziel', 0777, true) && mkdir($deep) && symlink($outer.'/ziel', $deep.'/aussen') && symlink(WP_CONTENT_DIR, $entrance)
     && touch($outer.'/ziel/geheim.log') && symlink($outer.'/ziel/geheim.log', ABSPATH.$fileLink) && symlink($outer.'/ziel/geheim.log', WP_CONTENT_DIR.'/'.$fileLink)
-    && touch($landing) && symlink($landing, $outer.'/zeiger.log')) {
+    && touch($landing) && symlink($landing, $outer.'/zeiger.log') && mkdir($outer.'/ziel/protokolle') && symlink('/dev/null', $nothing)) {
     $expect(array_key_exists($deep.'/aussen/debug.log', Checks::publicErrorLogs($deep.'/aussen/debug.log', true)), 'A log written through a link two folders deep in wp-content is not counted as one in the web.');
     $expect(array_key_exists($entrance.'/debug.log', Checks::publicErrorLogs($entrance.'/debug.log', true)), 'A log written through a link from outside into wp-content is not counted as one in the web.');
     $expect(array_key_exists(ABSPATH.'wp-content/../'.$fileLink, Checks::publicErrorLogs(ABSPATH.'wp-content/../'.$fileLink, true)), 'A log file that is a link out of the web, written with "..", does not count as one in the web.');
     $expect(array_key_exists($entrance.'/'.$fileLink, Checks::publicErrorLogs($entrance.'/'.$fileLink, true)), 'A log file that is a link out of the web, written through a link from outside, does not count as one in the web.');
     $expect(array_key_exists($outer.'/zeiger.log', Checks::publicErrorLogs($outer.'/zeiger.log', true)), 'A log file outside the web that is a link into wp-content does not count as one in the web.');
+    $expect(array_key_exists($deep.'/aussen/protokolle/../debug.log', Checks::publicErrorLogs($deep.'/aussen/protokolle/../debug.log', true)), 'A log written with ".." after a real folder inside a linked one does not count as one in the web.');
+    $expect(! array_key_exists($nothing, Checks::publicErrorLogs($nothing, true)), 'A log that is a link to /dev/null counts as one that can be downloaded.');
 } else {
     $problems[] = 'Could not make the links for the check of error logs on the way.';
 }

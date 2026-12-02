@@ -496,15 +496,18 @@ final class Checks
 
         $roots = self::webRoots();
 
-        return array_filter($logs, static fn (string $path): bool => self::served($path, $roots), ARRAY_FILTER_USE_KEY);
+        // A log that is no file nobody can download: a link to /dev/null or /dev/stderr, where some
+        // setups send it.
+        return array_filter($logs, static fn (string $path): bool => (! file_exists($path) || is_file($path)) && self::served($path, $roots), ARRAY_FILTER_USE_KEY);
     }
 
     /**
      * Whether a visitor can download the file at a path: as the web server
-     * reaches it – a path without "..", lying in a folder it serves, through
-     * whatever links on the way – or in a folder it serves as the system takes
-     * the path (resolved()): the file's entry in its folder, which the server
-     * follows where it is a link, and where what is written lands.
+     * reaches it – the path as written, lying in a folder it serves, through
+     * whatever links on the way, where it leads where the system takes it (a
+     * ".." right after a link does not) – or in a folder it serves as the system
+     * takes the path (resolved()): the file's entry in its folder, which the
+     * server follows where it is a link, and where what is written lands.
      *
      * @param list<string> $roots
      */
@@ -513,7 +516,7 @@ final class Checks
         $path = wp_normalize_path($path);
         $candidates = [];
 
-        if (! in_array('..', explode('/', $path), true)) {
+        if (self::resolved(self::lexical($path)) === self::resolved($path)) {
             $candidates[] = self::lexical($path);
         }
 
@@ -533,10 +536,11 @@ final class Checks
 
     /**
      * The files WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
-     * is wp-content/debug.log, nothing at all ("" or "0") is none, any other text
-     * a path. A relative one (even "false") lands in the directory each request
-     * runs in: the installation's and wp-admin's, and the site's root
-     * (siteRoots()) – all are named.
+     * is wp-content/debug.log, nothing at all ("" or "0") is none, and so is
+     * "syslog", which PHP sends to the system's logger; any other text is a path.
+     * A relative one (even "false") lands in the directory each request runs in:
+     * the installation's and wp-admin's, and the site's root (siteRoots()) – all
+     * are named.
      *
      * @return list<string>
      */
@@ -546,7 +550,8 @@ final class Checks
             return [WP_CONTENT_DIR.'/debug.log'];
         }
 
-        if (! is_string($setting) || ! $setting) {
+        // Nothing at all, or "syslog": PHP's name for the system's logger, no file.
+        if (! is_string($setting) || ! $setting || $setting === 'syslog') {
             return [];
         }
 

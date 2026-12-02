@@ -431,7 +431,9 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
     das PHP je nach Anfrage in der Installation, in `wp-admin/` oder im Wurzelordner der Website
     ablegt. Ein Pfad mit `..` gilt dort, wohin das System ihn auflöst, auch wenn sein Ordner noch
     fehlt. Als Wurzelordner zählen der des Servers, der eines Alias oder Benutzerordners (Apache)
-    und, wo WordPress in einem eigenen Ordner liegt, der darüber.
+    und, wo WordPress in einem eigenen Ordner liegt, der darüber. `WP_DEBUG_LOG = 'syslog'`
+    schreibt in keine Datei, und ein Protokoll, das auf `/dev/null` oder `/dev/stderr` zeigt, kann
+    niemand abrufen: Beides zählt nicht.
   - **Sicherheitsupdates** gelten als aus, wenn WordPress sie nicht selbst einspielt:
     `AUTOMATIC_UPDATER_DISABLED`, `DISALLOW_FILE_MODS`, `WP_AUTO_UPDATE_CORE` auf `false`, ein
     Plugin, oder eine Installation aus einer Versionsverwaltung.
