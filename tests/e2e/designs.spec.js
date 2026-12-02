@@ -1418,6 +1418,35 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('asked for beside a larger number, they answer as a number that does not exist beside it', async ({ request }) => {
+        // WordPress forwards a request that names a picture and a page to the post of the larger number;
+        // a number that does not exist loses there to a larger one, and so must theirs.
+        const gone = cli('post', 'create', '--post_type=page', '--post_status=draft', '--post_title=Gelöscht', '--porcelain');
+
+        cli('post', 'delete', gone, '--force');
+
+        const larger = cli('post', 'create', '--post_type=page', '--post_status=publish', '--post_title=Größere Nummer', '--porcelain');
+        const herbstmarkt = designId('beispiel-herbstmarkt');
+        const asked = (number) => [
+            ['GET', `/?attachment_id=${number}&page_id=${larger}`],
+            ['GET', `/?subpost_id=${number}&page_id=${larger}`],
+            ['GET', `/?page_id=${number}&attachment_id=${larger}`],
+            ['GET', `/?attachment_id=${number}&page_id=${larger}&sitemap=x`],
+            ['GET', `/?attachment_id=${number}&page_id=${larger}&robots=1`],
+        ];
+        const unknown = asked(gone);
+
+        try {
+            for (const number of [herbstmarkt, cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id'), designId('beispiel-kaffeepause')]) {
+                for (const [index, [method, path]] of asked(number).entries()) {
+                    expect(await visit(request, method, path, [`=${number}`]), path).toEqual(await visit(request, ...unknown[index], [`=${gone}`]));
+                }
+            }
+        } finally {
+            cli('post', 'delete', larger, '--force');
+        }
+    });
+
     test('a draft\'s preview chosen from the media library is kept back with it', async ({ page, request, baseURL }) => {
         // The library counts a picture no post was uploaded for as published, wherever it is used.
         const picture = cli('eval', 'echo wp_insert_attachment(["post_title" => "Entwurfsvorschau", "post_name" => "entwurfsvorschau", "post_mime_type" => "image/png", "post_status" => "inherit"], "entwurfsvorschau.png", 0);');

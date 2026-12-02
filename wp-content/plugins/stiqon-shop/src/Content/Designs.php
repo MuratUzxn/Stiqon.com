@@ -807,14 +807,50 @@ final class Designs
             return $vars;
         }
 
+        $asked = [];
+
         foreach (self::NUMBERS as $key) {
-            if (isset($vars[$key]) && self::unknown(self::number($key, $vars[$key]))) {
+            if (isset($vars[$key])) {
+                $asked[$key] = self::number($key, $vars[$key]);
+            }
+        }
+
+        foreach ($asked as $key => $id) {
+            if (self::unknown($id)) {
                 // A string, as WordPress hands every query variable over.
-                $vars[$key] = (string) self::NOWHERE;
+                $vars[$key] = (string) self::missing($id, $asked);
             }
         }
 
         return $vars;
+    }
+
+    /**
+     * The number no post has that WordPress is asked about instead of $id:
+     * NOWHERE – unless the request names a larger number beside it. WordPress
+     * forwards a request that names a picture and a page to the post of the
+     * larger number of the two (redirect_canonical()), and one that does not
+     * exist must lose there as $id would: the smallest number no post has, as
+     * long as that is smaller.
+     *
+     * @param  array<string, int>  $asked  the numbers the request names
+     */
+    private static function missing(int $id, array $asked): int
+    {
+        global $wpdb;
+
+        $larger = max([0, ...array_values($asked)]);
+
+        if ($larger <= $id) {
+            return self::NOWHERE;
+        }
+
+        $free = (int) $wpdb->get_var(
+            "SELECT MIN(candidate.ID) FROM (SELECT 1 AS ID UNION SELECT ID + 1 FROM {$wpdb->posts}) AS candidate"
+            ." LEFT JOIN {$wpdb->posts} AS post ON post.ID = candidate.ID WHERE post.ID IS NULL"
+        );
+
+        return $free > 0 && $free < $larger ? $free : self::NOWHERE;
     }
 
     /**
@@ -843,8 +879,9 @@ final class Designs
      * places of the query. One is the post a page's path names (/<name>/,
      * ?pagename=…), which WordPress looks up before the query – a picture of
      * the media library, too – and names in the headers of robots.txt and the
-     * sitemaps (shortlink, interface). The other is the number WordPress found
-     * it by, from which it forwards to the file of a picture.
+     * sitemaps (shortlink, interface). The other is the number WordPress took
+     * from it, from which it forwards to the file of a picture: none, as for
+     * a name that leads nowhere.
      *
      * @param  array<int, mixed>  $posts
      * @return array<int, mixed>
@@ -875,7 +912,7 @@ final class Designs
         foreach (array_filter(array_unique($gone), static fn (int $id): bool => self::unknown($id)) as $id) {
             foreach (self::NUMBERS as $key) {
                 if ((int) $query->get($key) === $id) {
-                    $query->set($key, self::NOWHERE);
+                    $query->set($key, 0);
                 }
             }
 
