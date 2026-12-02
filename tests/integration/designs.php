@@ -141,6 +141,15 @@ try {
     sort($listed);
     sort($expected);
     $expect($listed === $expected, 'A list of the type alone holds more than the shown designs: '.implode(', ', $listed).'.');
+
+    // So does a list of designs and other posts, where WordPress counts and pages it: whether a page
+    // of it is there must tell nothing of what is left out.
+    $posts = count(get_posts(['post_type' => 'post', 'numberposts' => -1, 'fields' => 'ids']));
+    $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = new WP_Query();
+    $GLOBALS['wp_query']->query(['post_type' => [Designs::TYPE, 'post'], 'posts_per_page' => 2, 'fields' => 'ids']);
+    $found = $GLOBALS['wp_query']->found_posts;
+
+    $expect($found === count(Designs::shownIds()) + $posts, 'A list of designs and posts counts '.$found.', not the '.count(Designs::shownIds()).' shown designs and '.$posts.' posts.');
 } finally {
     $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = $main;
 }

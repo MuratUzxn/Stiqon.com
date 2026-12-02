@@ -1477,6 +1477,21 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('a list of designs and other posts counts the shown designs alone', async ({ request }) => {
+        // The front page asked for both: had it counted the others, they would push a post onto a page
+        // further on, in one order and not in the other.
+        const posts = Number(cli('post', 'list', '--post_type=post', '--post_status=publish', '--format=count'));
+        const pages = Math.ceil((shown.length + posts) / Number(cli('option', 'get', 'posts_per_page')));
+
+        for (const order of ['asc', 'desc']) {
+            // The first page is the list itself: WordPress forwards from ?paged=1 to it.
+            const list = (number) => `/?post_type[]=stiqon_design&post_type[]=post&order=${order}${number > 1 ? `&paged=${number}` : ''}`;
+
+            expect((await request.get(list(pages), { maxRedirects: 0 })).status(), order).toBe(200);
+            expect((await request.get(list(pages + 1), { maxRedirects: 0 })).status(), order).toBe(404);
+        }
+    });
+
     test('staff see them in WordPress\' interface, and edit them', async ({ page, isMobile }) => {
         test.skip(isMobile, 'The administration is tested on the desktop.');
 

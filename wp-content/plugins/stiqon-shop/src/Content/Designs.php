@@ -956,7 +956,11 @@ final class Designs
     /**
      * The list: shown designs only, newest first, 24 to a page, narrowed by
      * the filters the request asks for. Any other list of designs alone (a
-     * feed of the type, ?post_type[]=…) holds the shown ones as well.
+     * feed of the type, ?post_type[]=…) holds the shown ones as well, and a
+     * list of designs and other posts (?post_type[]=stiqon_design&post_type[]=post)
+     * leaves the others out. Both in the query itself, so that WordPress
+     * counts and pages what it lists – a page that is there or not tells
+     * nothing of what is left out.
      */
     public static function listed(WP_Query $query): void
     {
@@ -965,8 +969,17 @@ final class Designs
         }
 
         $archive = $query->is_post_type_archive(self::TYPE);
+        $types = (array) $query->get('post_type');
 
-        if (! $archive && array_values((array) $query->get('post_type')) !== [self::TYPE]) {
+        if (! $archive && array_values($types) !== [self::TYPE]) {
+            if (in_array(self::TYPE, $types, true) || in_array('any', $types, true)) {
+                $narrowed = self::without(['post__in' => $query->get('post__in'), 'post__not_in' => $query->get('post__not_in')], self::hidden()['designs']);
+
+                foreach ($narrowed as $key => $value) {
+                    $query->set($key, $value);
+                }
+            }
+
             return;
         }
 
