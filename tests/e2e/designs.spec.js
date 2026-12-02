@@ -72,7 +72,10 @@ async function answer(request, method, path, number = undefined) {
 /**
  * A post's comments in WordPress' interface: the list – on further pages, too,
  * and in an envelope, where it repeats the request –, among other numbers, and
- * a new comment.
+ * a new comment. The last two answer alike whatever the shop does – WordPress
+ * refuses a visitor's comment before it reads the post, and names no methods
+ * for the list (OPTIONS) – and stay as controls; a customer's new comment is
+ * compared in the test of a customer.
  */
 const comments = (number) => [
     ['GET', `/wp-json/wp/v2/comments?post=${number}`],
@@ -1655,17 +1658,28 @@ test.describe('designs the shop does not show', () => {
     });
 
     test('a list of designs and other posts counts the shown designs alone', async ({ request }) => {
-        // The front page asked for both: had it counted the others, they would push a post onto a page
-        // further on, in one order and not in the other.
+        // The front page asked for both, one to a page. Had it counted the published designs no one sees,
+        // they would push a shown one, or a post, onto a page beyond the last – in one order or the other:
+        // each is older than the newest shown, or newer than the oldest.
         const posts = Number(cli('post', 'list', '--post_type=post', '--post_status=publish', '--format=count'));
-        const pages = Math.ceil((shown.length + posts) / Number(cli('option', 'get', 'posts_per_page')));
+        const kept = Number(cli('post', 'list', '--post_type=stiqon_design', '--post_status=publish', '--format=count')) - shown.length;
+        const perPage = cli('option', 'get', 'posts_per_page');
+        const last = shown.length + posts;
 
-        for (const order of ['asc', 'desc']) {
-            // The first page is the list itself: WordPress forwards from ?paged=1 to it.
-            const list = (number) => `/?post_type[]=stiqon_design&post_type[]=post&order=${order}${number > 1 ? `&paged=${number}` : ''}`;
+        expect(kept, 'published designs no one sees').toBeGreaterThan(0);
+        cli('option', 'update', 'posts_per_page', '1');
 
-            expect((await request.get(list(pages), { maxRedirects: 0 })).status(), order).toBe(200);
-            expect((await request.get(list(pages + 1), { maxRedirects: 0 })).status(), order).toBe(404);
+        try {
+            for (const order of ['asc', 'desc']) {
+                // The first page is the list itself: WordPress forwards from ?paged=1 to it.
+                const list = (number) => `/?post_type[]=stiqon_design&post_type[]=post&order=${order}${number > 1 ? `&paged=${number}` : ''}`;
+                const pages = [last, ...Array.from({ length: kept }, (_, index) => last + 1 + index)];
+                const statuses = await Promise.all(pages.map(async (number) => (await request.get(list(number), { maxRedirects: 0 })).status()));
+
+                expect(statuses, `${order}, pages ${pages}`).toEqual([200, ...Array(kept).fill(404)]);
+            }
+        } finally {
+            cli('option', 'update', 'posts_per_page', perPage);
         }
     });
 
@@ -1777,6 +1791,8 @@ test.describe('designs the shop does not show', () => {
         // The shop takes no reviews (tools/dev/shop-settings.php): WooCommerce closes them.
         expect((await review()).status()).toBe(403);
 
+        const reviews = cli('option', 'get', 'woocommerce_enable_reviews');
+
         cli('option', 'update', 'woocommerce_enable_reviews', 'yes');
 
         try {
@@ -1786,7 +1802,7 @@ test.describe('designs the shop does not show', () => {
             expect(response.headers().location).toContain(cli('eval', `echo get_permalink(${Number(product)});`));
             expect(cli('comment', 'list', `--post_id=${product}`, '--status=all', '--type=review', '--format=count')).toBe('1');
         } finally {
-            cli('option', 'update', 'woocommerce_enable_reviews', 'no');
+            cli('option', 'update', 'woocommerce_enable_reviews', reviews);
 
             for (const id of cli('comment', 'list', `--post_id=${product}`, '--status=all', '--format=ids').split(' ').filter(Boolean)) {
                 cli('comment', 'delete', id, '--force');
@@ -1803,6 +1819,7 @@ test.describe('designs the shop does not show', () => {
         const slug = cli('post', 'get', picture, '--field=post_name');
         const own = `${baseURL}/?attachment_id=${picture}`;
         const away = '/design/beispiel-herbstmarkt/';
+        let pages;
 
         cli('post', 'meta', 'update', konfetti, '_thumbnail_id', picture);
         release(konfetti);
@@ -1837,6 +1854,7 @@ test.describe('designs the shop does not show', () => {
             expect((await embed.json()).html).not.toContain(away);
 
             // Its page, where pages of pictures are switched on, and the way there from the design's address.
+            pages = cli('option', 'get', 'wp_attachment_pages_enabled');
             cli('option', 'update', 'wp_attachment_pages_enabled', '1');
 
             for (const path of [`/?attachment_id=${picture}`, `/?attachment_id=${picture}&embed=true`]) {
@@ -1850,7 +1868,10 @@ test.describe('designs the shop does not show', () => {
                 expect((await request.get(`/design/${design}/${slug}/`, { maxRedirects: 0 })).headers().location, design).toBe(own);
             }
         } finally {
-            cli('option', 'update', 'wp_attachment_pages_enabled', '0');
+            if (pages !== undefined) {
+                cli('option', 'update', 'wp_attachment_pages_enabled', pages);
+            }
+
             cli('post', 'meta', 'update', konfetti, '_thumbnail_id', checked);
             release(konfetti);
         }
@@ -1904,17 +1925,19 @@ test.describe('designs the shop does not show', () => {
         const ordered = async (taxonomy, order) => (await (await request.get(`/wp-json/wp/v2/${taxonomy}?orderby=count&order=${order}&per_page=100`)).json()).map((term) => [term.slug, term.count]);
         const lists = async () => Object.fromEntries(await Promise.all(['stiqon_design_medium', 'stiqon_design_occasion'].map(async (taxonomy) => [taxonomy, [await ordered(taxonomy, 'desc'), await ordered(taxonomy, 'asc')]])));
         const before = await lists();
-        // Designs no one sees carry a medium and an occasion more – neither carries them yet –: WordPress
-        // counts them, and would order by them.
+        // Designs no one sees carry a medium and an occasion more, which WordPress counts and would order
+        // by: those of the two they do not carry yet – only those are taken away again.
         const kept = [designId('beispiel-herbstmarkt'), designId('beispiel-kaffeepause')];
-        const terms = (change) => cli('eval', `foreach ([${kept}] as $id) { ${change}($id, "textilien", "stiqon_design_medium"); ${change}($id, "rabattaktion", "stiqon_design_occasion"); }`);
-
-        terms('wp_add_object_terms');
+        const added = JSON.parse(cli('eval', `$added = []; foreach ([${kept}] as $id) { foreach (["stiqon_design_medium" => "textilien", "stiqon_design_occasion" => "rabattaktion"] as $taxonomy => $slug) { if (! has_term($slug, $taxonomy, $id)) { wp_add_object_terms($id, $slug, $taxonomy); $added[] = [$id, $slug, $taxonomy]; } } } echo wp_json_encode($added);`));
 
         try {
+            expect(added, 'the designs no one sees carry textilien and rabattaktion already: nothing tests the order').not.toEqual([]);
+
             for (const [taxonomy, [desc, asc]] of Object.entries(await lists())) {
                 const counts = desc.map(([, count]) => count);
 
+                // The terms of shown designs, all of them – an empty list would be in any order.
+                expect(desc.map(([slug]) => slug).sort(), taxonomy).toEqual(taxonomy === 'stiqon_design_medium' ? ['flyer', 'plakate', 'sticker', 'textilien'] : ['eroeffnung', 'feier', 'rabattaktion']);
                 // In the order of the counts shown; ascending is descending turned round, same counts included.
                 expect(counts, taxonomy).toEqual([...counts].sort((a, b) => b - a));
                 expect(asc, taxonomy).toEqual([...desc].reverse());
@@ -1922,7 +1945,7 @@ test.describe('designs the shop does not show', () => {
                 expect([desc, asc], taxonomy).toEqual(before[taxonomy]);
             }
         } finally {
-            terms('wp_remove_object_terms');
+            cli('eval', `foreach (json_decode('${JSON.stringify(added)}', true) as [$id, $slug, $taxonomy]) { wp_remove_object_terms($id, $slug, $taxonomy); }`);
         }
     });
 

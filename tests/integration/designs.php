@@ -361,7 +361,13 @@ try {
         $counts = array_column($desc, 1);
         $sorted = $counts;
         rsort($sorted);
+        // The terms of shown designs, all of them – an empty list would be in any order.
+        $slugs = array_column($desc, 0);
+        $offered = array_column(Designs::terms($taxonomy), 'slug');
+        sort($slugs);
+        sort($offered);
 
+        $expect($offered !== [] && $slugs === $offered, "Ordered by count, {$taxonomy} does not list the terms of shown designs: ".wp_json_encode($slugs).'.');
         $expect($counts === $sorted && $asc === array_reverse($desc), "Ordered by count, {$taxonomy} is not in the order of the counts visitors are told, both ways: ".wp_json_encode([$desc, $asc]).'.');
         $expect([$desc, $asc] === $before[$taxonomy], "Designs visitors do not see weigh in the order of {$taxonomy} by count: ".wp_json_encode([$desc, $asc]).' against '.wp_json_encode($before[$taxonomy]).'.');
     }
