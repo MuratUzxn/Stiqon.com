@@ -443,11 +443,12 @@ final class Designs
      * the pictures uploaded for an unpublished post: one chosen from the media
      * library counts as published wherever it is used.
      *
-     * Remembered for the request (forgetShown()); anonymous requests of the
-     * interface, embeds, the pages of pictures, requests that name a picture
-     * by number and lists of designs among other posts ask. One query names
-     * the designs with the pictures uploaded for them, one reads their
-     * previews.
+     * Remembered for the request (forgetShown()). Visitors' requests of the
+     * interface ask – the media library, the search, the list of comments –,
+     * and embeds, the pages of pictures, requests that name a picture by
+     * number, a comment of one in the administration's requests, and lists of
+     * designs among other posts. One query names the designs with the
+     * pictures uploaded for them, one reads their previews.
      *
      * @return array{designs: list<int>, images: list<int>}
      */
@@ -1344,7 +1345,9 @@ final class Designs
      */
     public static function restComments(array $arguments): array
     {
-        if (self::seesAll()) {
+        // Asked for the comments of posts (?post=…), the list holds none of them: restUnknown() asked about
+        // the number that does not exist instead of any such post.
+        if (self::seesAll() || ! empty($arguments['post__in'])) {
             return $arguments;
         }
 
