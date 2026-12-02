@@ -23,24 +23,31 @@ use WP_REST_Request;
  *   forwards to the author's name), the user list of the REST interface,
  *   WordPress' sitemap of users, the author in embeds (oEmbed) – and the feeds,
  *   which name the author of every entry. The shop has no blog to feed.
+ * - Trackbacks, the other half of pingbacks: the shop takes none – on a live
+ *   site WordPress would, for any post whose pings are open, as its first post
+ *   and page have them –, and WordPress' trackback address forwards anybody
+ *   who asks without sending one to the address of whatever post they name by
+ *   its number.
  */
 final class Hardening
 {
     /** What the file editor of the administration needs. */
     private const FILE_EDITING = ['edit_files', 'edit_plugins', 'edit_themes'];
 
-    /** Whether this request asked for an author page or a feed, and gets a missing page instead. */
+    /** Whether this request asked for an author page, a feed or a trackback, and gets a missing page instead. */
     private static bool $closed = false;
 
     public static function register(): void
     {
         add_filter('xmlrpc_enabled', '__return_false');
         add_filter('xmlrpc_methods', '__return_empty_array');
+        add_filter('pings_open', '__return_false');
         add_filter('wp_headers', [self::class, 'withoutPingback']);
         add_filter('map_meta_cap', [self::class, 'withoutFileEditing'], 10, 2);
         add_filter('wp_is_application_passwords_available', '__return_false');
         add_filter('request', [self::class, 'withoutAuthorsAndFeeds']);
         add_filter('redirect_canonical', [self::class, 'stayMissing']);
+        add_filter('wp_redirect', [self::class, 'stayMissing']);
         add_filter('rest_pre_dispatch', [self::class, 'guardUsers'], 10, 3);
         add_filter('wp_sitemaps_add_provider', [self::class, 'withoutUserSitemap'], 10, 2);
         add_filter('oembed_response_data', [self::class, 'withoutAuthor']);
@@ -68,12 +75,14 @@ final class Hardening
     }
 
     /**
-     * An author page, by name or by number, or a feed is a page that is not
-     * there. The administration and the REST interface read the same query
-     * variables for their own purposes and are left alone – the REST interface
-     * only where it answers: WordPress serves it for a rest_route that is not
-     * empty (rest_api_loaded()). An empty one, as in /?author=1&rest_route=, is
-     * an ordinary page request and must not open the author page again.
+     * An author page, by name or by number, a feed or a trackback is a page that
+     * is not there. A trackback is what WordPress takes for one: any "tb" but an
+     * empty one – ?tb=1, or /<post>/trackback/. The administration and the REST
+     * interface read the same query variables for their own purposes and are
+     * left alone – the REST interface only where it answers: WordPress serves it
+     * for a rest_route that is not empty (rest_api_loaded()). An empty one, as in
+     * /?author=1&rest_route=, is an ordinary page request and must not open the
+     * author page again.
      */
     public static function withoutAuthorsAndFeeds(mixed $vars): mixed
     {
@@ -81,11 +90,11 @@ final class Hardening
             return $vars;
         }
 
-        if (! isset($vars['author']) && ! isset($vars['author_name']) && ! isset($vars['feed'])) {
+        if (! isset($vars['author']) && ! isset($vars['author_name']) && ! isset($vars['feed']) && ($vars['tb'] ?? '') === '') {
             return $vars;
         }
 
-        unset($vars['author'], $vars['author_name'], $vars['feed']);
+        unset($vars['author'], $vars['author_name'], $vars['feed'], $vars['tb']);
         $vars['error'] = '404';
         self::$closed = true;
 
@@ -94,8 +103,13 @@ final class Hardening
 
     /**
      * WordPress answers a missing page by guessing what was meant and forwarding
-     * there – from a product's feed to the product. An author page or a feed is
-     * simply not there.
+     * there – from a product's feed to the product. An author page, a feed or a
+     * trackback is simply not there, and forwards nowhere: neither by that guess
+     * (redirect_canonical) nor by any other redirect (wp_redirect). The latter is
+     * for wp-trackback.php, which WordPress also answers at its own address: it
+     * reads the request as above, a missing page, and then forwards to the
+     * address of the post named by the number at the end of the address
+     * (/wp-trackback.php?x=/<number>) all the same.
      */
     public static function stayMissing(mixed $redirect): mixed
     {

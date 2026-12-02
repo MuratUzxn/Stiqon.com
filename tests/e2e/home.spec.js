@@ -1,4 +1,4 @@
-import { test, expect, accessibilityViolations } from './fixtures.js';
+import { test, expect, accessibilityViolations, logInAsAdministrator } from './fixtures.js';
 
 // The areas of the shop in the order of the navigation (stiqon_area_definitions() in the theme).
 const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Broschüren', 'Plakate', 'Kalender', 'Werbetechnik', 'Verpackungen', 'Textilien', 'Werbeartikel'];
@@ -41,17 +41,32 @@ test.describe('home page', () => {
 
         await expect(page).toHaveURL(/\/sticker\/$/);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sticker');
-        await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Start' })).toBeVisible();
 
         if (isMobile) {
             await page.locator('header summary').click();
+        } else {
+            // The area marks itself in the row of the areas below the registers …
+            const areas = page.getByRole('navigation', { name: 'Bereiche' });
+
+            await expect(areas.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
+            await expect(areas.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
         }
 
-        // Only one of the two header navigations (wide or small screens) is exposed at a time.
+        // … and the header its register. Only one of the two header navigations
+        // (wide or small screens) is exposed at a time.
         const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
 
-        await expect(navigation.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
-        await expect(navigation.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current', 'page');
+        await expect(navigation.getByRole('link', { name: 'Produkte' })).toHaveAttribute('aria-current', 'true');
+        await expect(navigation.getByRole('link', { name: 'Design' })).not.toHaveAttribute('aria-current');
+
+        if (isMobile) {
+            // The menu lists the areas below the registers, and marks this one.
+            const menu = page.getByRole('navigation', { name: 'Menü' });
+
+            await expect(menu.getByRole('link', { name: 'Produkte' })).toHaveAttribute('aria-current', 'true');
+            await expect(menu.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
+            await expect(menu.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
+        }
     });
 
     test('a question opens its answer', async ({ page }) => {
@@ -212,7 +227,7 @@ test.describe('mobile navigation', () => {
 
         const menu = page.locator('header details');
         const toggle = menu.locator('summary');
-        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+        const navigation = page.getByRole('navigation', { name: 'Menü' });
 
         await expect(toggle).toHaveAccessibleName('Menü');
         await expect(menu).not.toHaveAttribute('open');
@@ -220,6 +235,9 @@ test.describe('mobile navigation', () => {
 
         await toggle.click();
         await expect(menu).toHaveAttribute('open');
+        // The registers first, then the areas.
+        await expect(navigation.getByRole('link').first()).toHaveText('Design');
+        await expect(navigation.getByRole('link').nth(1)).toHaveText('Produkte');
         await expect(navigation.getByRole('link', { name: 'Flyer' })).toBeVisible();
         await expect(navigation.getByRole('button', { name: 'Eigenes Motiv ausprobieren' })).toBeVisible();
 
@@ -227,6 +245,118 @@ test.describe('mobile navigation', () => {
         await expect(menu).not.toHaveAttribute('open');
         await expect(navigation).toBeHidden();
     });
+
+    // Open, the panel lies over the page. A keyboard that tabs past its last entry must not land on links
+    // hidden under it (WCAG 2.4.11): the menu closes as the focus leaves it. Escape closes it too, back
+    // to its toggle, and so does a tap beside it. The same holds at 400 % zoom on a laptop, which is this width.
+    test('closes as the focus leaves it, at Escape and at a tap beside it', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'The menu only exists on small screens.');
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.goto('/');
+
+        const menu = page.locator('header details');
+        const toggle = menu.locator('summary');
+        await toggle.click();
+        await expect(menu).toHaveAttribute('open');
+
+        const entries = await menu.locator('nav a:visible, nav button:visible').count();
+
+        expect(entries).toBeGreaterThan(14);
+
+        let left = false;
+
+        // Past every entry of the menu and a few links beyond it.
+        for (let step = 0; step < entries + 4; step++) {
+            await page.keyboard.press('Tab');
+
+            const state = await page.evaluate(() => {
+                const focused = document.activeElement;
+                const box = focused.getBoundingClientRect();
+                const x = Math.min(Math.max(box.left + box.width / 2, 0), window.innerWidth - 1);
+                const y = Math.min(Math.max(box.top + box.height / 2, 0), window.innerHeight - 1);
+                const top = document.elementFromPoint(x, y);
+                const details = document.querySelector('header details');
+
+                return {
+                    open: details.open,
+                    inside: details.contains(focused),
+                    // What the finger or the eye finds at the focused element's middle is the element itself.
+                    covered: !(top === focused || focused.contains(top)),
+                    name: focused.textContent.trim().slice(0, 40),
+                };
+            });
+
+            if (!state.inside) {
+                left = true;
+                expect(state.open, `${state.name} after leaving the menu`).toBe(false);
+            }
+
+            if (state.open || !state.inside) {
+                expect(state.covered, `${state.name} is hidden under something`).toBe(false);
+            }
+        }
+
+        expect(left).toBe(true);
+
+        // Escape: closed, and the focus back on the toggle.
+        await toggle.click();
+        await expect(menu).toHaveAttribute('open');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        await expect(menu).not.toHaveAttribute('open');
+        await expect(toggle).toBeFocused();
+
+        // A tap beside the panel, on the header's empty space, closes it without doing anything else.
+        await toggle.click();
+        await expect(menu).toHaveAttribute('open');
+
+        const row = await page.locator('header > nav[aria-label="Hauptnavigation"]').boundingBox();
+
+        await page.mouse.click(row.x + row.width - 4, row.y + row.height / 2);
+        await expect(menu).not.toHaveAttribute('open');
+        await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    });
+
+    // A small phone, and a phone held sideways: the menu is taller than the window below the header,
+    // and scrolls inside. Its end must be inside the window, or the last entries cannot be reached.
+    // Logged in, WordPress' bar stands above the header and takes another 46 px of the window.
+    for (const [width, height, loggedIn] of [[360, 640, false], [740, 360, false], [360, 640, true]]) {
+        test(`reaches its last entry in a window of ${width}x${height}${loggedIn ? ', logged in' : ''}`, async ({ page, isMobile }) => {
+            test.skip(!isMobile, 'The menu only exists on small screens.');
+
+            await page.setViewportSize({ width, height });
+
+            if (loggedIn) {
+                await logInAsAdministrator(page);
+            }
+
+            await page.goto('/');
+
+            if (loggedIn) {
+                await expect(page.locator('#wpadminbar')).toBeVisible();
+            }
+
+            await page.locator('header summary').click();
+
+            const panel = page.locator('header details > div');
+            const header = await page.locator('header').boundingBox();
+            const box = await panel.boundingBox();
+
+            // The panel opens right below the whole header and ends at the window's edge.
+            expect(Math.round(box.y)).toBe(Math.round(header.y + header.height));
+            expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(height);
+
+            await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+
+            // From 640 px the header has the motif button itself; the menu's own is hidden then.
+            const last = panel.locator('a:visible, button:visible').last();
+
+            await expect(last).toBeInViewport({ ratio: 1 });
+            await expect(panel.locator('a, button').filter({ hasText: 'Kundenkonto' })).toBeInViewport({ ratio: 1 });
+            expect(await last.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height);
+        });
+    }
 
     test('works without JavaScript', async ({ browser, isMobile, baseURL }) => {
         test.skip(!isMobile, 'The menu only exists on small screens.');
@@ -236,7 +366,7 @@ test.describe('mobile navigation', () => {
 
         await page.goto('/');
         await page.locator('header summary').click();
-        await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Flyer' }).click();
+        await page.getByRole('navigation', { name: 'Menü' }).getByRole('link', { name: 'Flyer' }).click();
 
         await expect(page).toHaveURL(/\/flyer\/$/);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flyer');
@@ -250,13 +380,16 @@ test.describe('mobile navigation', () => {
         await page.goto('/');
 
         const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
-        const link = navigation.getByRole('link', { name: 'Flyer' });
+        const link = navigation.getByRole('link', { name: 'Produkte' });
 
         await expect(page.locator('header summary')).toBeHidden();
         await expect(link).toBeVisible();
-        // Every area in one row under the logo – at this width without scrolling. (The
-        // references join the row once one is published; another test may publish one.)
-        const areaLinks = navigation.getByRole('link').filter({ hasNotText: 'Referenzen' });
+        await expect(navigation.getByRole('link', { name: 'Design' })).toBeVisible();
+        // The areas are not among the registers: they are the row below them.
+        await expect(navigation.getByRole('link', { name: 'Flyer' })).toHaveCount(0);
+
+        // Every area in one row under the logo – at this width without scrolling.
+        const areaLinks = page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link');
 
         await expect(areaLinks).toHaveText(areas);
 
@@ -264,35 +397,75 @@ test.describe('mobile navigation', () => {
             await expect(area).toBeInViewport({ ratio: 1 });
         }
 
-        // Links are set in the text colour. (A type style once shared its name with a colour and greyed them.)
-        await expect(link).toHaveCSS('color', await page.evaluate(() => getComputedStyle(document.body).color));
+        // The current register and every area are set in the text colour. (A type style once shared its name with a colour and greyed links.)
+        const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+
+        await expect(link).toHaveCSS('color', ink);
+
+        for (const area of await areaLinks.all()) {
+            await expect(area).toHaveCSS('color', ink);
+        }
+        await expect(page.getByRole('navigation', { name: 'Übersicht' }).getByRole('link', { name: 'Flyer' })).toBeVisible();
 
         // The row ends on the column's line, under the cart: it does not stick out past the icons above it.
-        const row = await navigation.locator('ul').boundingBox();
+        const row = page.getByRole('navigation', { name: 'Bereiche' }).locator('ul');
         const last = await areaLinks.last().boundingBox();
         const cart = await page.locator('header a[data-cart-count]').first().boundingBox();
 
         expect(Math.round(last.x + last.width)).toBeLessThanOrEqual(Math.round(cart.x + cart.width) + 1);
-        expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
-        expect(row.x).toBeGreaterThanOrEqual(0);
+        expect(await row.evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+        expect((await row.boundingBox()).x).toBeGreaterThanOrEqual(0);
+    });
+
+    test('on a tablet every area takes a finger\'s tap on 44 px, and the two lines do not share one', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop viewport only.');
+
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await page.goto('/');
+
+        const links = page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link');
+        const boxes = await links.evaluateAll((elements) => elements.map((link) => link.getBoundingClientRect().toJSON()));
+
+        // Two lines at this width.
+        expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(2);
+
+        for (const [index, box] of boxes.entries()) {
+            const x = box.left + box.width / 2;
+            const middle = box.top + box.height / 2;
+
+            // 21 px above and below the middle still lands on this link – on the first line, not the link below it.
+            for (const y of [middle - 21, middle + 21]) {
+                expect(await page.evaluate(([px, py]) => [...document.querySelectorAll('nav[aria-label="Bereiche"] a')].indexOf(document.elementFromPoint(px, py)?.closest('a')), [x, y]), `${index} at ${y}`).toBe(index);
+            }
+        }
+
+        // The look is the same: links of 40 px, the tap area is a pseudo-element.
+        expect(boxes.every((box) => Math.round(box.height) === 40)).toBe(true);
     });
 
     test('on a tablet or a small laptop every area can be reached with a mouse', async ({ page, isMobile }) => {
         test.skip(isMobile, 'Desktop viewport only.');
 
-        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
-        const areaLinks = navigation.getByRole('link').filter({ hasNotText: 'Referenzen' });
+        const navigation = page.getByRole('navigation', { name: 'Bereiche' });
+        const areaLinks = navigation.getByRole('link');
 
-        // Too narrow for one row: the areas take a second line instead of hiding beyond the edge.
-        for (const width of [1024, 820]) {
+        // Too narrow for one row: the areas take a second line instead of hiding beyond the edge –
+        // two even lines, not a full one with the last area alone below it.
+        for (const width of [1183, 1100, 1024, 820, 768]) {
             await page.setViewportSize({ width, height: 800 });
             await page.goto('/');
 
             await expect(page.locator('header summary')).toBeHidden();
+            await expect(areaLinks).toHaveText(areas);
 
             for (const area of await areaLinks.all()) {
                 await expect(area, `${width} px`).toBeInViewport({ ratio: 1 });
             }
+
+            const lines = Object.values(Object.groupBy(await areaLinks.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top))), (top) => top));
+
+            expect(lines.length, `${width} px`).toBe(2);
+            expect(lines.at(-1).length, `${width} px`).toBeGreaterThanOrEqual(4);
 
             expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth), `${width} px`).toBe(0);
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} px`).toBeLessThanOrEqual(0);
@@ -300,7 +473,66 @@ test.describe('mobile navigation', () => {
 
         await areaLinks.filter({ hasText: 'Werbeartikel' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werbeartikel');
+
+        // The area just opened is marked in the row, and in view – here on the second line.
+        const current = navigation.locator('a[aria-current="page"]');
+
+        await expect(current).toHaveText('Werbeartikel');
+        await expect(current).toBeInViewport({ ratio: 1 });
     });
+
+    test('from 1184 px the areas take one line, which ends under the cart', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop viewport only.');
+
+        const navigation = page.getByRole('navigation', { name: 'Bereiche' });
+        const areaLinks = navigation.getByRole('link');
+
+        for (const width of [1184, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/werbeartikel/');
+
+            const tops = new Set(await areaLinks.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top))));
+            const last = await areaLinks.last().boundingBox();
+            const cart = await page.locator('header a[data-cart-count]').first().boundingBox();
+
+            expect(tops.size, `${width} px`).toBe(1);
+            expect(Math.round(last.x + last.width), `${width} px`).toBeLessThanOrEqual(Math.round(cart.x + cart.width) + 1);
+            expect(await navigation.locator('ul').evaluate((list) => list.scrollWidth - list.clientWidth), `${width} px`).toBe(0);
+            await expect(navigation.locator('a[aria-current="page"]'), `${width} px`).toBeInViewport({ ratio: 1 });
+        }
+    });
+});
+
+test.describe('the path above a page', () => {
+    // An area, a product – where the path is the way back up to the area on a phone, which has no row of
+    // areas – and the search: every link of the small line takes a finger.
+    for (const [address, links, home] of [['/sticker/', ['Start'], 'Start'], ['/produkt/runde-sticker/', ['Start', 'Sticker'], 'Sticker'], ['/?s=sticker', ['Start'], 'Start']]) {
+        test(`on ${address} leads up, with room for a finger around its small words`, async ({ page, isMobile }) => {
+            test.skip(!isMobile, 'Phone width.');
+
+            await page.setViewportSize({ width: 360, height: 640 });
+            await page.goto(address);
+
+            const path = page.getByRole('navigation', { name: 'Pfad' });
+
+            // The line keeps its size …
+            expect((await path.boundingBox()).height).toBeLessThan(24);
+
+            for (const name of links) {
+                const box = await path.getByRole('link', { name }).boundingBox();
+                const x = box.x + box.width / 2;
+                const y = box.y + box.height / 2;
+
+                // … and a tap 13 px above or below the word, or 4 px beside it, still lands on the link: 44 px for a finger.
+                for (const [px, py] of [[x, y - 13], [x, y + 13], [box.x - 4, y], [box.x + box.width + 4, y]]) {
+                    expect(await page.evaluate(([left, top]) => document.elementFromPoint(left, top)?.closest('a')?.textContent, [px, py]), `${name} at ${px}, ${py}`).toBe(name);
+                }
+            }
+
+            await path.getByRole('link', { name: home }).click();
+            await expect(page.getByRole('heading', { level: 1 })).toHaveText(home === 'Start' ? 'Werbemittel, die haften bleiben.' : home);
+        });
+    }
 });
 
 test.describe('the assortment', () => {

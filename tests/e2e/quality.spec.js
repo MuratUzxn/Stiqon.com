@@ -1,6 +1,6 @@
 import { test, expect, fixture, accessibilityViolations, logInAsAdministrator, cli } from './fixtures.js';
 
-const pages = ['/', '/sticker/', '/flyer/', '/?s=folie'];
+const pages = ['/', '/sticker/', '/flyer/', '/?s=folie', '/design/', '/design/beispiel-neu-eroeffnet/'];
 
 // The other areas, and a product of each kind they brought: German names are long
 // ("Präsentationsmappen", "Briefumschläge DIN lang") and must not widen a phone's page.
@@ -40,7 +40,7 @@ test.describe('accessibility (axe, WCAG 2.2 AA)', () => {
 
         await page.goto('/');
         await page.locator('header summary').click();
-        await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Menü' })).toBeVisible();
 
         expect(await accessibilityViolations(page)).toEqual([]);
     });

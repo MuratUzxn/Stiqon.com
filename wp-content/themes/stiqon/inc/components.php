@@ -1,6 +1,8 @@
 <?php
 /**
- * The theme's building blocks: icon, button, chip, section heading, logo.
+ * The theme's building blocks: class and attribute lists, icon, button, filter
+ * chips (one, or a row of links) and tabs, the cards of designs, products and
+ * references, section heading, motif button, logo.
  *
  * Each function returns finished markup – everything variable is escaped
  * inside – so templates print the result as it is.
@@ -168,6 +170,99 @@ function stiqon_chip(string $label, array $options = []): string
     }
 
     return '<button type="button" aria-pressed="'.($active ? 'true' : 'false').'" class="'.esc_attr($classes).'"'.$attributes.'>'.esc_html($label).'</button>';
+}
+
+/**
+ * Filter chips that are links, as on the area pages, for a choice of more
+ * entries than a segmented control holds (the designs' media: up to all of the
+ * shop's areas). They wrap rather than scroll, so every entry – the current
+ * one above all – stays in sight. The current one carries aria-current="page"
+ * and is set in ink; the look follows the attribute.
+ *
+ * Its own navigation landmark by default; a filter among others of one list is
+ * a labelled group inside that list's navigation instead.
+ *
+ * @param  list<array{label: string, url: string, current: bool}>  $items
+ */
+function stiqon_chip_links(array $items, string $label, string $class = '', bool $landmark = true): string
+{
+    // On a phone the chips are set as words in a line whose breaks the browser evens out (text-wrap: balance):
+    // left to wrap at the edge, the last chip stood alone on a second line, the stray label the occasions' tabs
+    // avoid one row lower. Wider, a row of flex items as before. A browser without balancing wraps at the edge.
+    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-2 max-sm:block max-sm:text-balance', $class]));
+
+    foreach ($items as $item) {
+        // The link is as tall as a finger needs (44 px); the chip inside keeps the 36 px of the area pages' chips.
+        // Set in a line on a phone, it keeps to the line's top, and its margin stands in for the row's gap.
+        $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
+            .' class="group/chip text-action inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm text-ink focus-visible:outline-offset-0 max-sm:mr-2 max-sm:align-top">'
+            .'<span class="inline-flex h-9 items-center rounded-full bg-ink/8 px-3.5 transition-colors duration-200 ease-soft group-hover/chip:bg-ink/14 group-aria-[current=page]/chip:bg-ink group-aria-[current=page]/chip:text-paper">'
+            .esc_html($item['label']).'</span></a>';
+    }
+
+    return $html.($landmark ? '</nav>' : '</div>');
+}
+
+/**
+ * Text tabs as on mobbin.com ("Latest | Most popular"): the current one in ink
+ * and underlined, the others grey. Links, like the chips above; where there
+ * are more than the row holds, they wrap rather than hide.
+ *
+ * @param  list<array{label: string, url: string, current: bool}>  $items
+ */
+function stiqon_tabs(array $items, string $label, string $class = '', bool $landmark = true): string
+{
+    // On a phone a little closer and smaller, so a handful of tabs keeps to one line: a last word alone
+    // on a second line reads like a stray label. Wrapping stays for lists longer than a phone holds.
+    $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-3 sm:gap-x-5', $class]));
+
+    foreach ($items as $item) {
+        $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
+            .' class="text-action relative inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-md text-sm text-muted sm:text-[0.9375rem] transition-colors duration-200 ease-soft hover:text-ink focus-visible:outline-offset-0'
+            .' aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-1 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-ink">'
+            .esc_html($item['label']).'</a>';
+    }
+
+    return $html.($landmark ? '</nav>' : '</div>');
+}
+
+/**
+ * Opens the element around chips or tabs: a navigation landmark, or a
+ * labelled group within one.
+ */
+function stiqon_link_group(string $label, bool $landmark, string $class): string
+{
+    return $landmark
+        ? '<nav aria-label="'.esc_attr($label).'" class="'.esc_attr($class).'">'
+        : '<div role="group" aria-label="'.esc_attr($label).'" class="'.esc_attr($class).'">';
+}
+
+/**
+ * One design in a list: its preview fitted into a grey panel, the title, and
+ * medium and occasion. As on the product cards, the link is the title alone,
+ * stretched over the whole card.
+ *
+ * @param  array{id: int, title: string, url: string, image: int, medium: ?array{slug: string, name: string}, occasion: ?array{slug: string, name: string}}  $design
+ * @param  bool  $first  among the first in the list: its picture is fetched right away
+ */
+function stiqon_design_card(array $design, bool $first = false): string
+{
+    // WordPress writes the tag, with the sizes it has of the picture.
+    $picture = wp_get_attachment_image($design['image'], 'stiqon-design', false, [
+        'class' => 'size-full object-contain',
+        'alt' => '',
+        'loading' => $first ? 'eager' : 'lazy',
+        'sizes' => '(min-width: 64rem) 22rem, 46vw',
+    ]);
+
+    $details = array_filter([$design['medium']['name'] ?? null, $design['occasion']['name'] ?? null]);
+
+    return '<li class="group relative">'
+        .'<div class="aspect-[4/5] rounded-card bg-mist p-[12%] transition-colors duration-200 ease-soft group-hover:bg-mist-deep">'.$picture.'</div>'
+        .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($design['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
+        .esc_html($design['title']).'</a></h3>'
+        .($details !== [] ? '<p class="text-label text-muted">'.esc_html(implode(' · ', $details)).'</p>' : '')
+        .'</li>';
 }
 
 /**

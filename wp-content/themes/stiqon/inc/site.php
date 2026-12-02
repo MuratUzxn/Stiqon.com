@@ -124,6 +124,13 @@ function stiqon_required_pages(): array
 }
 
 /**
+ * The plugin files the designs under the areas ("Werbemittel") and offers them
+ * in its editor: it learns them here, by name and in the navigation's order –
+ * the same list the area pages and search take them from.
+ */
+add_filter('stiqon_shop_areas', static fn (): array => stiqon_required_pages());
+
+/**
  * The area page that is being shown, or null on any other page.
  *
  * @return array{slug: string, label: string, lead: string, related: string, photo?: array{file: string, alt: string}, drawing: array{type: string, spec: array<string, mixed>}}|null
@@ -187,11 +194,21 @@ function stiqon_page_published(string $slug): bool
  * that has not created the page of a new area yet (the administration says so)
  * shows the others, instead of links that lead nowhere.
  *
- * @return list<array{slug: string, label: string, url: string, current: bool}>
+ * "current" is the value of aria-current, as for the registers: "page" on the
+ * area's own page, "true" on a product of it – the area its path names
+ * (stiqon_product_area()) –, null elsewhere, and on any page outside the
+ * register "Produkte".
+ *
+ * @return list<array{slug: string, label: string, url: string, current: ?string}>
  */
 function stiqon_areas(): array
 {
     $areas = [];
+    // Only a page of "Produkte" marks an area: the announcement that stands in for an area or a product
+    // belongs to no register, and so to no area either.
+    $inside = stiqon_current_register() === 'produkte';
+    $product = $inside && function_exists('is_product') && is_product() && function_exists('stiqon_product_area') ? wc_get_product(get_queried_object_id()) : null;
+    $within = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;
 
     foreach (stiqon_required_pages() as $slug => $label) {
         if (! stiqon_page_published($slug)) {
@@ -202,7 +219,7 @@ function stiqon_areas(): array
             'slug' => $slug,
             'label' => $label,
             'url' => stiqon_page_url($slug),
-            'current' => is_page($slug),
+            'current' => $inside && is_page($slug) ? 'page' : ($slug === $within ? 'true' : null),
         ];
     }
 
@@ -210,10 +227,10 @@ function stiqon_areas(): array
 }
 
 /**
- * What the header and the footer link to: the areas and, once there is one to
- * show, the references.
+ * What the footer and the menu for small screens link to below the registers:
+ * the areas and, once there is one to show, the references.
  *
- * @return list<array{slug: string, label: string, url: string, current: bool}>
+ * @return list<array{slug: string, label: string, url: string, current: string|bool|null}>
  */
 function stiqon_navigation(): array
 {
@@ -225,6 +242,100 @@ function stiqon_navigation(): array
     }
 
     return $items;
+}
+
+/**
+ * Which register of the site a page belongs to, as on mobbin.com, whose
+ * header switches between "Apps" and "Sites": "design" for the list of designs
+ * and a design's page; "produkte" for everything that sells – the home page,
+ * the areas, products, search, cart, checkout and account. Null for pages of
+ * neither: written pages and the withdrawal form, the references, "not found", and the announcement
+ * while it stands in for a page of the shop.
+ */
+function stiqon_current_register(): ?string
+{
+    if (is_404() || stiqon_announcement_is_shown()) {
+        return null;
+    }
+
+    // A search started on the list of designs (/design/?s=…) still shows the shop's results page.
+    if (is_search()) {
+        return 'produkte';
+    }
+
+    if (is_post_type_archive('stiqon_design') || is_singular('stiqon_design')) {
+        return 'design';
+    }
+
+    // Cart, checkout and account – not Germanized's withdrawal form, which WooCommerce's markup draws as
+    // well (stiqon_is_woocommerce_page()), but which is a legal page like the others the footer names.
+    if (is_front_page() || is_page(array_keys(stiqon_required_pages()))
+        || (function_exists('is_product') && is_product())
+        || (function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page()))) {
+        return 'produkte';
+    }
+
+    return null;
+}
+
+/**
+ * The two registers of the header. "current" is the value of aria-current:
+ * "page" on the register's own start – the unfiltered list of designs, the
+ * home page – "true" elsewhere inside it, null outside. Without the plugin
+ * there are no designs, and the header offers the products alone.
+ *
+ * @return list<array{slug: string, label: string, url: string, current: ?string}>
+ */
+function stiqon_registers(): array
+{
+    $current = stiqon_current_register();
+    $registers = [];
+
+    if (post_type_exists('stiqon_design') && function_exists('stiqon_designs_url')) {
+        $start = $current === 'design' && is_post_type_archive('stiqon_design') && ! is_paged() && array_filter(stiqon_designs()['selection']) === [];
+
+        $registers[] = [
+            'slug' => 'design',
+            'label' => 'Design',
+            'url' => stiqon_designs_url(),
+            'current' => $current === 'design' ? ($start ? 'page' : 'true') : null,
+        ];
+    }
+
+    $registers[] = [
+        'slug' => 'produkte',
+        'label' => 'Produkte',
+        // The shop's start is where the products begin; mobbin.com's logo, too, leads into a register.
+        'url' => home_url('/'),
+        'current' => $current === 'produkte' ? (is_front_page() ? 'page' : 'true') : null,
+    ];
+
+    return $registers;
+}
+
+/**
+ * Where a design's medium is sold, for the design's page: the area page and a
+ * label for the way there, worded like the button an area page has to its
+ * related area ("Plakate ansehen"). The first of its media, in the areas'
+ * order, whose page is published – as the navigation leads only to those
+ * (stiqon_areas()); a page that is not there would answer with WordPress'
+ * guess of a product, or "not found". Products in general for a design
+ * without such a medium.
+ *
+ * @param  array{medium: ?array{slug: string, name: string}, media?: list<array{slug: string, name: string}>}  $design  as stiqon_design() gives it
+ * @return array{url: string, label: string}
+ */
+function stiqon_design_area(array $design): array
+{
+    $definitions = stiqon_area_definitions();
+
+    foreach ($design['media'] ?? array_filter([$design['medium'] ?? null]) as $medium) {
+        if (isset($definitions[$medium['slug']]) && stiqon_page_published($medium['slug'])) {
+            return ['url' => stiqon_page_url($medium['slug']), 'label' => $definitions[$medium['slug']]['label'].' ansehen'];
+        }
+    }
+
+    return ['url' => home_url('/'), 'label' => 'Zu den Produkten'];
 }
 
 /**

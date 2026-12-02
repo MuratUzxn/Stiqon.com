@@ -71,6 +71,13 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                     <p class="font-semibold">Dazu haben wir nichts gefunden.</p>
                     <?php // What the results page suggests (search.php), so that both give the same advice. ?>
                     <p class="text-label mx-auto mt-1 max-w-sm text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
+                    <?php // The search knows the shop's products, not the designs: opened among them, it says where they are found. ?>
+                    <?php if (stiqon_current_register() === 'design') : ?>
+                        <p class="text-label mx-auto mt-3 max-w-sm text-muted">
+                            Designs finden Sie über Werbemittel und Anlass:
+                            <a href="<?php echo esc_url(stiqon_designs_url()); ?>" class="font-semibold text-ink underline underline-offset-4">Alle Designs</a>
+                        </p>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
 

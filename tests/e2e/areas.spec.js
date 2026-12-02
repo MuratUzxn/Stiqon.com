@@ -33,6 +33,11 @@ test.describe('every area of the shop', () => {
 
             await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
             await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Start' })).toBeVisible();
+            // The area belongs to the register "Produkte" and marks itself in its row of areas and in the
+            // phone's menu – whichever the width shows.
+            await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]')).toHaveText(['Produkte', 'Produkte']);
+            await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveText(['Produkte', heading]);
+            await expect(page.locator('header nav[aria-label="Bereiche"] a[aria-current="page"]')).toHaveText(heading);
             expect(await cards(page).count()).toBeGreaterThan(1);
             // No card without its drawing, and the drawing is of the product's kind.
             await expect(cards(page).filter({ hasNot: page.locator('svg[data-mockup]') })).toHaveCount(0);

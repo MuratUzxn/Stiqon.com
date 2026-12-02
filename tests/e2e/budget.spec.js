@@ -25,33 +25,57 @@ const pages = {
     // 5000 px ahead – where a phone on 4G waits until they are about 1250 px away.
     // Its document shows the whole range drawn inline: a shirt, a tote, a calendar, a roll-up
     // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all.
-    '/': { document: 21, total: 180, elements: 1500, image: 80, requests: 17 },
+    // Since pull request #8 the areas' own pictures carry a motif each: 0.6 kB more.
+    // Measured: document 21.3, images 69.3, all 175.3 kB in 15 requests, 1123 elements.
+    '/': { document: 21.6, total: 180, elements: 1170, image: 73, requests: 16 },
     // Twenty cards, each an inline drawing: about 800 elements. On top of what the
     // home page loads come the gallery's own script and the serif face of the samples.
     // Every page carries about 0.3 kB for a header that knows when it is older than
     // the cart (the Back button, a cache in front of the shop) and asks again.
-    // Every page names the twelve areas three times – in the header's row, the phone's menu and
-    // the footer: about 0.6 kB and 40 elements more than the two areas did.
-    '/sticker/': { document: 12.2, total: 140, elements: 980 },
+    // The pages of "Produkte" name the twelve areas three times – in the register's row, the
+    // phone's menu and the footer –, the others twice: in the menu and the footer. Next to the
+    // registers that is about 0.7 kB and 50 elements more than the two areas were.
+    // Measured: document 12.3, all 140.0 kB in 8 requests, 952 elements.
+    '/sticker/': { document: 12.5, total: 143, elements: 990 },
     // The heaviest of the other areas: shirts, hoodies and totes, drawn with their folds and fabric.
-    '/textilien/': { document: 15.2, total: 145, elements: 850 },
+    // Measured: document 15.3, all 143.1 kB in 8 requests, 842 elements.
+    '/textilien/': { document: 15.5, total: 146, elements: 870 },
+    // The designs: eight example pictures – stickers, flyers, a poster, a shirt –, in the small
+    // sizes WordPress keeps of each (a card is half the phone wide). One request per picture on top
+    // of the shared ones. The examples are drawn and scaled on each site, so their bytes depend on
+    // the machine's image libraries (libgd, libpng, zlib): on CI they come out about 19 % heavier
+    // than on Ubuntu 24.04 (six of them weighed 81 kB there against 68 kB here) – the same on
+    // PHP 8.1 and 8.3. The limits follow CI, the run that decides: logos plus the examples × 1.19,
+    // and a few percent on top.
+    // Measured on Ubuntu 24.04: document 7.8, images 130.9 (logos 41.8, examples 89.1 – about
+    // 106 on CI), all 201.8 kB (about 219 on CI) in 14 requests, 261 elements.
+    '/design/': { document: 8, total: 225, elements: 275, image: 153, requests: 14 },
+    // One design large, two more below it, and the small script that hands it to the motif.
+    // Measured on Ubuntu 24.04: document 7.0, images 92.7 (logos 41.8, pictures 50.9 – about 61
+    // on CI), all 163.3 kB (about 173 on CI) in 10 requests, 207 elements.
+    '/design/beispiel-neu-eroeffnet/': { document: 7.2, total: 178, elements: 216, image: 107, requests: 10 },
     // A page of text from the editor – the legal pages. It carries the styles for
     // editor content in its document and nothing of WooCommerce: no stylesheet, no
-    // script, no jQuery (it used to load 180 kB of each).
-    '/impressum/': { document: 9.4, total: 116, elements: 200 },
+    // script, no jQuery (it used to load 180 kB of each). It belongs to no register: the
+    // areas are in the menu and the footer only.
+    // Measured: document 8.9, all 113.7 kB in 6 requests, 176 elements.
+    '/impressum/': { document: 9.2, total: 116, elements: 185 },
     // The pages WooCommerce draws, measured with a product in the cart. They bring
     // what its cart and checkout run on: jQuery (30 kB), the script behind the
     // select fields (21 kB), its own scripts and Germanized's. The classic pages,
     // that is – the ones built from blocks weighed 1,5 MB each.
-    '/warenkorb/': { withCart: true, document: 10.5, total: 222, elements: 330, stylesheet: 17.5, script: 96, requests: 22 },
+    // Measured: document 10.5, stylesheets 18.0, scripts 91.0, all 212.3 kB in 20 requests, 340 elements.
+    '/warenkorb/': { withCart: true, document: 10.7, total: 218, elements: 350, stylesheet: 18.2, script: 94, requests: 21 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
-    // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results:
-    // 18.6 kB of stylesheets measured here. The note on personal data above the terms – WooCommerce's
-    // sentence, put back where Germanized takes it out – adds 0.2 kB to the document: 13.23 kB measured.
-    '/kasse/': { withCart: true, document: 13.5, total: 234, elements: 520, stylesheet: 19, script: 105, requests: 28 },
+    // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results.
+    // The note on personal data above the terms – WooCommerce's sentence, put back where Germanized
+    // takes it out – adds 0.2 kB to the document.
+    // Measured: document 13.6, stylesheets 19.3, scripts 104.7, all 233.5 kB in 27 requests, 527 elements.
+    '/kasse/': { withCart: true, document: 13.9, total: 238, elements: 540, stylesheet: 19.5, script: 108, requests: 28 },
 };
 
+// Stylesheets: the theme's own, measured at 11.7 kB on every page outside WooCommerce's.
 // Scripts: the theme's own script with Alpine bundled in.
 // Images: the two logo versions (header and footer), kept lossless on purpose – a lossy
 // encoding saved a third of the bytes but left visible fringes on the letter edges.
@@ -118,14 +142,16 @@ test.describe('weight of the first load on a phone', () => {
             expect(sum('image') / KB, 'images (kB)').toBeLessThanOrEqual(limits.image);
             expect(total / KB, 'everything (kB)').toBeLessThanOrEqual(limits.total);
 
-            expect(await page.evaluate(() => document.querySelectorAll('*').length), 'elements in the page').toBeLessThanOrEqual(limits.elements);
+            const elements = await page.evaluate(() => document.querySelectorAll('*').length);
+
+            expect(elements, 'elements in the page').toBeLessThanOrEqual(limits.elements);
             expect(await page.evaluate(() => window.layoutShift), 'cumulative layout shift').toBeLessThanOrEqual(limits.layoutShift);
 
             test.info().annotations.push({
                 type: 'weight',
                 description: `${path}: ${(total / KB).toFixed(1)} kB in ${responses.length} requests `
                     + `(document ${(sum('document') / KB).toFixed(1)}, css ${(sum('stylesheet') / KB).toFixed(1)}, js ${(sum('script') / KB).toFixed(1)}, `
-                    + `fonts ${(sum('font') / KB).toFixed(1)}, images ${(sum('image') / KB).toFixed(1)})`,
+                    + `fonts ${(sum('font') / KB).toFixed(1)}, images ${(sum('image') / KB).toFixed(1)}), ${elements} elements`,
             });
         });
     }

@@ -287,7 +287,10 @@ add_action('template_redirect', function (): void {
 
 /**
  * The area a product belongs to: the first of its categories that the theme
- * has an area page for.
+ * has an area page for, and whose page is published. An area whose page is a
+ * draft is not shown in the navigation (stiqon_areas()); its products name the
+ * next area they belong to, or none, rather than a link that leads nowhere –
+ * so the path, the header's mark and "Weitere …" agree.
  *
  * @return array{slug: string, label: string, url: string}|null
  */
@@ -300,7 +303,7 @@ function stiqon_product_area(WC_Product $product): ?array
     foreach (stiqon_required_pages() as $slug => $label) {
         $category = get_term_by('slug', $slug, 'product_cat');
 
-        if ($category instanceof WP_Term && in_array($category->term_id, $categories, true)) {
+        if ($category instanceof WP_Term && in_array($category->term_id, $categories, true) && stiqon_page_published($slug)) {
             return ['slug' => $slug, 'label' => $label, 'url' => stiqon_page_url($slug)];
         }
     }
@@ -353,11 +356,16 @@ function stiqon_product_path(): void
 
     $area = stiqon_product_area($product);
 
-    echo '<nav aria-label="Pfad" class="text-label text-muted"><ol class="flex flex-wrap items-center gap-1.5">';
-    echo '<li><a href="'.esc_url(home_url('/')).'" class="rounded-sm transition-colors hover:text-ink">Start</a></li>';
+    // A small line, but a finger gets 44 px: a pseudo-element around each word, as on the area pages. On a phone
+    // the path is the way back up to the area, whose row the header shows from 768 px only. Should the line
+    // ever wrap (a name far longer than today's), 28 px between the lines keep their tap areas apart.
+    $link = 'relative rounded-sm transition-colors after:absolute after:-inset-x-1.5 after:-inset-y-3.5 hover:text-ink';
+
+    echo '<nav aria-label="Pfad" class="text-label text-muted"><ol class="flex flex-wrap items-center gap-x-1.5 gap-y-7">';
+    echo '<li><a href="'.esc_url(home_url('/')).'" class="'.esc_attr($link).'">Start</a></li>';
 
     if ($area !== null) {
-        echo '<li aria-hidden="true">›</li><li><a href="'.esc_url($area['url']).'" class="rounded-sm transition-colors hover:text-ink">'.esc_html($area['label']).'</a></li>';
+        echo '<li aria-hidden="true">›</li><li><a href="'.esc_url($area['url']).'" class="'.esc_attr($link).'">'.esc_html($area['label']).'</a></li>';
     }
 
     echo '</ol></nav>';
