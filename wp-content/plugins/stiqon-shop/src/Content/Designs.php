@@ -133,6 +133,7 @@ final class Designs
         add_filter('rest_'.self::TYPE.'_query', [self::class, 'restQuery']);
         add_filter('rest_post_search_query', [self::class, 'restSearch']);
         add_filter('rest_attachment_query', [self::class, 'restMedia']);
+        add_filter('rest_comment_query', [self::class, 'restComments']);
         add_filter('rest_request_before_callbacks', [self::class, 'restUnknown'], 10, 3);
         // After WordPress' own answer to OPTIONS (rest_handle_options_request(), priority 10).
         add_filter('rest_pre_dispatch', [self::class, 'restUnknownOptions'], 11, 3);
@@ -1165,6 +1166,31 @@ final class Designs
     }
 
     /**
+     * The interface's list of comments (/wp/v2/comments) shows anybody the
+     * comments of a post they may read – a picture whose design waits for its
+     * release counts as published – and counts every comment it finds. No
+     * comment can be written for what the shop does not show (restUnknown(),
+     * commentByNumber()), but one may have been there before, or come from
+     * staff: it is left out of the list and its count, as the media library
+     * leaves out such a picture.
+     *
+     * @param  array<string, mixed>  $arguments  the arguments of the query of comments
+     * @return array<string, mixed>
+     */
+    public static function restComments(array $arguments): array
+    {
+        if (self::seesAll()) {
+            return $arguments;
+        }
+
+        $hidden = self::hidden();
+        // Unlike WordPress' query of posts, its query of comments heeds this beside ?post=….
+        $arguments['post__not_in'] = [...array_map('intval', (array) ($arguments['post__not_in'] ?? [])), ...$hidden['designs'], ...$hidden['images']];
+
+        return $arguments;
+    }
+
+    /**
      * The arguments of a list for WordPress (WP_Query), without some posts.
      * WordPress ignores "post__not_in" as soon as "post__in" names posts – as
      * the interface's ?include=… does –, so a list that names posts loses them
@@ -1196,12 +1222,12 @@ final class Designs
      * and on the addresses below it (a design's autosaves, the processing of a
      * picture); a design or a picture also as the post whose terms ?post=…
      * asks for – of any taxonomy –, whose comments ?post=… lists, or that a
-     * new comment is written for. Unknown – not "forbidden", which would say
-     * that it exists: WordPress is asked about a number that does not exist
-     * instead, so the answer is its own for one that is not there in every
-     * detail – status, code, message in the site's language, and the methods it
-     * says the address allows ("Allow"). Whoever may edit the item is answered
-     * as always.
+     * new comment is written for; and a comment of one, by its own number.
+     * Unknown – not "forbidden", which would say that it exists: WordPress is
+     * asked about a number that does not exist instead, so the answer is its
+     * own for one that is not there in every detail – status, code, message in
+     * the site's language, and the methods it says the address allows
+     * ("Allow"). Whoever may edit the item is answered as always.
      *
      * Which item a request names is read from the route WordPress matched –
      * it matches them without regard to case: /wp/v2/MEDIA/<id> – and its
@@ -1224,6 +1250,7 @@ final class Designs
             $own = $request->get_param($argument);
             $unknown = static fn (mixed $id): bool => is_numeric($id) && match ($what) {
                 'post' => self::unknown((int) $id),
+                'comment' => self::unknown((int) get_comment((int) $id)?->comment_post_ID),
                 default => self::unknownTerm((int) $id, $what),
             };
             $asked = is_array($own)
@@ -1299,12 +1326,12 @@ final class Designs
      * What the arguments of a request name, on the routes of designs, of their
      * autosaves, of pictures, of every list of terms and of comments – told by
      * the controller WordPress made for each –: argument => "post" for a
-     * design or a picture, or the taxonomy of a term. The item is in the
-     * address ("id", and "parent" of an autosave). Every list of terms takes
-     * the post whose terms it lists (?post=…), and the two of the designs' own
-     * terms a term in the address. Comments name their post only so – in
-     * ?post=… of the list and in what a new one is sent with; their "id" is a
-     * comment's.
+     * design or a picture, "comment", or the taxonomy of a term. The item is in
+     * the address ("id", and "parent" of an autosave). Every list of terms
+     * takes the post whose terms it lists (?post=…), and the two of the
+     * designs' own terms a term in the address. Comments name their post in
+     * ?post=… of the list and in what a new one is sent with; the address
+     * names a comment.
      *
      * @return array<string, string>
      */
@@ -1324,7 +1351,7 @@ final class Designs
         }
 
         if ($controller instanceof WP_REST_Comments_Controller) {
-            return ['post' => 'post'];
+            return array_fill_keys($address, 'comment') + ['post' => 'post'];
         }
 
         if (! $controller instanceof WP_REST_Terms_Controller) {

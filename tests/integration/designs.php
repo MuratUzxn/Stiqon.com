@@ -294,6 +294,44 @@ if (is_wp_error($customer)) {
     }
 }
 
+// None can be written for such a design or its picture any more, but one may be older than its wait, or
+// come from staff: the interface's list of comments neither shows nor counts it, and asked for by its own
+// number, it is a comment that does not exist. Staff see it.
+if ($unreleased !== null) {
+    $comments = static function (string $route): array {
+        $response = rest_do_request(new WP_REST_Request('GET', $route));
+
+        return [$response->get_status(), $response->get_data(), $response->get_headers()];
+    };
+    $unwrittenList = $comments('/wp/v2/comments');
+    $written = [];
+
+    try {
+        foreach ([$unreleased->ID, (int) get_post_thumbnail_id($unreleased)] as $post) {
+            $written[$post] = (int) wp_insert_comment(['comment_post_ID' => $post, 'comment_content' => 'Prüfung', 'comment_approved' => 1, 'comment_author' => 'Prüfung']);
+        }
+
+        $expect($comments('/wp/v2/comments') === $unwrittenList, 'The interface lists, or counts, visitors the comments of a design that is not shown, or of its picture: '.wp_json_encode($comments('/wp/v2/comments')[2]).'.');
+
+        foreach ($written as $post => $comment) {
+            $expect(array_slice($comments('/wp/v2/comments/'.$comment), 0, 2) === array_slice($comments('/wp/v2/comments/999999999'), 0, 2), "The interface hands visitors comment {$comment} of {$post}: ".wp_json_encode($comments('/wp/v2/comments/'.$comment)[1]).'.');
+        }
+
+        $moderator = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+
+        if ($moderator instanceof WP_User) {
+            wp_set_current_user($moderator->ID);
+            $expect(array_diff($written, array_column($comments('/wp/v2/comments')[1], 'id')) === [], 'Staff no longer see the comments of a design that is not shown.');
+        }
+    } finally {
+        wp_set_current_user(0);
+
+        foreach ($written as $comment) {
+            wp_delete_comment($comment, true);
+        }
+    }
+}
+
 // WordPress forwards from the old address of a renamed post, and embeds the post an address
 // names – neither names what the shop does not show. Staff, who may edit it, are still forwarded.
 if ($unreleased !== null) {
