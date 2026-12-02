@@ -111,6 +111,7 @@ final class Designs
         add_filter('redirect_canonical', [self::class, 'noWayToHidden'], 10, 2);
         add_filter('old_slug_redirect_post_id', [self::class, 'noOldAddress']);
         add_filter('attachment_link', [self::class, 'pictureAddress'], 10, 2);
+        add_action('wp_loaded', [self::class, 'commentByNumber']);
         add_action('pre_get_posts', [self::class, 'listed']);
         add_action('save_post_'.self::TYPE, [self::class, 'forgetShown']);
         add_action('deleted_post', [self::class, 'forgetShown']);
@@ -967,6 +968,25 @@ final class Designs
         $post = is_numeric($id) ? get_post((int) $id) : null;
 
         return $post instanceof WP_Post && self::unknown($post->post_parent) ? home_url('/?attachment_id='.$post->ID) : $link;
+    }
+
+    /**
+     * WordPress' form for comments (wp-comments-post.php) names its post by
+     * number, and answers for one that exists – a design included – that its
+     * comments are closed, for one that does not with nothing. A design that
+     * is not shown, or a picture of one, is named as the number that does not
+     * exist (NOWHERE) before WordPress reads the form, so it answers as for
+     * one by itself. Reviews of products go through the same form, untouched.
+     */
+    public static function commentByNumber(): void
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WordPress' form has no nonce; the number is only compared.
+        $id = $_POST['comment_post_ID'] ?? null;
+
+        // Read as WordPress reads it (wp_handle_comment_submission()).
+        if (($GLOBALS['pagenow'] ?? '') === 'wp-comments-post.php' && $id !== null && self::unknown((int) wp_unslash($id))) {
+            $_POST['comment_post_ID'] = (string) self::NOWHERE;
+        }
     }
 
     /**

@@ -1492,6 +1492,52 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('WordPress\' form for comments answers about them as about a post that does not exist', async ({ request }) => {
+        const herbstmarkt = designId('beispiel-herbstmarkt');
+        const comment = (number) => ['POST', '/wp-comments-post.php', [], { comment_post_ID: String(number), comment: 'Prüfung', author: 'Prüfung', email: 'pruefung@example.com' }];
+        const unknown = await visit(request, ...comment(missing));
+        // An autosave as well, which WordPress would take comments for as for a post of its own.
+        const autosave = cli('post', 'create', '--post_type=revision', `--post_parent=${herbstmarkt}`, '--post_status=inherit', `--post_name=${herbstmarkt}-autosave-v1`, '--post_title=Herbstmarkt', '--porcelain');
+
+        try {
+            for (const number of [herbstmarkt, cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id'), designId('beispiel-kaffeepause'), autosave]) {
+                expect(await visit(request, ...comment(number)), String(number)).toEqual(unknown);
+            }
+        } finally {
+            cli('post', 'delete', autosave, '--force');
+        }
+
+        // A shown design takes no comments, and says so, as before.
+        expect((await visit(request, ...comment(designId('beispiel-konfetti')))).status).toBe(403);
+    });
+
+    test('a review of a product still goes through WordPress\' form for comments', async ({ request }) => {
+        const product = cli('eval', 'echo wc_get_products(["type" => "variable", "limit" => 1, "return" => "ids"])[0];');
+        const review = () => request.post('/wp-comments-post.php', {
+            form: { comment_post_ID: product, comment: 'Prüfung einer Bewertung', author: 'Prüfung', email: 'pruefung@example.com', rating: '5' },
+            maxRedirects: 0,
+        });
+
+        // The shop takes no reviews (tools/dev/shop-settings.php): WooCommerce closes them.
+        expect((await review()).status()).toBe(403);
+
+        cli('option', 'update', 'woocommerce_enable_reviews', 'yes');
+
+        try {
+            const response = await review();
+
+            expect(response.status()).toBe(302);
+            expect(response.headers().location).toContain(cli('eval', `echo get_permalink(${Number(product)});`));
+            expect(cli('comment', 'list', `--post_id=${product}`, '--status=all', '--type=review', '--format=count')).toBe('1');
+        } finally {
+            cli('option', 'update', 'woocommerce_enable_reviews', 'no');
+
+            for (const id of cli('comment', 'list', `--post_id=${product}`, '--status=all', '--format=ids').split(' ').filter(Boolean)) {
+                cli('comment', 'delete', id, '--force');
+            }
+        }
+    });
+
     test('a picture a shown design took from one that is not shown does not lead to that one', async ({ request, baseURL }) => {
         // Uploaded for "Herbstmarkt", its address would lead through that design's: /design/beispiel-herbstmarkt/<picture>/.
         const konfetti = designId('beispiel-konfetti');
