@@ -112,6 +112,7 @@ final class Designs
         add_filter('old_slug_redirect_post_id', [self::class, 'noOldAddress']);
         add_filter('attachment_link', [self::class, 'pictureAddress'], 10, 2);
         add_action('wp_loaded', [self::class, 'commentByNumber']);
+        add_filter('woocommerce_add_to_cart_product_id', [self::class, 'cartByNumber']);
         add_action('pre_get_posts', [self::class, 'listed']);
         add_action('save_post_'.self::TYPE, [self::class, 'forgetShown']);
         add_action('deleted_post', [self::class, 'forgetShown']);
@@ -987,6 +988,18 @@ final class Designs
         if (($GLOBALS['pagenow'] ?? '') === 'wp-comments-post.php' && $id !== null && self::unknown((int) wp_unslash($id))) {
             $_POST['comment_post_ID'] = (string) self::NOWHERE;
         }
+    }
+
+    /**
+     * WooCommerce's cart takes a product by number, and where it cannot add
+     * it, answers with the address of whatever post has that number
+     * (?wc-ajax=add_to_cart) – for a number that does not exist with none. A
+     * design that is not shown, or a picture of one, is asked about as the
+     * number that does not exist (NOWHERE), so WooCommerce answers as for one.
+     */
+    public static function cartByNumber(mixed $id): mixed
+    {
+        return is_numeric($id) && self::unknown((int) $id) ? self::NOWHERE : $id;
     }
 
     /**

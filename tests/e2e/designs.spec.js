@@ -1477,6 +1477,27 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('WooCommerce\'s cart answers about them as about a number that does not exist', async ({ request, baseURL }) => {
+        // Where it cannot add a product, it answers with the address of the post of that number.
+        const add = async (number) => (await request.post('/?wc-ajax=add_to_cart', { form: { product_id: String(number) } })).text();
+        const herbstmarkt = designId('beispiel-herbstmarkt');
+        const draft = cli('post', 'create', '--post_type=stiqon_design', '--post_status=draft', '--post_title=Entwurf im Warenkorb', '--porcelain');
+
+        try {
+            for (const number of [herbstmarkt, cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id'), designId('beispiel-kaffeepause'), draft]) {
+                expect(await add(number), String(number)).toEqual(await add(missing));
+            }
+        } finally {
+            cli('post', 'delete', draft, '--force');
+        }
+
+        // A product it cannot add without its options still leads to its page, and a shown design to its own.
+        const product = cli('eval', 'echo wc_get_products(["type" => "variable", "limit" => 1, "return" => "ids"])[0];');
+
+        expect(JSON.parse(await add(product))).toEqual({ error: true, product_url: cli('eval', `echo get_permalink(${Number(product)});`) });
+        expect(JSON.parse(await add(designId('beispiel-konfetti')))).toEqual({ error: true, product_url: `${baseURL}/design/beispiel-konfetti/` });
+    });
+
     test('a list of designs and other posts counts the shown designs alone', async ({ request }) => {
         // The front page asked for both: had it counted the others, they would push a post onto a page
         // further on, in one order and not in the other.
