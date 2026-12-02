@@ -176,6 +176,8 @@ $guest = static function (string $route, array $arguments = []): WP_REST_Respons
 
     return rest_do_request($request);
 };
+// Whether WordPress embeds (oEmbed) the post an address of it names.
+$embeds = static fn (int $id): bool => (bool) get_oembed_response_data(apply_filters('oembed_request_post_id', $id, ''), 600);
 $used = (int) get_post_thumbnail_id(Designs::shownIds()[0]);
 
 try {
@@ -196,7 +198,7 @@ try {
         $expect(get_post_status($id) === $status && in_array($id, Designs::hidden()['designs'], true), "A design in the state {$status} is not kept back.");
         $expect(in_array($previews[$status], Designs::hidden()['images'], true), "The preview of a design in the state {$status}, chosen from the media library, is not kept back.");
         $expect($guest('/wp/v2/media/'.$previews[$status])->get_status() === 404 && $guest('/wp/v2/media', ['include' => [$previews[$status]]])->get_data() === [], "The interface hands out the preview of a design in the state {$status}.");
-        $expect(apply_filters('oembed_request_post_id', $previews[$status], '') === 0, "The preview of a design in the state {$status} is embedded.");
+        $expect(! $embeds($previews[$status]), "The preview of a design in the state {$status} is embedded.");
     }
 
     $expect(in_array($uploaded, Designs::hidden()['images'], true), 'A picture uploaded for a draft is not kept back.');
@@ -242,7 +244,7 @@ if ($unreleased !== null) {
 
     $expect(apply_filters('old_slug_redirect_post_id', $unreleased->ID) === 0 && apply_filters('old_slug_redirect_post_id', $waiting) === 0, 'The old address of a design that is not shown, or of its picture, leads to the new one.');
     $expect(apply_filters('old_slug_redirect_post_id', Designs::shownIds()[0]) === Designs::shownIds()[0], 'The old address of a shown design no longer leads to the new one.');
-    $expect(apply_filters('oembed_request_post_id', $waiting, '') === 0 && apply_filters('oembed_request_post_id', $used, '') === $used, 'Embeds of pictures do not follow what the shop shows.');
+    $expect(! $embeds($waiting) && $embeds($used), 'Embeds of pictures do not follow what the shop shows.');
 
     $administrator = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
 
@@ -250,6 +252,20 @@ if ($unreleased !== null) {
         wp_set_current_user($administrator->ID);
         $expect(apply_filters('old_slug_redirect_post_id', $unreleased->ID) === $unreleased->ID, 'Staff are not forwarded from the old address of a design that waits for its release.');
         wp_set_current_user(0);
+    }
+
+    // An embed of what the shop does not show is one of nothing – not of the post of the page that
+    // asks, which WordPress takes for post 0.
+    $GLOBALS['post'] = get_post(Designs::shownIds()[0]);
+
+    try {
+        $request = new WP_REST_Request('GET', '/oembed/1.0/embed');
+        $request->set_query_params(['url' => get_permalink($unreleased)]);
+        $embedded = rest_do_request($request);
+
+        $expect($embedded->get_status() === 404, 'An embed of a design that is not shown is one of the page that asks for it: '.wp_json_encode($embedded->get_data()).'.');
+    } finally {
+        $GLOBALS['post'] = null;
     }
 
     // Asked for by number on the shop's pages – the design, its picture –, it is asked for as a number

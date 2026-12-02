@@ -79,7 +79,8 @@ final class Designs
      * A number no post and no term has: what WordPress is asked about instead
      * of one the visitor must not learn of (byNumber(), restUnknown()). Not
      * 0, which WordPress takes for "none" in places – a list of terms with
-     * ?post=0 is the whole list.
+     * ?post=0 is the whole list, and an embed of post 0 is one of the page
+     * that asks.
      */
     private const NOWHERE = PHP_INT_MAX;
 
@@ -1266,13 +1267,15 @@ final class Designs
      * An embed (oEmbed) would name a design that is not shown and show its
      * picture – asked for by the design's address or by its picture's: its page,
      * ?attachment_id=… or ?p=…. Not for its editors either: an embed is for
-     * other pages, which show what the shop shows.
+     * other pages, which show what the shop shows. It is the embed of the
+     * number that does not exist (NOWHERE) – not of 0, for which WordPress
+     * embeds the post of the page that asks (get_post()).
      */
     public static function noEmbed(mixed $id): mixed
     {
         $post = is_numeric($id) && (int) $id > 0 ? get_post((int) $id) : null;
 
-        return $post instanceof WP_Post && self::isHidden($post) ? 0 : $id;
+        return $post instanceof WP_Post && self::isHidden($post) ? self::NOWHERE : $id;
     }
 
     /**
