@@ -41,6 +41,13 @@ final class Checks
     private const MOLLIE = 'mollie-payments-for-woocommerce';
 
     /**
+     * The web server's variables for the request at hand; null: those of this
+     * request – none on the command line, where WP-CLI makes up a document
+     * root (the installation's folder).
+     */
+    private static ?array $server = null;
+
+    /**
      * @return list<array{id: string, title: string, required: bool, ok: bool, detail: string, fix: ?array{label: string, url: string, capability: string}}>
      */
     public static function all(): array
@@ -495,8 +502,8 @@ final class Checks
     /**
      * Whether a visitor can download the file at a path: as the web server
      * reaches it – a path without "..", lying in a folder it serves, through
-     * whatever links on the way – or where the file is, its folder resolved by
-     * the system (".." after a link included), in a folder it serves.
+     * whatever links on the way – or where the file is (resolved()), in a
+     * folder it serves.
      *
      * @param list<string> $roots
      */
@@ -509,8 +516,7 @@ final class Checks
             $candidates[] = self::lexical($path);
         }
 
-        $directory = realpath(dirname($path));
-        $candidates[] = is_string($directory) ? rtrim(wp_normalize_path($directory), '/').'/'.basename($path) : self::lexical($path);
+        $candidates[] = self::resolved($path);
 
         foreach ($candidates as $candidate) {
             foreach ($roots as $root) {
@@ -527,8 +533,8 @@ final class Checks
      * The files WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
      * is wp-content/debug.log, nothing at all ("" or "0") is none, any other text
      * a path. A relative one (even "false") lands in the directory each request
-     * runs in: the installation's and wp-admin's, and the site's root where
-     * WordPress lives in a folder of its own – all are named.
+     * runs in: the installation's and wp-admin's, and the site's root
+     * (siteRoots()) – all are named.
      *
      * @return list<string>
      */
@@ -548,14 +554,16 @@ final class Checks
 
         $relative = ltrim($setting, '/\\');
 
-        return array_map(static fn (string $directory): string => trailingslashit($directory).$relative, array_filter([ABSPATH, ABSPATH.'wp-admin', self::siteRoot()]));
+        $directories = array_values(array_unique(array_map(static fn (string $directory): string => trailingslashit(wp_normalize_path($directory)), [ABSPATH, ABSPATH.'wp-admin', ...self::siteRoots()])));
+
+        return array_map(static fn (string $directory): string => $directory.$relative, $directories);
     }
 
     /**
-     * The folders the web server serves files from: the installation, wp-content
-     * and the site's root (siteRoot()) – each as written and as the system finds
-     * it – and the folders linked straight into them (a shared logs or uploads
-     * folder of a deployment), by where they lie.
+     * The folders the web server serves files from: the installation, wp-content,
+     * the site's roots (siteRoots()) and the server's own document root – each as
+     * written and as the system finds it – and the folders linked straight into
+     * them (a shared logs or uploads folder of a deployment), by where they lie.
      *
      * @return list<string>
      */
@@ -563,7 +571,7 @@ final class Checks
     {
         $roots = [];
 
-        foreach (array_filter([ABSPATH, WP_CONTENT_DIR, self::siteRoot()]) as $root) {
+        foreach (array_filter([ABSPATH, WP_CONTENT_DIR, ...self::siteRoots(), self::documentRoot('DOCUMENT_ROOT')]) as $root) {
             $roots[] = trailingslashit(self::lexical($root));
             $real = realpath($root);
 
@@ -584,32 +592,62 @@ final class Checks
     }
 
     /**
-     * The folder that serves the site: the web server's document root for the
-     * request at hand; on the command line, where there is none, the folder above
-     * the installation where WordPress lives in a folder of its own (the site at
-     * https://shop.example, WordPress at https://shop.example/wp). Null where
-     * neither applies.
+     * The folders the site's own index.php runs in, beyond the installation: the
+     * web server's document root for the request at hand – the one of the
+     * matching alias or user folder where there is one (Apache's
+     * CONTEXT_DOCUMENT_ROOT) – and, where WordPress lives in a folder of its own
+     * (the site at https://shop.example, WordPress at https://shop.example/wp),
+     * the folder above the installation.
+     *
+     * @return list<string>
      */
-    private static function siteRoot(): ?string
+    private static function siteRoots(): array
     {
-        // (WP-CLI makes one up: the installation's folder. The command line has none of its own.)
-        $documentRoot = PHP_SAPI !== 'cli' && isset($_SERVER['DOCUMENT_ROOT']) && is_string($_SERVER['DOCUMENT_ROOT']) ? trim($_SERVER['DOCUMENT_ROOT']) : '';
-
-        if ($documentRoot !== '' && is_dir($documentRoot)) {
-            return trailingslashit(wp_normalize_path($documentRoot));
-        }
+        $roots = array_filter([self::documentRoot('CONTEXT_DOCUMENT_ROOT') ?? self::documentRoot('DOCUMENT_ROOT')]);
 
         $home = trim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/');
         $site = trim((string) wp_parse_url(site_url(), PHP_URL_PATH), '/');
 
-        if ($site === $home || ($home !== '' && ! str_starts_with($site, $home.'/'))) {
-            return null;
+        if ($site !== $home && ($home === '' || str_starts_with($site, $home.'/'))) {
+            $folder = $home === '' ? $site : substr($site, strlen($home) + 1);
+            $installation = rtrim(wp_normalize_path(ABSPATH), '/');
+
+            if (str_ends_with($installation, '/'.$folder)) {
+                $roots[] = substr($installation, 0, -strlen($folder));
+            }
         }
 
-        $folder = $home === '' ? $site : substr($site, strlen($home) + 1);
-        $installation = rtrim(wp_normalize_path(ABSPATH), '/');
+        return array_values(array_unique($roots));
+    }
 
-        return str_ends_with($installation, '/'.$folder) ? substr($installation, 0, -strlen($folder)) : null;
+    /** A document root the web server names for the request at hand, where it is a folder; null on the command line. */
+    private static function documentRoot(string $variable): ?string
+    {
+        $server = self::$server ?? (PHP_SAPI === 'cli' ? [] : $_SERVER);
+        $folder = isset($server[$variable]) && is_string($server[$variable]) ? trim($server[$variable]) : '';
+
+        return $folder !== '' && is_dir($folder) ? trailingslashit(wp_normalize_path($folder)) : null;
+    }
+
+    /**
+     * A path as the system takes it: as far as it exists, resolved – links and
+     * ".." after them included; what does not exist yet (a folder not made, the
+     * file itself) appended as written.
+     */
+    private static function resolved(string $path): string
+    {
+        $parts = explode('/', wp_normalize_path($path));
+
+        for ($kept = count($parts); $kept > 0; $kept--) {
+            $head = implode('/', array_slice($parts, 0, $kept));
+            $real = realpath($head === '' ? '/' : $head);
+
+            if (is_string($real)) {
+                return self::lexical(rtrim(wp_normalize_path($real), '/').'/'.implode('/', array_slice($parts, $kept)));
+            }
+        }
+
+        return self::lexical($path);
     }
 
     /** A path with "." and ".." taken out, without asking the file system. */

@@ -189,6 +189,8 @@ if (mkdir($target, 0777, true) && symlink($target, $link)) {
     $expect(array_key_exists($link.'/debug.log', Checks::publicErrorLogs($link.'/debug.log', true)), 'A log in a linked folder inside wp-content, written through the link, is not counted as one in the web.');
     $expect(array_key_exists($target.'/debug.log', Checks::publicErrorLogs($target.'/debug.log', true)), 'A log in a folder linked into wp-content, written by where it lies, is not counted as one in the web.');
     $expect(! array_key_exists($link.'/../aussen.log', Checks::publicErrorLogs($link.'/../aussen.log', true)), 'A log beside the target of a link, written with ".." after the link, counts as one in the web.');
+    // Also where the folder after ".." is not there yet: the system takes the path beside the target.
+    $expect(! array_key_exists($link.'/../fehlt/debug.log', Checks::publicErrorLogs($link.'/../fehlt/debug.log', true)), 'A log in a folder not made yet beside the target of a link, written with ".." after the link, counts as one in the web.');
     unlink($link);
     rmdir($target);
     rmdir($outer);
@@ -203,6 +205,72 @@ $ownFolder = static fn (): string => untrailingslashit(home_url()).'/'.$folder;
 add_filter('pre_option_siteurl', $ownFolder);
 $expect((Checks::publicErrorLogs($name, true)[trailingslashit(dirname(untrailingslashit(ABSPATH))).$name] ?? null) === true, 'With WordPress in a folder of its own, a relative log is not looked for in the site\'s root.');
 remove_filter('pre_option_siteurl', $ownFolder);
+
+// Links on the way: written through a link two folders deep in wp-content, a log is served through it;
+// written through a link from outside into wp-content, it lies in the web.
+$outer = sys_get_temp_dir().'/stiqon-wege-'.strtolower(wp_generate_password(6, false, false));
+$deep = WP_CONTENT_DIR.'/stiqon-tief-'.strtolower(wp_generate_password(6, false, false));
+$entrance = $outer.'/eingang';
+
+if (mkdir($outer.'/ziel', 0777, true) && mkdir($deep) && symlink($outer.'/ziel', $deep.'/aussen') && symlink(WP_CONTENT_DIR, $entrance)) {
+    $expect(array_key_exists($deep.'/aussen/debug.log', Checks::publicErrorLogs($deep.'/aussen/debug.log', true)), 'A log written through a link two folders deep in wp-content is not counted as one in the web.');
+    $expect(array_key_exists($entrance.'/debug.log', Checks::publicErrorLogs($entrance.'/debug.log', true)), 'A log written through a link from outside into wp-content is not counted as one in the web.');
+    unlink($deep.'/aussen');
+    unlink($entrance);
+    rmdir($deep);
+    rmdir($outer.'/ziel');
+    rmdir($outer);
+} else {
+    $problems[] = 'Could not make the links for the check of error logs on the way.';
+}
+
+// The web server's document root for a request: on the command line there is none, so the check is
+// pointed at a request's variables for a moment. The site's index.php runs in the root of the matching
+// alias or user folder where there is one (CONTEXT_DOCUMENT_ROOT), else in the document root; the
+// server's own document root is served all the same – and the folder above the installation, where
+// WordPress lives in a folder of its own, still counts beside them. A document root that is a link
+// counts as written and where it leads.
+$serverOf = new ReflectionProperty(Checks::class, 'server');
+$roots = sys_get_temp_dir().'/stiqon-wurzeln-'.strtolower(wp_generate_password(6, false, false));
+$left = "PHP Notice: Prüfung\n";
+
+if (mkdir($roots.'/kontext', 0777, true) && mkdir($roots.'/server') && mkdir($roots.'/echt/unter', 0777, true) && mkdir($roots.'/anderswo') && symlink($roots.'/echt', $roots.'/verweis') && symlink($roots.'/anderswo', $roots.'/echt/unter/tiefer')) {
+    foreach (['kontext', 'server'] as $folder) {
+        file_put_contents($roots.'/'.$folder.'/'.$name, $left);
+    }
+
+    $serverOf->setValue(null, ['DOCUMENT_ROOT' => $roots.'/server']);
+    $expect((Checks::publicErrorLogs($name, false)[$roots.'/server/'.$name] ?? null) === false, 'A relative log left behind in the document root of a request is not noticed.');
+
+    $serverOf->setValue(null, ['DOCUMENT_ROOT' => $roots.'/server', 'CONTEXT_DOCUMENT_ROOT' => $roots.'/kontext']);
+    $logs = Checks::publicErrorLogs($name, false);
+    $expect(($logs[$roots.'/kontext/'.$name] ?? null) === false && ! isset($logs[$roots.'/server/'.$name]), 'A relative log is not looked for where an alias or user folder runs the site, or is looked for in the server\'s own root instead: '.implode(', ', array_keys($logs)));
+    $expect(array_key_exists($roots.'/server/'.$name, Checks::publicErrorLogs($roots.'/server/'.$name, true)), 'A log in the server\'s own document root does not count as one in the web where an alias or user folder serves the site.');
+
+    add_filter('pre_option_siteurl', $ownFolder);
+    $expect((Checks::publicErrorLogs($name, true)[trailingslashit(dirname(untrailingslashit(ABSPATH))).$name] ?? null) === true, 'With WordPress in a folder of its own, a relative log is no longer looked for in the site\'s root once the request names a document root.');
+    remove_filter('pre_option_siteurl', $ownFolder);
+
+    $serverOf->setValue(null, ['DOCUMENT_ROOT' => $roots.'/verweis']);
+    $expect(array_key_exists($roots.'/echt/debug.log', Checks::publicErrorLogs($roots.'/echt/debug.log', true)), 'A log in a document root that is a link, written by where it lies, does not count as one in the web.');
+    $expect(array_key_exists($roots.'/verweis/unter/tiefer/debug.log', Checks::publicErrorLogs($roots.'/verweis/unter/tiefer/debug.log', true)), 'A log written through a document root that is a link, and through a link deeper in it, does not count as one in the web.');
+    $serverOf->setValue(null, null);
+
+    foreach (['kontext', 'server'] as $folder) {
+        unlink($roots.'/'.$folder.'/'.$name);
+        rmdir($roots.'/'.$folder);
+    }
+
+    unlink($roots.'/echt/unter/tiefer');
+    unlink($roots.'/verweis');
+    rmdir($roots.'/echt/unter');
+    rmdir($roots.'/echt');
+    rmdir($roots.'/anderswo');
+    rmdir($roots);
+} else {
+    $serverOf->setValue(null, null);
+    $problems[] = 'Could not make the folders for the check of document roots.';
+}
 
 // What a filter of the checks hands back: forgetting to return the list changes nothing; a broken
 // point is an open required one; without any required point the shop does not open.
