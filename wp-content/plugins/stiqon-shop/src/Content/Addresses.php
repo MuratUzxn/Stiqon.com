@@ -82,6 +82,20 @@ final class Addresses
     }
 
     /**
+     * The key of the rule for the address of a type's list, as WordPress
+     * writes it for a list that does not follow the permalinks' front:
+     * "design/?$", or "index.php/design/?$" where the permalinks begin with
+     * index.php – then WordPress' root is "index.php/".
+     *
+     * @param  string  $root  where WordPress' rules begin (WP_Rewrite::$root): "" or "index.php/"
+     * @param  string  $archive  the address of the list ("design")
+     */
+    public static function rule(string $root, string $archive): string
+    {
+        return $root.$archive.'/?$';
+    }
+
+    /**
      * Whether the stored rules know the address of the list – or there is
      * nothing to look at: without pretty permalinks WordPress uses no rules, and
      * an empty list it fills by itself, with every type that is registered.
@@ -96,8 +110,6 @@ final class Addresses
             return true;
         }
 
-        // As WordPress writes the rule of a list that does not follow the permalinks' front:
-        // "design/?$", or "index.php/design/?$" where the permalinks begin with index.php.
-        return isset($rules[$wp_rewrite->root.$archive.'/?$']);
+        return isset($rules[self::rule($wp_rewrite->root, $archive)]);
     }
 }

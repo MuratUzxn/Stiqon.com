@@ -33,6 +33,18 @@ final class AddressesTest extends TestCase
         $this->assertNull(Addresses::afterRebuild('design-1', true));
     }
 
+    public function test_the_rule_of_the_list_is_looked_for_where_wordpress_writes_it(): void
+    {
+        // Permalinks such as /%postname%/: the rules begin at the root of the site.
+        $this->assertSame('design/?$', Addresses::rule('', 'design'));
+        $this->assertSame('referenzen/?$', Addresses::rule('', 'referenzen'));
+        // Permalinks that begin with index.php (/index.php/%postname%/), for servers without rewriting:
+        // every rule begins with it. Looked for without it, the list would never be found there, and
+        // after one rebuild the repair would never run again (Addresses::afterRebuild()).
+        $this->assertSame('index.php/design/?$', Addresses::rule('index.php/', 'design'));
+        $this->assertSame('index.php/referenzen/?$', Addresses::rule('index.php/', 'referenzen'));
+    }
+
     public function test_rules_that_do_not_keep_the_list_are_not_rebuilt_on_every_request(): void
     {
         // A plugin that rewrites the rules, say: whatever is rebuilt, the list is not in them.
