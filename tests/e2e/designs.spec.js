@@ -1324,7 +1324,9 @@ test.describe('designs the shop does not show', () => {
                 expect(await visit(request, method, path, [`=${id}`]), `${method} ${path}`).toEqual(await visit(request, ...unknown[index], [`=${missing}`]));
             }
 
-            // By its name, the address tidied up is the visitor's own, as for a name that does not exist.
+            // By its name, the address tidied up is the visitor's own, as for a name that does not exist –
+            // its query, and its path: WordPress takes punctuation, a non-breaking space and /index.php off
+            // its end, and double slashes out, also where it forwards from there once more.
             const byName = (slug) => [
                 ['GET', `/design/${slug}/?preview=true`],
                 ['GET', `/design/${slug}/?&`],
@@ -1332,11 +1334,26 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/design/${slug}/?robots=1`],
                 ['GET', `/design/${slug}/embed/?preview=true`],
                 ['GET', `/?stiqon_design=${slug}&preview=true`],
+                ['GET', `/design/${slug}/!`],
+                ['HEAD', `/design/${slug}/)`],
+                ['GET', `/design/${slug}/%20`],
+                ['GET', `/design/${slug}/%2C`],
+                ['GET', `/design/${slug}/%C2%A0`],
+                ['GET', `/design/${slug}/index.php`],
+                ['GET', `/design/${slug}/index.php!`],
+                ['GET', `/design//${slug}/`],
+                ['GET', `/design/${slug}/2/index.php`],
+                ['GET', `/design/${slug}/embed/;`],
+                ['GET', `/index.php/design/${slug}/!`],
+                ['GET', `/design/${slug}/)?robots=1`],
+                ['GET', `/design/${slug}/%29?sitemap=x`],
             ];
             const nameless = byName('beispiel-nichtda');
 
             for (const [index, [method, path]] of byName(name).entries()) {
-                expect(await visit(request, method, path, [name]), `${method} ${path}`).toEqual(await visit(request, ...nameless[index], ['beispiel-nichtda']));
+                const [told, none] = await Promise.all([visit(request, method, path, [name]), visit(request, ...nameless[index], ['beispiel-nichtda'])]);
+
+                expect(told, `${method} ${path}`).toEqual(none);
             }
 
             // An autosave of it, which WordPress forwards to the design from.
@@ -1450,18 +1467,25 @@ test.describe('designs the shop does not show', () => {
             expect(answered.headers.location ?? '', `${method} ${path}`).not.toContain('/wp-content/uploads/');
         }
 
-        // By its name: its page below the design's address, and by itself.
+        // By its name: its page below the design's address – also tidied up –, and by itself.
         const byName = (design, name) => [
             ['GET', `/design/${design}/${name}/?preview=true`],
             ['GET', `/design/${design}/${name}/?robots=1`],
             ['GET', `/design/${design}/${name}/?sitemap=x`],
             ['GET', `/?attachment=${name}&preview=true`],
             ['GET', `/?attachment=${name}&robots=1`],
+            ['GET', `/design/${design}/${name}/!`],
+            ['GET', `/design/${design}/${name}/%20`],
+            ['GET', `/design/${design}/${name}/index.php`],
+            ['GET', `/design//${design}/${name}/`],
+            ['GET', `/design/${design}/${name}/)?robots=1`],
         ];
         const nameless = byName('beispiel-nichtda', 'nichtda');
 
         for (const [index, [method, path]] of byName('beispiel-herbstmarkt', slug).entries()) {
-            expect(await visit(request, method, path, ['beispiel-herbstmarkt', slug]), `${method} ${path}`).toEqual(await visit(request, ...nameless[index], ['beispiel-nichtda', 'nichtda']));
+            const [told, none] = await Promise.all([visit(request, method, path, ['beispiel-herbstmarkt', slug]), visit(request, ...nameless[index], ['beispiel-nichtda', 'nichtda'])]);
+
+            expect(told, `${method} ${path}`).toEqual(none);
         }
     });
 
@@ -1517,12 +1541,17 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/?pagename=${name}&robots=1`],
                 ['GET', `/${name}/?preview=true`],
                 ['GET', `/${name}/?robots=1`],
+                ['GET', `/${name}/!`],
+                ['GET', `/${name}/index.php`],
+                ['GET', `/${name}/%C2%A0?robots=1`],
                 ['GET', `/?attachment_id=${number}&robots=1`],
             ];
             const unknown = asked('nichtda', missing);
 
             for (const [index, [method, path]] of asked('entwurfsvorschau', picture).entries()) {
-                expect(await visit(request, method, path, ['entwurfsvorschau', `=${picture}`]), `${method} ${path}`).toEqual(await visit(request, ...unknown[index], ['nichtda', `=${missing}`]));
+                const [told, none] = await Promise.all([visit(request, method, path, ['entwurfsvorschau', `=${picture}`]), visit(request, ...unknown[index], ['nichtda', `=${missing}`])]);
+
+                expect(told, `${method} ${path}`).toEqual(none);
             }
 
             // The draft itself: unknown, not "forbidden" – also as the post whose comments or terms are

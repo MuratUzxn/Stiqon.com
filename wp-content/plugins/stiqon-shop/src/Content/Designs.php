@@ -952,8 +952,9 @@ final class Designs
      * address, tidied up. A design that is not shown, or a picture of one, is
      * named there only as the request named it – by a number it gave, which
      * WordPress echoes for one that does not exist as well, or by its own path,
-     * which WordPress tidies up for one that does not exist as well. Any other
-     * way to it is none: to its address, or to the file of the picture.
+     * which WordPress tidies up for one that does not exist as well (tidied()).
+     * Any other way to it is none: to its address, or to the file of the
+     * picture.
      */
     public static function noWayToHidden(mixed $redirect, mixed $requested = null): mixed
     {
@@ -969,9 +970,16 @@ final class Designs
             }
         }
 
+        $path = (string) wp_parse_url($redirect, PHP_URL_PATH);
+        $own = self::tidied((string) wp_parse_url($requested, PHP_URL_PATH));
+
+        // The request's own path, tidied up – most redirects tidy up its query alone –: what it names, it named.
+        if (self::tidied($path) === $own) {
+            return $redirect;
+        }
+
         // A file only where the media library has one: uploads on a host of their own may have no
         // path, which every address begins with.
-        $path = (string) wp_parse_url($redirect, PHP_URL_PATH);
         $uploads = wp_get_upload_dir()['baseurl'];
         $files = untrailingslashit((string) wp_parse_url($uploads, PHP_URL_PATH)).'/';
         $file = str_starts_with($path, $files) ? attachment_url_to_postid($uploads.'/'.substr($path, strlen($files))) : 0;
@@ -980,9 +988,39 @@ final class Designs
             return self::unknown($file) ? false : $redirect;
         }
 
-        $id = self::pageAt($redirect);
+        $id = self::postAt($path);
 
-        return $id > 0 && self::unknown($id) && self::pageAt($requested) !== $id ? false : $redirect;
+        return $id > 0 && self::unknown($id) && self::postAt($own) !== $id ? false : $redirect;
+    }
+
+    /**
+     * The path of an address as WordPress tidies it up before it forwards there
+     * (redirect_canonical()): without non-breaking spaces, "/index.php" and
+     * punctuation at its end, without "/index.php/" where the permalinks do not
+     * need it, and with one slash where there are several. WordPress hands the
+     * request over with its octets in lower case (%2c), and adds the slash at
+     * the end or takes it away by the kind of page; so both go here.
+     */
+    private static function tidied(string $path): string
+    {
+        global $wp_rewrite;
+
+        // WordPress' own list, in its order (canonical.php); it reads only the octets in capitals.
+        $punctuation = implode('|', array_map(static fn (string $mark): string => preg_quote($mark, '#'), [
+            ' ', '%20', '!', '%21', '"', '%22', "'", '%27', '(', '%28', ')', '%29', ',', '%2C', '.', '%2E', ';', '%3B', '{', '%7B', '}', '%7D', '%E2%80%9C', '%E2%80%9D',
+        ]));
+        $index = preg_quote($wp_rewrite->index, '#');
+
+        $path = (string) preg_replace_callback('/%[0-9a-f]{2}/i', static fn (array $octet): string => strtolower($octet[0]), $path);
+        $path = (string) preg_replace('#(%c2%a0)+$#', '', $path);
+        $path = (string) preg_replace('#/'.$index.'/*$#', '/', $path);
+        $path = (string) preg_replace('#('.$punctuation.')+$#i', '', $path);
+
+        if (! $wp_rewrite->using_index_permalinks()) {
+            $path = str_replace('/'.$wp_rewrite->index.'/', '/', $path);
+        }
+
+        return untrailingslashit((string) preg_replace('#/+#', '/', $path));
     }
 
     /**
@@ -999,13 +1037,13 @@ final class Designs
     }
 
     /**
-     * The post the path of an address leads to, as WordPress' rules read it –
-     * on the shop's own host, whatever host the address names: WordPress keeps
-     * the visitor's in a redirect.
+     * The post – a design, a picture, a page … – a path leads to, as
+     * WordPress' rules read it: on the shop's own host, whatever host the
+     * address names, as WordPress keeps the visitor's in a redirect.
      */
-    private static function pageAt(string $url): int
+    private static function postAt(string $path): int
     {
-        return url_to_postid((string) preg_replace('#^([a-z][a-z0-9+.-]*://[^/]*).*$#i', '$1', home_url()).wp_parse_url($url, PHP_URL_PATH));
+        return url_to_postid((string) preg_replace('#^([a-z][a-z0-9+.-]*://[^/]*).*$#i', '$1', home_url()).$path);
     }
 
     /**
