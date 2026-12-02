@@ -61,6 +61,23 @@ async function answer(request, method, path) {
     return { status: response.status(), allow: response.headers().allow ?? null, body: await response.text() };
 }
 
+/**
+ * What the shop's pages answer to a request: its status, every header but the
+ * date, and the body. What the request named itself – a number, a name – may
+ * come back in a header, where WordPress forwards to the address asked for,
+ * tidied up; it does so for one that does not exist as well. There it is put
+ * in its place, so that the answers to two requests compare.
+ *
+ * @param {string[]} own  what the request named, as it comes back: "=<number>" or a name
+ */
+async function visit(request, method, path, own, form = undefined) {
+    const response = await request.fetch(path, { method, form, maxRedirects: 0 });
+    const { date, ...headers } = response.headers();
+    const echoed = (value) => own.reduce((text, named) => text.replaceAll(named, '<asked>'), value);
+
+    return { status: response.status(), headers: Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, echoed(value)])), body: await response.text() };
+}
+
 // The areas of the shop in the order of the navigation (stiqon_area_definitions() in the theme).
 const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Broschüren', 'Plakate', 'Kalender', 'Werbetechnik', 'Verpackungen', 'Textilien', 'Werbeartikel'];
 
@@ -1240,6 +1257,57 @@ test.describe('designs the shop does not show', () => {
             expect(await (await request.get(`/wp-json/wp/v2/STIQON_DESIGN/${id}`)).json()).toEqual({ code: 'rest_post_invalid_id', message: 'Die Beitrags-ID ist ungültig.', data: { status: 404 } });
             expect(await (await request.get(`/wp-json/wp/v2/stiqon_design_occasion?post=${id}`)).json()).toEqual({ code: 'rest_post_invalid_id', message: 'Die Beitrags-ID ist ungültig.', data: { status: 400 } });
         });
+
+        test(`the shop's pages answer about "${title}" as about a number or a name that does not exist`, async ({ request }) => {
+            const id = designId(name);
+            // Asked for by number, WordPress forwards to a post's address, tidies up the address of
+            // one that does not exist – a preview, a stray "&", /index.php –, and answers robots.txt
+            // and its sitemaps, which are never "not found", with the post in the query all the same.
+            const byNumber = (number) => [
+                ['GET', `/?p=${number}`],
+                ['GET', `/?p=${number}&preview=true`],
+                ['HEAD', `/?p=${number}&preview=true`],
+                ['GET', `/?&p=${number}`],
+                ['GET', `/index.php?p=${number}`],
+                ['GET', `/?page_id=${number}&preview=true`],
+                ['GET', `/?p=${number}&post_type=stiqon_design&preview=true`],
+                ['GET', `/?p=${number}&robots=1`],
+                ['GET', `/?p=${number}&sitemap=x`],
+                ['GET', `/?p=${number}&sitemap-stylesheet=x`],
+                ['GET', `/?p=${number}&embed=true`],
+            ];
+            const unknown = byNumber(missing);
+
+            for (const [index, [method, path]] of byNumber(id).entries()) {
+                expect(await visit(request, method, path, [`=${id}`]), `${method} ${path}`).toEqual(await visit(request, ...unknown[index], [`=${missing}`]));
+            }
+
+            // By its name, the address tidied up is the visitor's own, as for a name that does not exist.
+            const byName = (slug) => [
+                ['GET', `/design/${slug}/?preview=true`],
+                ['GET', `/design/${slug}/?&`],
+                ['GET', `/index.php/design/${slug}/`],
+                ['GET', `/design/${slug}/?robots=1`],
+                ['GET', `/design/${slug}/embed/?preview=true`],
+                ['GET', `/?stiqon_design=${slug}&preview=true`],
+            ];
+            const nameless = byName('beispiel-nichtda');
+
+            for (const [index, [method, path]] of byName(name).entries()) {
+                expect(await visit(request, method, path, [name]), `${method} ${path}`).toEqual(await visit(request, ...nameless[index], ['beispiel-nichtda']));
+            }
+
+            // An autosave of it, which WordPress forwards to the design from.
+            const autosave = cli('post', 'create', '--post_type=revision', `--post_parent=${id}`, '--post_status=inherit', `--post_name=${id}-autosave-v1`, `--post_title=${title}`, '--porcelain');
+
+            try {
+                for (const suffix of ['', '&preview=true', '&robots=1', '&sitemap=x']) {
+                    expect(await visit(request, 'GET', `/?p=${autosave}${suffix}`, [`=${autosave}`]), `autosave${suffix}`).toEqual(await visit(request, 'GET', `/?p=${missing}${suffix}`, [`=${missing}`]));
+                }
+            } finally {
+                cli('post', 'delete', autosave, '--force');
+            }
+        });
     }
 
     test('the picture under review is not in the media library', async ({ page, request, baseURL }) => {
@@ -1307,9 +1375,52 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('the shop\'s pages answer about the picture under review as about a number or a name that does not exist', async ({ request }) => {
+        const picture = cli('post', 'meta', 'get', designId('beispiel-herbstmarkt'), '_thumbnail_id');
+        const slug = cli('post', 'get', picture, '--field=post_name');
+        // Asked for by number, WordPress forwards to the file of a picture whose page is switched off –
+        // also for robots.txt and the sitemaps, which are never "not found".
+        const byNumber = (number) => [
+            ['GET', `/?attachment_id=${number}`],
+            ['GET', `/?attachment_id=${number}&preview=true`],
+            ['GET', `/?attachment_id=${number}&robots=1`],
+            ['HEAD', `/?attachment_id=${number}&robots=1`],
+            ['GET', `/?subpost_id=${number}&robots=1`],
+            ['GET', `/?sitemap=x&attachment_id=${number}`],
+            ['GET', `/?sitemap=index&attachment_id=${number}`],
+            ['GET', `/?sitemap-stylesheet=x&attachment_id=${number}`],
+            ['GET', `/?attachment_id=${number}&embed=true&robots=1`],
+            ['GET', `/design/beispiel-herbstmarkt/${slug}/?robots=1&attachment_id=${number}`],
+            ['GET', `/?p=${number}&preview=true`],
+            ['GET', `/?page_id=${number}&robots=1`],
+        ];
+        const unknown = byNumber(missing);
+
+        for (const [index, [method, path]] of byNumber(picture).entries()) {
+            const answered = await visit(request, method, path, [`=${picture}`]);
+
+            expect(answered, `${method} ${path}`).toEqual(await visit(request, ...unknown[index], [`=${missing}`]));
+            expect(answered.headers.location ?? '', `${method} ${path}`).not.toContain('/wp-content/uploads/');
+        }
+
+        // By its name: its page below the design's address, and by itself.
+        const byName = (design, name) => [
+            ['GET', `/design/${design}/${name}/?preview=true`],
+            ['GET', `/design/${design}/${name}/?robots=1`],
+            ['GET', `/design/${design}/${name}/?sitemap=x`],
+            ['GET', `/?attachment=${name}&preview=true`],
+            ['GET', `/?attachment=${name}&robots=1`],
+        ];
+        const nameless = byName('beispiel-nichtda', 'nichtda');
+
+        for (const [index, [method, path]] of byName('beispiel-herbstmarkt', slug).entries()) {
+            expect(await visit(request, method, path, ['beispiel-herbstmarkt', slug]), `${method} ${path}`).toEqual(await visit(request, ...nameless[index], ['beispiel-nichtda', 'nichtda']));
+        }
+    });
+
     test('a draft\'s preview chosen from the media library is kept back with it', async ({ page, request, baseURL }) => {
         // The library counts a picture no post was uploaded for as published, wherever it is used.
-        const picture = cli('eval', 'echo wp_insert_attachment(["post_title" => "Entwurfsvorschau", "post_name" => "entwurfsvorschau", "post_mime_type" => "image/png", "post_status" => "inherit"], false, 0);');
+        const picture = cli('eval', 'echo wp_insert_attachment(["post_title" => "Entwurfsvorschau", "post_name" => "entwurfsvorschau", "post_mime_type" => "image/png", "post_status" => "inherit"], "entwurfsvorschau.png", 0);');
         const draft = cli('post', 'create', '--post_type=stiqon_design', '--post_status=draft', '--post_title=Entwurf mit Vorschau', '--porcelain');
 
         try {
@@ -1322,6 +1433,21 @@ test.describe('designs the shop does not show', () => {
             expect(await answer(request, 'GET', `/wp-json/wp/v2/media/${picture}`)).toEqual(await answer(request, 'GET', `/wp-json/wp/v2/media/${missing}`));
             expect((await request.get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(new URL(`/?attachment_id=${picture}`, baseURL).href)}`)).status()).toBe(404);
             expect((await page.request.get(`/?attachment_id=${picture}`, { maxRedirects: 0 })).status()).toBe(404);
+
+            // Asked for by the name of a page – which WordPress also finds such a picture by, and
+            // forwards to its file from –, it is a name that does not exist; by number, a number.
+            const asked = (name, number) => [
+                ['GET', `/?pagename=${name}&preview=true`],
+                ['GET', `/?pagename=${name}&robots=1`],
+                ['GET', `/${name}/?preview=true`],
+                ['GET', `/${name}/?robots=1`],
+                ['GET', `/?attachment_id=${number}&robots=1`],
+            ];
+            const unknown = asked('nichtda', missing);
+
+            for (const [index, [method, path]] of asked('entwurfsvorschau', picture).entries()) {
+                expect(await visit(request, method, path, ['entwurfsvorschau', `=${picture}`]), `${method} ${path}`).toEqual(await visit(request, ...unknown[index], ['nichtda', `=${missing}`]));
+            }
 
             // The draft itself: unknown, not "forbidden".
             expect(await answer(request, 'GET', `/wp-json/wp/v2/stiqon_design/${draft}`)).toEqual(await answer(request, 'GET', `/wp-json/wp/v2/stiqon_design/${missing}`));

@@ -242,6 +242,19 @@ if ($unreleased !== null) {
         $expect(apply_filters('old_slug_redirect_post_id', $unreleased->ID) === $unreleased->ID, 'Staff are not forwarded from the old address of a design that waits for its release.');
         wp_set_current_user(0);
     }
+
+    // Asked for by number on the shop's pages – the design, its picture –, it is asked for as a number
+    // that does not exist (Designs::byNumber()). Staff, who may edit it, are answered as always.
+    $asked = static fn (): array => apply_filters('request', ['p' => (string) $unreleased->ID, 'attachment_id' => (string) $waiting, 'page_id' => (string) Designs::shownIds()[0]]);
+    $vars = $asked();
+
+    $expect(get_post((int) $vars['p']) === null && get_post((int) $vars['attachment_id']) === null && $vars['page_id'] === (string) Designs::shownIds()[0], 'The shop\'s pages look for a design that is not shown, or its picture, by number: '.wp_json_encode($vars).'.');
+
+    if ($administrator instanceof WP_User) {
+        wp_set_current_user($administrator->ID);
+        $expect($asked()['p'] === (string) $unreleased->ID && $asked()['attachment_id'] === (string) $waiting, 'Staff no longer find a design that waits for its release by number.');
+        wp_set_current_user(0);
+    }
 }
 
 // A design leads only to an area whose page is published, as the navigation does: with the

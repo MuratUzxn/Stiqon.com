@@ -76,12 +76,18 @@ final class Designs
     private const NONCE = 'stiqon_design_provenance';
 
     /**
-     * A number no post and no term has: what WordPress' interface is asked
-     * about instead of one the visitor must not learn of (restUnknown()). Not
+     * A number no post and no term has: what WordPress is asked about instead
+     * of one the visitor must not learn of (byNumber(), restUnknown()). Not
      * 0, which WordPress takes for "none" in places – a list of terms with
      * ?post=0 is the whole list.
      */
     private const NOWHERE = PHP_INT_MAX;
+
+    /**
+     * The query variables in which a request names a post by its number – also
+     * where the permalinks hold numbers, which WordPress reads into them.
+     */
+    private const NUMBERS = ['p', 'page_id', 'attachment_id', 'subpost_id'];
 
     /** @var list<int>|null */
     private static ?array $shownIds = null;
@@ -100,8 +106,9 @@ final class Designs
         add_action('edited_'.self::MEDIUM, [self::class, 'forgetMedia']);
         add_action('init', [self::class, 'learnAddresses'], 99);
         add_action('after_setup_theme', [self::class, 'imageSize']);
+        add_filter('request', [self::class, 'byNumber']);
         add_filter('the_posts', [self::class, 'onlyShown'], 10, 2);
-        add_filter('redirect_canonical', [self::class, 'noWayToHidden']);
+        add_filter('redirect_canonical', [self::class, 'noWayToHidden'], 10, 2);
         add_filter('old_slug_redirect_post_id', [self::class, 'noOldAddress']);
         add_action('pre_get_posts', [self::class, 'listed']);
         add_action('save_post_'.self::TYPE, [self::class, 'forgetShown']);
@@ -481,11 +488,17 @@ final class Designs
 
     /**
      * Whether the visitor must not learn of a post by its number: a design the
-     * shop does not show, or a picture of one – unless they may edit it.
+     * shop does not show, or a picture of one – unless they may edit it. An
+     * autosave counts as its design: WordPress forwards from its number to
+     * the design's address, and takes comments for one.
      */
     private static function unknown(int $id): bool
     {
         $post = $id > 0 ? get_post($id) : null;
+
+        if ($post instanceof WP_Post && $post->post_type === 'revision') {
+            $post = $post->post_parent > 0 ? get_post($post->post_parent) : null;
+        }
 
         return $post instanceof WP_Post && self::isHidden($post) && ! current_user_can('edit_post', $post->ID);
     }
@@ -769,12 +782,63 @@ final class Designs
     }
 
     /**
+     * A post asked for by its number is more to WordPress than a page: it
+     * forwards to the post's address, or to the file of a picture whose page
+     * is switched off – also where the request is for robots.txt or a sitemap,
+     * which are never "not found" –, and it tidies up the address of a number
+     * that does not exist (?preview=true, a stray "&", /index.php). A design
+     * that is not shown, or a picture or an autosave of one, asked for by its
+     * number is asked for as the number that does not exist (NOWHERE):
+     * WordPress answers as for one in every detail, by itself. Whoever may
+     * edit it is answered as always.
+     *
+     * @param  mixed  $vars  the request's query variables
+     * @return mixed
+     */
+    public static function byNumber(mixed $vars): mixed
+    {
+        if (! is_array($vars) || is_admin() || ! empty($vars['rest_route'])) {
+            return $vars;
+        }
+
+        foreach (self::NUMBERS as $key) {
+            if (isset($vars[$key]) && self::unknown(self::number($key, $vars[$key]))) {
+                // A string, as WordPress hands every query variable over.
+                $vars[$key] = (string) self::NOWHERE;
+            }
+        }
+
+        return $vars;
+    }
+
+    /**
+     * A post's number as WordPress reads it from a query variable
+     * (WP_Query::parse_query()): ?p= as it is, where a negative one names
+     * none, the others without their sign.
+     */
+    private static function number(string $key, mixed $value): int
+    {
+        if (! is_scalar($value)) {
+            return 0;
+        }
+
+        return $key === 'p' ? (int) $value : absint($value);
+    }
+
+    /**
      * A design that is not shown has no address – in no form WordPress has for
      * one: its page, ?p=<id>, its embed (/embed/), a feed, the page of its
      * picture. They all come from the request's main query, so it is taken out
      * of the results there. With nothing left, WordPress answers "not found"
-     * by itself, before anything else – a redirect to the design's address
-     * included.
+     * by itself. Asked for by its number, it is not even looked for
+     * (byNumber()); where WordPress would forward, noWayToHidden() decides.
+     *
+     * The query names such a post in two more places, which go as well where
+     * the visitor must not learn of it: asked for a page by its path
+     * (/<name>/, ?pagename=…), WordPress looks it up before the query – and
+     * may find a picture of the media library instead –, names it in the
+     * headers of robots.txt or a sitemap (shortlink, interface), and keeps the
+     * number it found it by, to forward to its file.
      *
      * @param  array<int, mixed>  $posts
      * @return array<int, mixed>
@@ -785,21 +849,97 @@ final class Designs
             return $posts;
         }
 
-        return array_values(array_filter($posts, static fn (mixed $post): bool => ! ($post instanceof WP_Post && self::isHidden($post, $query))));
+        $shown = [];
+        $gone = [];
+
+        foreach ($posts as $post) {
+            if ($post instanceof WP_Post && self::isHidden($post, $query)) {
+                $gone[] = $post->ID;
+            } else {
+                $shown[] = $post;
+            }
+        }
+
+        $named = $query->queried_object ?? null;
+
+        if ($named instanceof WP_Post && self::isHidden($named, $query)) {
+            $gone[] = $named->ID;
+        }
+
+        foreach (array_filter(array_unique($gone), static fn (int $id): bool => self::unknown($id)) as $id) {
+            foreach (self::NUMBERS as $key) {
+                if ((int) $query->get($key) === $id) {
+                    $query->set($key, self::NOWHERE);
+                }
+            }
+
+            if ($named instanceof WP_Post && $named->ID === $id) {
+                $query->queried_object = null;
+                $query->queried_object_id = null;
+            }
+        }
+
+        return $shown;
     }
 
     /**
-     * WordPress guesses where an address that leads nowhere was meant to go –
-     * ?p=<id> to a post's address, a misspelt name to a similar one. Such a
-     * guess must not name a design that is not shown.
+     * Where WordPress forwards a request (redirect_canonical()): to the address
+     * of a post asked for by number or by an address that leads nowhere, to the
+     * file of a picture whose page is switched off, or to the request's own
+     * address, tidied up. A design that is not shown, or a picture of one, is
+     * named there only as the request named it – by a number it gave, which
+     * WordPress echoes for one that does not exist as well, or by its own path,
+     * which WordPress tidies up for one that does not exist as well. Any other
+     * way to it is none: to its address, or to the file of the picture.
      */
-    public static function noWayToHidden(mixed $redirect): mixed
+    public static function noWayToHidden(mixed $redirect, mixed $requested = null): mixed
     {
-        if (! is_string($redirect) || $redirect === '' || ! is_404()) {
+        if (! is_string($redirect) || $redirect === '') {
             return $redirect;
         }
 
-        return self::unknown(url_to_postid($redirect)) ? false : $redirect;
+        $requested = is_string($requested) ? $requested : '';
+
+        foreach (array_diff(self::numbers($redirect), self::numbers($requested)) as $id) {
+            if (self::unknown($id)) {
+                return false;
+            }
+        }
+
+        $path = (string) wp_parse_url($redirect, PHP_URL_PATH);
+        $uploads = wp_get_upload_dir()['baseurl'];
+        $files = untrailingslashit((string) wp_parse_url($uploads, PHP_URL_PATH)).'/';
+
+        if (str_starts_with($path, $files)) {
+            return self::unknown(attachment_url_to_postid($uploads.'/'.substr($path, strlen($files)))) ? false : $redirect;
+        }
+
+        $id = self::pageAt($redirect);
+
+        return $id > 0 && self::unknown($id) && self::pageAt($requested) !== $id ? false : $redirect;
+    }
+
+    /**
+     * The numbers of posts the query of an address names, read as WordPress
+     * reads them.
+     *
+     * @return list<int>
+     */
+    private static function numbers(string $url): array
+    {
+        parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
+
+        return array_values(array_filter(array_map(static fn (string $key): int => self::number($key, $query[$key] ?? null), self::NUMBERS)));
+    }
+
+    /**
+     * The post the path of an address leads to, as WordPress' rules read it –
+     * on the shop's own host, whatever host the address names: WordPress keeps
+     * the visitor's in a redirect.
+     */
+    private static function pageAt(string $url): int
+    {
+        return url_to_postid((string) preg_replace('#^([a-z][a-z0-9+.-]*://[^/]*).*$#i', '$1', home_url()).wp_parse_url($url, PHP_URL_PATH));
     }
 
     /**
