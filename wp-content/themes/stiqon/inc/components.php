@@ -92,7 +92,7 @@ function stiqon_icon(string $name, string $class = '', array $attributes = []): 
  * A pill button, or a link that looks like one when "href" is given.
  *
  * @param  string  $content  inner markup: escaped text, optionally with an icon
- * @param  array{variant?: string, size?: string, href?: ?string, type?: string, class?: string, attributes?: array<string, string|int|bool|null>}  $options  variant: primary, secondary, quiet, on-night, on-night-secondary; size: md (44 px) or sm (36 px)
+ * @param  array{variant?: string, size?: string, href?: ?string, type?: string, class?: string, attributes?: array<string, string|int|bool|null>}  $options  variant: primary, strong, secondary, quiet, on-night, on-night-secondary; size: md (44 px) or sm (36 px)
  */
 function stiqon_button(string $content, array $options = []): string
 {
@@ -107,9 +107,12 @@ function stiqon_button(string $content, array $options = []): string
         'md' => 'h-11 px-4 text-base',
     ];
 
-    // "secondary" is a translucent grey, so it reads as a button on white and on grey surfaces alike.
+    // "primary" is the one button a page is about: yellow, with dark lettering. "strong" stands in
+    // for it where the ground is yellow itself. "secondary" is a translucent grey, so it reads as a
+    // button on paper and on every tint alike.
     $variants = [
-        'primary' => 'bg-ink text-paper hover:bg-ink-soft',
+        'primary' => 'bg-sun text-ink hover:bg-sun-deep',
+        'strong' => 'bg-ink text-paper hover:bg-ink-soft',
         'secondary' => 'bg-ink/8 text-ink hover:bg-ink/14',
         'quiet' => 'text-ink hover:bg-ink/8',
         'on-night' => 'bg-paper text-ink hover:bg-mist-deep',
@@ -199,7 +202,8 @@ function stiqon_product_card(array $card, bool $hidden = false): string
         'data-summary' => $card['summary'] ?? '',
         'hidden' => $hidden,
     ]).'>'
-        .stiqon_stage($view, 'mist', 'transition-colors duration-200 ease-soft group-hover:bg-mist-deep')
+        // The card lies on the tint of the product's area; under the pointer it darkens a little as a whole.
+        .stiqon_stage($view, stiqon_product_tint($card['product']), 'transition duration-200 ease-soft group-hover:brightness-[0.97]')
         .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($card['title']).'</a></h3>'
         .($details !== [] ? '<p class="text-label text-muted">'.implode(' · ', $details).'</p>' : '')

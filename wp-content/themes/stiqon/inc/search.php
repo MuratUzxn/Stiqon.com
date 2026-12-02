@@ -43,7 +43,7 @@ function stiqon_search_form(string $query = '', string $class = ''): string
         .'<input id="suchfeld" type="search" name="s" value="'.esc_attr($query).'" maxlength="'.STIQON_SEARCH_MAX_LENGTH.'"'
         .' placeholder="Visitenkarten, Plakate, Material …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"'
         .' class="h-14 w-full min-w-0 rounded-full bg-ink/8 pr-16 pl-14 text-lg font-medium placeholder:font-normal placeholder:text-muted">'
-        .'<button type="submit" aria-label="Suchen" class="absolute right-1.5 inline-flex size-11 items-center justify-center rounded-full bg-ink text-paper transition-colors duration-200 ease-soft hover:bg-ink-soft">'
+        .'<button type="submit" aria-label="Suchen" class="absolute right-1.5 inline-flex size-11 items-center justify-center rounded-full bg-sun text-ink transition-colors duration-200 ease-soft hover:bg-sun-deep">'
         .stiqon_icon('arrow-right').'</button>'
         .'</form>';
 }

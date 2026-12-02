@@ -8,6 +8,8 @@
 
 defined('ABSPATH') || exit;
 
+// The card opens on the tint it lay on in the gallery: the one of this area.
+$tint = stiqon_tint_class(stiqon_area_tint(stiqon_current_area()['slug'] ?? null));
 $arrow = 'text-action inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink/8 text-ink transition-colors duration-200 ease-soft hover:bg-ink/14 aria-disabled:pointer-events-none aria-disabled:opacity-40';
 ?>
 <dialog
@@ -17,7 +19,7 @@ $arrow = 'text-action inline-flex size-11 shrink-0 items-center justify-center r
     x-on:keydown.arrow-left.prevent="previous" x-on:keydown.arrow-right.prevent="next"
 >
     <div class="grid gap-6 p-4 sm:p-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-10 md:p-8">
-        <div class="relative flex aspect-square items-center justify-center overflow-hidden rounded-card bg-mist p-[9%]" x-ref="stage"></div>
+        <div class="<?php echo esc_attr('relative flex aspect-square items-center justify-center overflow-hidden rounded-card p-[9%] '.$tint); ?>" x-ref="stage"></div>
 
         <div class="flex flex-col md:py-2">
             <div class="flex items-start justify-between gap-4">
@@ -34,7 +36,7 @@ $arrow = 'text-action inline-flex size-11 shrink-0 items-center justify-center r
             <p class="mt-5 text-muted" x-text="summary"></p>
 
             <div class="mt-8 flex flex-wrap items-center gap-2">
-                <a x-bind:href="url" class="text-action inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ink px-4 text-paper transition-colors duration-200 ease-soft hover:bg-ink-soft">
+                <a x-bind:href="url" class="text-action inline-flex h-11 items-center justify-center gap-2 rounded-full bg-sun px-4 text-ink transition-colors duration-200 ease-soft hover:bg-sun-deep">
                     Produkt ansehen <?php echo stiqon_icon('arrow-right'); ?>
                 </a>
                 <?php echo stiqon_motif_button('Eigenes Motiv', ['variant' => 'secondary']); ?>

@@ -45,7 +45,7 @@ $with_vat = wc_tax_enabled() && get_option('woocommerce_tax_display_shop') === '
     ?>
 
     <?php // Across the column, like the buttons that lead on from the cart and the checkout: the one thing this side of the page is for. ?>
-    <button type="submit" class="single_add_to_cart_button button alt text-action inline-flex h-12 grow items-center justify-center rounded-full bg-ink px-6 text-paper transition-colors duration-200 ease-soft hover:bg-ink-soft"><?php echo esc_html($product->single_add_to_cart_text()); ?></button>
+    <button type="submit" class="single_add_to_cart_button button alt text-action inline-flex h-12 grow items-center justify-center rounded-full bg-sun px-6 text-ink transition-colors duration-200 ease-soft hover:bg-sun-deep"><?php echo esc_html($product->single_add_to_cart_text()); ?></button>
 
     <?php do_action('woocommerce_after_add_to_cart_button'); ?>
 

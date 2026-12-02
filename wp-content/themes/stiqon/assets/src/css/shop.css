@@ -45,8 +45,8 @@
 .woocommerce .woocommerce-Button,
 .woocommerce form.edit-account button[type='submit'],
 .woocommerce button[name='save_address'] {
-    background-color: var(--color-ink);
-    color: var(--color-paper);
+    background-color: var(--color-sun);
+    color: var(--color-ink);
 }
 
 .woocommerce .button.alt:hover,
@@ -58,7 +58,7 @@
 .woocommerce .woocommerce-Button:hover,
 .woocommerce form.edit-account button[type='submit']:hover,
 .woocommerce button[name='save_address']:hover {
-    background-color: var(--color-ink-soft);
+    background-color: var(--color-sun-deep);
 }
 
 .woocommerce :where(.button, button[type='submit']):disabled,

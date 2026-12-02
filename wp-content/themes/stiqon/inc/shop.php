@@ -356,7 +356,8 @@ function stiqon_product_stage(): void
     $shown = in_array($chosen, $values, true) ? $chosen : $values[0];
 
     echo '<div class="lg:sticky lg:top-8">';
-    echo '<div class="relative aspect-square overflow-hidden rounded-tile bg-mist" data-product-stage'.stiqon_attributes(['data-option' => $views['key']]).'>';
+    // On the tint of the product's area, like its cards in the gallery it was opened from.
+    echo '<div class="relative aspect-square overflow-hidden rounded-tile '.esc_attr(stiqon_tint_class(stiqon_product_tint($product))).'" data-product-stage'.stiqon_attributes(['data-option' => $views['key']]).'>';
 
     foreach ($views['views'] as $view) {
         echo '<div class="absolute inset-0 flex items-center justify-center p-[9%]"'.stiqon_attributes(['data-view' => $view['value'], 'hidden' => $view['value'] !== $shown]).'>'
