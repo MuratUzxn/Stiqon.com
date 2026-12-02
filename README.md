@@ -482,6 +482,55 @@ alle seine Varianten; eine Variante erscheint, wenn nach ihr gefragt ist („kra
 - Solange WooCommerce den Shop als „Demnächst verfügbar“ ankündigt, findet die Suche für Besucher
   nichts; wer den Shop verwaltet, sucht normal.
 
+## Cockpit
+
+Das KROQUS Cockpit, das Dashboard des Inhabers, prüft den Shop jede Minute von außen über die
+REST-Schnittstelle von WordPress. Seine Zahlen liest es alle fünf Minuten aus einem Bericht des
+Plugins (`src/Cockpit` im Plugin):
+
+```
+GET /wp-json/stiqon/v1/cockpit
+Authorization: Bearer <Token>
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| `orders.last24Hours`, `orders.last30Days` | Bestellungen der letzten 24 Stunden und der letzten 30 Tage |
+| `orders.processing`, `orders.onHold` | Bestellungen „In Bearbeitung“ (bezahlt, nicht abgeschlossen) und „In Wartestellung“ (warten auf das Geld) |
+| `revenue.last30Days` | Umsatz der letzten 30 Tage: Bestellsummen mit Mehrwertsteuer und Versand, abzüglich Erstattungen |
+| `customers.accounts`, `customers.new30Days` | Kundenkonten, und wie viele davon in den letzten 30 Tagen eröffnet wurden |
+| `carts.active` | Warenkörbe mit Artikeln, deren Sitzung noch läuft (bei Gästen zwei Tage, bei Kundenkonten sieben) |
+| `days` | je Tag der letzten 30 Tage: Bestellungen und Umsatz |
+| `timezone`, `currency`, `generatedAt` | Zeitzone, nach der die Tage zählen, Währung und Zeitpunkt des Berichts |
+
+- **Nur Zahlen:** Der Bericht enthält keine Namen, Adressen oder E-Mail-Adressen und keine
+  einzelne Bestellung. Zwischenspeichern darf ihn niemand (`Cache-Control: no-store`).
+- **Token:** Der Bericht öffnet sich nur mit dem Token aus `STIQON_COCKPIT_TOKEN`, einer Konstante
+  in der `wp-config.php` (`define('STIQON_COCKPIT_TOKEN', '…');`) oder einer Umgebungsvariable des
+  Servers. Es braucht mindestens 32 Zeichen; `openssl rand -hex 32` erzeugt ein passendes. Das
+  Cockpit hat denselben Wert unter demselben Namen und schickt ihn nur über HTTPS. Ohne Token im
+  Shop antwortet die Adresse mit 503 (`stiqon_cockpit_off`), auf ein fehlendes oder falsches mit
+  401 (`stiqon_cockpit_token`). Zum Wechseln den neuen Wert an beiden Stellen eintragen.
+- **Was als Bestellung zählt,** folgt WooCommerces eigenen Berichten (Analytics) in der
+  Grundeinstellung: alle Bestellungen außer „Zahlung ausstehend“, „Fehlgeschlagen“ und
+  „Storniert“, Entwürfe nie. Eine Erstattung mindert den Umsatz des Tages, an dem sie gebucht
+  wurde. Wird eine Bestellung später storniert, fällt sie aus ihrem Tag wieder heraus.
+- **Tage** zählen nach der Zeitzone des Shops (Einstellungen › Allgemein). Dort sollte „Berlin“
+  stehen; eine andere Zeitzone merkt das Cockpit an. Die lokalen Installationen aus
+  `tools/dev/setup-wordpress.sh` stehen auf UTC.
+- **Wo die Bestellungen liegen:** WooCommerce speichert sie in eigenen Tabellen (HPOS) oder, wie
+  früher, als Beiträge. Ein neuer Shop bekommt die Tabellen, wenn zum ersten Mal jemand die
+  Verwaltung öffnet, sofern es dann noch keine Bestellung gibt und kein Plugin dagegen spricht
+  (`woocommerce_newly_installed`). Eine nur über WP-CLI eingerichtete Installation speichert bis
+  dahin als Beiträge; die CI öffnet die Verwaltung in den Browser-Tests. Der Bericht liest beides.
+- **Ohne WooCommerce** antwortet die Adresse mit 503 (`stiqon_cockpit_woocommerce`). Lehnt die
+  Datenbank eine Abfrage ab, kommt 500 (`stiqon_cockpit_query`) statt Nullen; was die Datenbank
+  meldet, steht im Fehlerprotokoll des Shops.
+- **Geprüft** wird das in `tests/php/Cockpit` (Tage und Token) und in
+  `tests/integration/cockpit.php`: Die Prüfung legt Bestellungen in jedem Zustand, eine
+  Erstattung, ein Kundenkonto und Warenkörbe an, vergleicht den Bericht davor und danach und
+  räumt wieder auf.
+
 ## Druckanbieter
 
 Unter **Produkte → Druckanbieter** stehen die Produktfamilien von elf Lieferanten mit Links
