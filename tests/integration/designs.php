@@ -237,6 +237,63 @@ if (is_wp_error($contributor)) {
     }
 }
 
+// Nor do the routes that name such a design, or its picture, as the post of something else: the list of
+// its comments – also further pages, whose addresses repeat the visitor's own number –, a comment written
+// for it, and the terms of any taxonomy asked for it. WordPress would answer that the post may not be
+// read, so that it exists; it answers as for one that does not exist, to visitors and customers alike.
+$login = 'pruefung-kunde-'.strtolower(wp_generate_password(8, false, false));
+$customer = wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(24, false, false), 'user_email' => $login.'@example.com', 'role' => 'customer']);
+$about = static fn (int $id): array => [
+    ['GET', '/wp/v2/comments', ['post' => (string) $id]],
+    ['GET', '/wp/v2/comments', ['post' => (string) $id, 'page' => '2']],
+    ['GET', '/wp/v2/comments', ['post' => $id.',999999998', 'page' => '3', 'per_page' => '1']],
+    ['POST', '/wp/v2/comments', ['post' => $id, 'content' => 'Prüfung']],
+    ['GET', '/wp/v2/categories', ['post' => (string) $id]],
+    ['GET', '/wp/v2/tags', ['post' => (string) $id]],
+    ['GET', '/wp/v2/product_cat', ['post' => (string) $id]],
+];
+$ask = static function (string $method, string $route, array $arguments, int $own): array {
+    $request = new WP_REST_Request($method, $route);
+    $method === 'GET' ? $request->set_query_params($arguments) : $request->set_body_params($arguments);
+    $response = rest_do_request($request);
+
+    // The number asked for comes back in the addresses of further pages, as one that does not exist does.
+    return [$response->get_status(), $response->get_data(), preg_replace('/='.$own.'(?![0-9])/', '=<asked>', (string) wp_json_encode($response->get_headers()))];
+};
+// Not that a comment could come of it: none is written while this runs.
+$unwritten = static fn (): WP_Error => new WP_Error('pruefung', 'Die Prüfung schreibt keine Kommentare.');
+
+if (is_wp_error($customer)) {
+    $problems[] = 'Could not create a customer: '.$customer->get_error_message();
+} else {
+    add_filter('rest_pre_insert_comment', $unwritten);
+
+    try {
+        foreach (array_filter([$unreleased, $imageless]) as $post) {
+            foreach (array_filter([$post->ID, (int) get_post_thumbnail_id($post)]) as $id) {
+                foreach (['a visitor' => 0, 'a customer' => $customer] as $who => $user) {
+                    wp_set_current_user($user);
+
+                    foreach ($about($id) as $index => [$method, $route, $arguments]) {
+                        $told = $ask($method, $route, $arguments, $id);
+                        $none = $ask($method, $route, $about(999999999)[$index][2], 999999999);
+
+                        $expect($told === $none, "{$method} {$route} tells {$who} that {$id} (\"{$post->post_title}\") exists: ".wp_json_encode($told).' against '.wp_json_encode($none).'.');
+                    }
+                }
+            }
+        }
+
+        // A shown design is a post like any other there: its comments may be read, and are closed.
+        wp_set_current_user($customer);
+        $expect($ask('POST', '/wp/v2/comments', ['post' => Designs::shownIds()[0], 'content' => 'Prüfung'], 0)[1]['code'] === 'rest_comment_closed', 'A customer is no longer told that a shown design takes no comments.');
+    } finally {
+        remove_filter('rest_pre_insert_comment', $unwritten);
+        wp_set_current_user(0);
+        wp_delete_user($customer);
+    }
+}
+
 // WordPress forwards from the old address of a renamed post, and embeds the post an address
 // names – neither names what the shop does not show. Staff, who may edit it, are still forwarded.
 if ($unreleased !== null) {

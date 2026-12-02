@@ -51,14 +51,53 @@ function release(id) {
 const missing = 999999999;
 
 /**
- * What WordPress' interface answers to a request: its status, the methods it
- * says the address allows, and the body – all that could tell one number
- * from another.
+ * What WordPress' interface answers to a request: its status, every header but
+ * the date – the methods it says the address allows, the totals of a list,
+ * the addresses of its further pages – and the body: all that could tell one
+ * number from another. Where the interface repeats the request – in the
+ * addresses of a list's further pages ("Link"), also inside an envelope
+ * (?_envelope) –, the number the request named comes back, as it does for a
+ * number that does not exist; there it is put in its place.
+ *
+ * @param {string|number|undefined} number  the number the request named
  */
-async function answer(request, method, path) {
+async function answer(request, method, path, number = undefined) {
     const response = await request.fetch(path, { method, maxRedirects: 0 });
+    const { date, ...headers } = response.headers();
+    const echoed = (value) => (number === undefined ? value : value.replace(new RegExp(`=${number}(?![0-9])`, 'g'), '=<asked>'));
 
-    return { status: response.status(), allow: response.headers().allow ?? null, body: await response.text() };
+    return { status: response.status(), headers: Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, echoed(value)])), body: echoed(await response.text()) };
+}
+
+/**
+ * A post's comments in WordPress' interface: the list – on further pages, too,
+ * and in an envelope, where it repeats the request –, among other numbers, and
+ * a new comment.
+ */
+const comments = (number) => [
+    ['GET', `/wp-json/wp/v2/comments?post=${number}`],
+    ['GET', `/wp-json/wp/v2/comments?post=${number}&page=2`],
+    ['GET', `/wp-json/wp/v2/comments?post=${number}&page=3`],
+    ['GET', `/wp-json/wp/v2/comments?post=${number}&per_page=1`],
+    ['GET', `/wp-json/wp/v2/comments?post=${number}&_envelope=1`],
+    ['GET', `/wp-json/wp/v2/comments?post=${number}&page=2&_envelope=1`],
+    ['GET', `/wp-json/wp/v2/comments?post[]=${number}&post[]=${missing - 1}&page=2`],
+    ['GET', `/?rest_route=/wp/v2/comments&post=${number}&page=2`],
+    ['HEAD', `/wp-json/wp/v2/comments?post=${number}&page=2`],
+    ['OPTIONS', `/wp-json/wp/v2/comments?post=${number}`],
+    ['POST', `/wp-json/wp/v2/comments?post=${number}`],
+];
+
+/** Every list of terms in WordPress' interface – of every taxonomy it has –, asked for the terms of a post. */
+async function termsOf(request, number) {
+    const taxonomies = Object.values(await (await request.get('/wp-json/wp/v2/taxonomies')).json());
+
+    return [
+        ...taxonomies.map(({ rest_namespace: space, rest_base: base }) => ['GET', `/wp-json/${space}/${base}?post=${number}`]),
+        ['HEAD', `/wp-json/wp/v2/categories?post=${number}`],
+        ['OPTIONS', `/wp-json/wp/v2/categories?post=${number}`],
+        ['GET', `/?rest_route=/wp/v2/Tags&post=${number}`],
+    ];
 }
 
 /**
@@ -1233,8 +1272,9 @@ test.describe('designs the shop does not show', () => {
 
         test(`WordPress' interface answers about "${title}" as about a number that does not exist`, async ({ request }) => {
             const id = designId(name);
-            // By any method, however the route is spelt, below it, and as the post whose terms are asked for.
-            const asked = (number) => [
+            // By any method, however the route is spelt, below it, and as the post whose terms or comments
+            // are asked for – of any taxonomy –, or that a new comment is written for.
+            const asked = async (number) => [
                 ['GET', `/wp-json/wp/v2/stiqon_design/${number}`],
                 ['GET', `/wp-json/wp/v2/STIQON_DESIGN/${number}`],
                 ['GET', `/?rest_route=/wp/v2/Stiqon_Design/${number}`],
@@ -1246,11 +1286,13 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/wp-json/wp/v2/stiqon_design/${number}/autosaves/1`],
                 ['GET', `/wp-json/wp/v2/stiqon_design_medium?post=${number}`],
                 ['GET', `/wp-json/wp/v2/stiqon_design_occasion?post=${number}`],
+                ...comments(number),
+                ...await termsOf(request, number),
             ];
-            const unknown = asked(missing);
+            const unknown = await asked(missing);
 
-            for (const [index, [method, path]] of asked(id).entries()) {
-                expect(await answer(request, method, path), `${method} ${path}`).toEqual(await answer(request, ...unknown[index]));
+            for (const [index, [method, path]] of (await asked(id)).entries()) {
+                expect(await answer(request, method, path, id), `${method} ${path}`).toEqual(await answer(request, ...unknown[index], missing));
             }
 
             // That answer is WordPress' own for a number that does not exist, in the site's language.
@@ -1332,8 +1374,9 @@ test.describe('designs the shop does not show', () => {
         expect(await included(`${picture},${released}`)).toEqual([released]);
 
         // Asked for by its number it is unknown, as a number no picture has: by any method, however
-        // the route is spelt, and where a query argument names it beside a released picture's address.
-        const asked = (number) => [
+        // the route is spelt, where a query argument names it beside a released picture's address,
+        // and as the post whose terms or comments are asked for.
+        const asked = async (number) => [
             ['GET', `/wp-json/wp/v2/media/${number}`],
             ['GET', `/wp-json/wp/v2/MEDIA/${number}`],
             ['GET', `/wp-json/WP/V2/Media/${number}`],
@@ -1344,11 +1387,15 @@ test.describe('designs the shop does not show', () => {
             ['POST', `/wp-json/wp/v2/media/${number}/post-process?action=create-image-subsizes`],
             ['OPTIONS', `/wp-json/wp/v2/media/${number}`],
             ['GET', `/wp-json/wp/v2/stiqon_design_medium?post=${number}`],
+            ['GET', `/wp-json/wp/v2/comments?post=${number}&page=2`],
+            ['GET', `/wp-json/wp/v2/comments?post=${number},${missing - 1}&_envelope=1&page=3`],
+            ['GET', `/wp-json/wp/v2/categories?post=${number}`],
+            ['GET', `/wp-json/wp/v2/product_cat?post=${number}`],
         ];
-        const unknown = asked(missing);
+        const unknown = await asked(missing);
 
-        for (const [index, [method, path]] of asked(picture).entries()) {
-            expect(await answer(request, method, path), `${method} ${path}`).toEqual(await answer(request, ...unknown[index]));
+        for (const [index, [method, path]] of (await asked(picture)).entries()) {
+            expect(await answer(request, method, path, picture), `${method} ${path}`).toEqual(await answer(request, ...unknown[index], missing));
         }
 
         expect((await (await request.get(`/wp-json/wp/v2/MEDIA/${picture}`)).json()).code).toBe('rest_post_invalid_id');
@@ -1478,8 +1525,20 @@ test.describe('designs the shop does not show', () => {
                 expect(await visit(request, method, path, ['entwurfsvorschau', `=${picture}`]), `${method} ${path}`).toEqual(await visit(request, ...unknown[index], ['nichtda', `=${missing}`]));
             }
 
-            // The draft itself: unknown, not "forbidden".
-            expect(await answer(request, 'GET', `/wp-json/wp/v2/stiqon_design/${draft}`)).toEqual(await answer(request, 'GET', `/wp-json/wp/v2/stiqon_design/${missing}`));
+            // The draft itself: unknown, not "forbidden" – also as the post whose comments or terms are
+            // asked for, which WordPress would not let a visitor read –, and so is its preview.
+            const about = (number) => [
+                ['GET', `/wp-json/wp/v2/stiqon_design/${number}`],
+                ['GET', `/wp-json/wp/v2/comments?post=${number}&page=2`],
+                ['GET', `/wp-json/wp/v2/categories?post=${number}`],
+                ['GET', `/wp-json/wp/v2/stiqon_design_medium?post=${number}`],
+            ];
+
+            for (const number of [draft, picture]) {
+                for (const [index, [method, path]] of about(number).entries()) {
+                    expect(await answer(request, method, path, number), `${method} ${path}`).toEqual(await answer(request, ...about(missing)[index], missing));
+                }
+            }
         } finally {
             cli('post', 'delete', draft, '--force');
             cli('post', 'delete', picture, '--force');

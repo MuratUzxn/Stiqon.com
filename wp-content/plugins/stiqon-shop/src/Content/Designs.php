@@ -3,10 +3,13 @@
 namespace Stiqon\Shop\Content;
 
 use Stiqon\Shop\Catalog\Areas;
+use WeakMap;
 use WP_Post;
 use WP_Query;
+use WP_REST_Comments_Controller;
 use WP_REST_Request;
 use WP_REST_Response;
+use WP_REST_Terms_Controller;
 use WP_Taxonomy;
 use WP_Term;
 
@@ -99,6 +102,15 @@ final class Designs
     /** @var list<array<string, list<string>>>|null */
     private static ?array $shownTerms = null;
 
+    /**
+     * What restUnknown() pointed a request of the interface elsewhere from, per
+     * request: argument => [the visitor's own value, the one WordPress was
+     * asked about instead]. Kept as long as the request is (restOwnWords()).
+     *
+     * @var WeakMap<WP_REST_Request, array<string, array{0: mixed, 1: mixed}>>|null
+     */
+    private static ?WeakMap $asked = null;
+
     public static function register(): void
     {
         add_action('init', [self::class, 'types']);
@@ -124,6 +136,7 @@ final class Designs
         add_filter('rest_request_before_callbacks', [self::class, 'restUnknown'], 10, 3);
         // After WordPress' own answer to OPTIONS (rest_handle_options_request(), priority 10).
         add_filter('rest_pre_dispatch', [self::class, 'restUnknownOptions'], 11, 3);
+        add_filter('rest_request_after_callbacks', [self::class, 'restOwnWords'], 10, 3);
 
         foreach (self::FILTERS as $taxonomy) {
             add_filter('rest_'.$taxonomy.'_query', [self::class, 'restTerms']);
@@ -1181,17 +1194,20 @@ final class Designs
      * by their number: a design that is not shown, a picture of one, and a
      * Werbemittel or Anlass no shown design carries. By any method, on the item
      * and on the addresses below it (a design's autosaves, the processing of a
-     * picture), and as the post whose terms ?post=… asks for. Unknown – not
-     * "forbidden", which would say that it exists: WordPress is asked about a
-     * number that does not exist instead, so the answer is its own for one
-     * that is not there in every detail – status, code, message in the site's
-     * language, and the methods it says the address allows ("Allow"). Whoever
-     * may edit the item is answered as always.
+     * picture); a design or a picture also as the post whose terms ?post=…
+     * asks for – of any taxonomy –, whose comments ?post=… lists, or that a
+     * new comment is written for. Unknown – not "forbidden", which would say
+     * that it exists: WordPress is asked about a number that does not exist
+     * instead, so the answer is its own for one that is not there in every
+     * detail – status, code, message in the site's language, and the methods it
+     * says the address allows ("Allow"). Whoever may edit the item is answered
+     * as always.
      *
      * Which item a request names is read from the route WordPress matched –
      * it matches them without regard to case: /wp/v2/MEDIA/<id> – and its
      * number as the controller reads it, where a query argument comes before
-     * the address: /wp/v2/media/<shown>?id=<hidden>.
+     * the address: /wp/v2/media/<shown>?id=<hidden>. A list of comments takes
+     * several posts (?post=1,2); each is asked about as it is.
      *
      * @param  mixed  $response  an error of the request's arguments, or null
      * @param  mixed  $handler  the matched route's handler
@@ -1205,12 +1221,55 @@ final class Designs
         }
 
         foreach (self::restNames($handler['callback'] ?? null, $request) as $argument => $what) {
-            $id = $request->get_param($argument);
+            $own = $request->get_param($argument);
+            $unknown = static fn (mixed $id): bool => is_numeric($id) && match ($what) {
+                'post' => self::unknown((int) $id),
+                default => self::unknownTerm((int) $id, $what),
+            };
+            $asked = is_array($own)
+                ? array_map(static fn (mixed $id): mixed => $unknown($id) ? self::NOWHERE : $id, $own)
+                : ($unknown($own) ? self::NOWHERE : $own);
 
-            if (is_numeric($id) && ($what === 'post' ? self::unknown((int) $id) : self::unknownTerm((int) $id, $what))) {
-                $request->set_param($argument, self::NOWHERE);
+            if ($asked !== $own) {
+                $request->set_param($argument, $asked);
+                self::$asked ??= new WeakMap();
+                self::$asked[$request] = [$argument => [$own, $asked]] + (self::$asked[$request] ?? []);
             }
         }
+
+        return $response;
+    }
+
+    /**
+     * WordPress repeats the request in its answer where a list goes on over
+     * more pages: the "Link" header leads to the pages before and after with
+     * the request's own arguments – for a number that does not exist as well
+     * (comments?post=<number>&page=2). Where restUnknown() asked about the
+     * number that does not exist instead, it would show there. So the
+     * visitor's own number goes back in, as WordPress repeats theirs for a
+     * number that does not exist; nothing else of the answer changes.
+     *
+     * @param  mixed  $response  the answer of the route
+     * @param  mixed  $handler
+     * @param  mixed  $request
+     * @return mixed
+     */
+    public static function restOwnWords($response, $handler, $request)
+    {
+        $asked = $request instanceof WP_REST_Request && self::$asked !== null ? (self::$asked[$request] ?? []) : [];
+        $links = $response instanceof WP_REST_Response ? ($response->get_headers()['Link'] ?? null) : null;
+
+        if ($asked === [] || ! is_string($links)) {
+            return $response;
+        }
+
+        foreach ($asked as $argument => [$own, $instead]) {
+            // Written as WordPress writes the request into an address (add_query_arg()), and only as a whole argument.
+            $written = static fn (mixed $value): string => build_query(urlencode_deep([$argument => $value]));
+            $links = (string) preg_replace_callback('/(?<=[?&])'.preg_quote($written($instead), '/').'(?=[&>])/', static fn (): string => $written($own), $links);
+        }
+
+        $response->header('Link', $links);
 
         return $response;
     }
@@ -1238,10 +1297,14 @@ final class Designs
 
     /**
      * What the arguments of a request name, on the routes of designs, of their
-     * autosaves, of pictures and of the two lists of terms – told by the
-     * controller WordPress made for each –: argument => "post" for a design or a
-     * picture, or the taxonomy of a term. The item is in the address ("id", and
-     * "parent" of an autosave); the lists of terms also take ?post=….
+     * autosaves, of pictures, of every list of terms and of comments – told by
+     * the controller WordPress made for each –: argument => "post" for a
+     * design or a picture, or the taxonomy of a term. The item is in the
+     * address ("id", and "parent" of an autosave). Every list of terms takes
+     * the post whose terms it lists (?post=…), and the two of the designs' own
+     * terms a term in the address. Comments name their post only so – in
+     * ?post=… of the list and in what a new one is sent with; their "id" is a
+     * comment's.
      *
      * @return array<string, string>
      */
@@ -1260,6 +1323,14 @@ final class Designs
             return array_fill_keys($address, 'post');
         }
 
+        if ($controller instanceof WP_REST_Comments_Controller) {
+            return ['post' => 'post'];
+        }
+
+        if (! $controller instanceof WP_REST_Terms_Controller) {
+            return [];
+        }
+
         foreach (self::FILTERS as $taxonomy) {
             $object = get_taxonomy($taxonomy);
 
@@ -1268,7 +1339,7 @@ final class Designs
             }
         }
 
-        return [];
+        return ['post' => 'post'];
     }
 
     /**
