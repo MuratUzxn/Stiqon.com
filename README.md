@@ -289,21 +289,61 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
 - **Wann ein Design erscheint:** Es ist veröffentlicht, hat ein Vorschaubild, und genau dieses Bild
   ist freigegeben. Die Freigabe gilt dem geprüften Bild (gespeichert wird dessen Nummer): Ein neues
   oder ausgetauschtes Vorschaubild nimmt das Design aus dem Shop, bis jemand es geprüft und erneut
-  freigegeben hat. Fehlt eines davon – ob das Design veröffentlicht ist oder ein Entwurf, geplant,
-  privat oder im Papierkorb –, steht es in keiner Liste, zählt in keinem Filter, und seine Adresse
-  antwortet mit „nicht gefunden“: auch als Einbettung (oEmbed), über `?p=<Nummer>`, über einen
-  Trackback und unter der alten Adresse eines umbenannten Designs; Feeds hat der Shop keine. Ebenso
-  verborgen sind seine Bilder – das Vorschaubild, auch eines aus der Mediathek, und was für das
-  Design hochgeladen wurde – und Werbemittel und Anlässe, die kein gezeigtes Design trägt.
-  WordPress' Schnittstelle (`/wp-json/wp/v2/…`) listet nichts davon, weder unter den Designs selbst
-  noch in der Suche oder der Mediathek, auch nicht auf Nachfrage nach Nummern (`?include=`). Nach
-  einer Nummer davon gefragt, antwortet sie genau wie bei einer Nummer, die es nicht gibt – Status,
-  Meldung und erlaubte Methoden –, in jeder Schreibweise der Adresse, beim Lesen, Ändern und
-  Löschen, für automatische Zwischenspeicherungen und als `?post=<Nummer>` der Werbemittel und
-  Anlässe (`Designs::restUnknown()`). Wer ein Design bearbeiten darf, sieht und bearbeitet es dort
-  wie jedes andere. Die Regel steht an einer Stelle (`Designs::shown()`, Unit-Tests in
+  freigegeben hat. Die Regel steht an einer Stelle (`Designs::shown()`, Unit-Tests in
   `tests/php/Content`); die Spalte „Freigabe“ der Verwaltung sagt je Design, ob es erscheint, und
   wenn nicht, warum. In der Sitemap von WordPress stehen Designs vorerst nicht.
+- **Solange ein Design nicht erscheint,** steht es – ob veröffentlicht oder ein Entwurf, geplant,
+  privat oder im Papierkorb – in keiner Liste und zählt in keinem Filter. Ebenso verborgen sind
+  seine Bilder – das Vorschaubild, auch eines aus der Mediathek, und was für das Design hochgeladen
+  wurde –, seine automatischen Zwischenspeicherungen und Werbemittel und Anlässe, die kein gezeigtes
+  Design trägt. Nach seiner Nummer oder seinem genauen Namen
+  gefragt, antwortet der Shop Besuchern und angemeldeten Kunden genau wie bei einer Nummer oder
+  einem Namen, die es nicht gibt: Status, jede Kopfzeile außer Datum und Nonce, und Inhalt. Was die
+  Anfrage selbst nennt, kann wiederkehren, wie bei einer fehlenden Nummer auch; sonst nichts –
+  keine Adresse, kein Titel, keine Datei, kein Typ. So weit reicht das:
+  - **Seiten des Shops:** die Adresse des Designs und seiner Bilder, ihre Einbettung (oEmbed),
+    `?p=`, `?page_id=`, `?attachment_id=` und `?subpost_id=` mit der Nummer – auch mit
+    `?preview=true`, einem überzähligen `&`, über `/index.php`, `robots.txt` und die Sitemaps –,
+    ein Trackback und die alte Adresse eines umbenannten Designs. Keine Weiterleitung führt dorthin
+    oder zur Datei eines solchen Bilds (`Designs::byNumber()`, `onlyShown()`, `noWayToHidden()`).
+    Eine Liste von Designs und anderen Beiträgen zählt und blättert nur die gezeigten (`listed()`);
+    Feeds hat der Shop keine.
+  - **Seitentüren:** WordPress' Formular für Kommentare (`wp-comments-post.php`) und WooCommerces
+    Warenkorb (`?wc-ajax=add_to_cart`) antworten auf eine solche Nummer wie auf eine, die es nicht
+    gibt (`commentByNumber()`, `cartByNumber()`); der Warenkorb der Store API tut das von sich aus.
+  - **WordPress' Schnittstelle** (`/wp-json/…`) listet nichts davon – weder unter den Designs noch
+    in der Suche, der Mediathek (auch nicht für `?include=` oder `?parent=<Nummer>`) oder den
+    Kommentaren. Nach einer Nummer davon gefragt, antwortet sie wie bei einer, die es nicht gibt,
+    samt erlaubten Methoden, Summen und Links zu weiteren Seiten: in jeder Schreibweise der Adresse,
+    beim Lesen, Ändern und Löschen, für automatische Zwischenspeicherungen und die Verarbeitung
+    eines Bilds, als `?post=<Nummer>` jeder Liste von Begriffen und der Liste der Kommentare, für
+    einen neuen Kommentar und für einen Kommentar dazu unter dessen eigener Nummer
+    (`Designs::restUnknown()`). Die übrigen Adressen, die eine Nummer nehmen – Beiträge, Seiten,
+    Menüs, Nutzer, WooCommerces Store API –, antworten von sich aus so. Nach Anzahl sortiert
+    (`?orderby=count`), folgen Werbemittel und Anlässe der Zahl gezeigter Designs, die die
+    Schnittstelle auch nennt; gleich viele nach ihrer Nummer.
+  - **Ein Bild, das ein gezeigtes Design von einem übernimmt, das nicht erscheint** – für dieses
+    hochgeladen –, erscheint mit ihm, führt Besucher aber nicht zum anderen: Seine Adresse ist
+    `?attachment_id=<Nummer>`, und die Schnittstelle nennt keinen Beitrag dazu und verlinkt keinen
+    (`pictureAddress()`, `restPicture()`).
+
+  Offen bleibt:
+  - Die Dateien der Bilder sind unter ihrer Adresse erreichbar, wie jede hochgeladene Datei.
+  - Ein übernommenes Bild verrät durch die Form seiner Adresse und weil es unter `?parent=0` fehlt,
+    dass es zu einem Beitrag gehört, den der Besucher nicht sieht – nicht, zu welchem. Unter der
+    Adresse eines Bilds ohne Beitrag (`/<Name>/`) fände WordPress es nicht.
+  - Ein Bild aus der Mediathek, das ein Entwurf als Vorschaubild hat, ohne dass es für ihn
+    hochgeladen wurde: Nach seinem genauen Namen als Seite gefragt (`?pagename=`) zusammen mit
+    `page_id` oder `attachment_id`, antwortet der Shop anders als für einen fehlenden Namen, und
+    ebenso WordPress' Vermutung, welche Adresse gemeint war, wenn der Name eines veröffentlichten
+    Beitrags damit beginnt. Hat WordPress den Pfad einmal einem Bild zugeordnet, sucht es nur noch
+    unter Bildern; das zu verbergen hieße, seinen Speicher für Seitenpfade nachzuahmen.
+  - Neben einer größeren Nummer gefragt, verhält sich eine solche Nummer nur dann wie eine fehlende,
+    wenn unterhalb der größeren eine Nummer frei ist (`Designs::missing()`).
+
+  Wer ein Design bearbeiten darf, sieht und bearbeitet es überall wie jedes andere. Wer sonst
+  Beiträge schreiben darf, gilt in der Schnittstelle als Mitarbeiter: Ihm antwortet nur das Design
+  selbst wie eine fehlende Nummer; Bilder, Begriffe und Kommentare zeigt WordPress ihm wie sonst.
 - **Herkunft und Freigabe** (Kasten unter dem Text, nur in der Verwaltung): Higgsfield-
   Auftragsnummer; Vorbilder – je Zeile eine Adresse und ihre Klasse, A für eine Anregung in Stil
   oder Aufbau, B für ein enges Vorbild; Prüfnotiz; und das Häkchen „Freigegeben: Ähnlichkeits-
