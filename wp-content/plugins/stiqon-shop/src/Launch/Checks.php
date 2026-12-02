@@ -42,6 +42,13 @@ final class Checks
     private const MOLLIE = 'mollie-payments-for-woocommerce';
 
     /**
+     * The web server's variables for the request at hand; null: those of this
+     * request – none on the command line, where WP-CLI makes up a document
+     * root (the installation's folder).
+     */
+    private static ?array $server = null;
+
+    /**
      * @return list<array{id: string, title: string, required: bool, ok: bool, detail: string, fix: ?array{label: string, url: string, capability: string}}>
      */
     public static function all(): array
@@ -494,9 +501,9 @@ final class Checks
 
     /**
      * Error logs a visitor could download: the one WordPress writes while
-     * WP_DEBUG is on, and one left behind – wherever such a file lies inside the
-     * installation or wp-content, which the web server serves. Path => whether
-     * WordPress writes to it now.
+     * WP_DEBUG is on, and one left behind – wherever such a file lies in a folder
+     * the web server serves (webRoots()). Path => whether WordPress writes to it
+     * now.
      *
      * @param mixed $setting   the value of WP_DEBUG_LOG
      * @param bool  $debugging whether WP_DEBUG is on
@@ -504,47 +511,198 @@ final class Checks
      */
     public static function publicErrorLogs(mixed $setting, bool $debugging): array
     {
-        $file = self::errorLogFile($setting);
+        $files = self::errorLogFiles($setting);
         $logs = [];
 
-        if ($file !== null && $debugging) {
-            $logs[$file] = true;
+        foreach ($debugging ? $files : [] as $path) {
+            $logs[$path] = true;
         }
 
-        foreach ([WP_CONTENT_DIR.'/debug.log', $file] as $path) {
-            if ($path !== null && ! isset($logs[$path]) && is_file($path) && filesize($path) > 0) {
+        foreach ([WP_CONTENT_DIR.'/debug.log', ...$files] as $path) {
+            if (! isset($logs[$path]) && is_file($path) && filesize($path) > 0) {
                 $logs[$path] = false;
             }
         }
 
-        return array_filter($logs, static function (string $path): bool {
-            foreach ([ABSPATH, WP_CONTENT_DIR] as $root) {
-                if (str_starts_with(wp_normalize_path($path), trailingslashit(wp_normalize_path($root)))) {
-                    return true;
-                }
-            }
+        $roots = self::webRoots();
 
-            return false;
-        }, ARRAY_FILTER_USE_KEY);
+        // A log that is no file nobody can download: a link to /dev/null or /dev/stderr, where some
+        // setups send it.
+        return array_filter($logs, static fn (string $path): bool => (! file_exists($path) || is_file($path)) && self::served($path, $roots), ARRAY_FILTER_USE_KEY);
     }
 
     /**
-     * The file WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
-     * is wp-content/debug.log, any other text a path – a relative one (even
-     * "false") lands in the directory the request runs in, which is the
-     * installation's or one of its folders.
+     * Whether a visitor can download the file at a path: as the web server
+     * reaches it – the path as written, lying in a folder it serves, through
+     * whatever links on the way, where it leads where the system takes it (a
+     * ".." right after a link does not) – or in a folder it serves as the system
+     * takes the path (resolved()): the file's entry in its folder, which the
+     * server follows where it is a link, and where what is written lands.
+     *
+     * @param list<string> $roots
      */
-    private static function errorLogFile(mixed $setting): ?string
+    private static function served(string $path, array $roots): bool
+    {
+        $path = wp_normalize_path($path);
+        $candidates = [];
+
+        if (self::resolved(self::lexical($path)) === self::resolved($path)) {
+            $candidates[] = self::lexical($path);
+        }
+
+        $candidates[] = rtrim(self::resolved(dirname($path)), '/').'/'.basename($path);
+        $candidates[] = self::resolved($path);
+
+        foreach ($candidates as $candidate) {
+            foreach ($roots as $root) {
+                if (str_starts_with($candidate, $root)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The files WP_DEBUG_LOG names, read as wp_debug_mode() reads it: true or "1"
+     * is wp-content/debug.log, nothing at all ("" or "0") is none, and so is
+     * "syslog", which PHP sends to the system's logger; any other text is a path.
+     * A relative one (even "false") lands in the directory each request runs in:
+     * the installation's and wp-admin's, and the site's root (siteRoots()) – all
+     * are named.
+     *
+     * @return list<string>
+     */
+    private static function errorLogFiles(mixed $setting): array
     {
         if (in_array(strtolower(is_scalar($setting) ? (string) $setting : ''), ['true', '1'], true)) {
-            return WP_CONTENT_DIR.'/debug.log';
+            return [WP_CONTENT_DIR.'/debug.log'];
         }
 
-        if (! is_string($setting) || $setting === '') {
-            return null;
+        // Nothing at all, or "syslog": PHP's name for the system's logger, no file.
+        if (! is_string($setting) || ! $setting || $setting === 'syslog') {
+            return [];
         }
 
-        return path_is_absolute($setting) ? $setting : ABSPATH.ltrim($setting, '/\\');
+        if (path_is_absolute($setting)) {
+            return [$setting];
+        }
+
+        $relative = ltrim($setting, '/\\');
+
+        $directories = array_values(array_unique(array_map(static fn (string $directory): string => trailingslashit(wp_normalize_path($directory)), [ABSPATH, ABSPATH.'wp-admin', ...self::siteRoots()])));
+
+        return array_map(static fn (string $directory): string => $directory.$relative, $directories);
+    }
+
+    /**
+     * The folders the web server serves files from: the installation, wp-content,
+     * the site's roots (siteRoots()) and the server's own document root – each as
+     * written and as the system finds it – and the folders linked straight into
+     * them (a shared logs or uploads folder of a deployment), by where they lie.
+     *
+     * @return list<string>
+     */
+    private static function webRoots(): array
+    {
+        $roots = [];
+
+        foreach (array_filter([ABSPATH, WP_CONTENT_DIR, ...self::siteRoots(), self::documentRoot('DOCUMENT_ROOT')]) as $root) {
+            $roots[] = trailingslashit(self::lexical($root));
+            $real = realpath($root);
+
+            if (is_string($real)) {
+                $roots[] = trailingslashit(wp_normalize_path($real));
+            }
+
+            foreach (is_dir($root) ? (scandir($root) ?: []) : [] as $entry) {
+                $inside = rtrim($root, '/\\').'/'.$entry;
+
+                if ($entry !== '.' && $entry !== '..' && is_link($inside) && is_dir($inside) && is_string($target = realpath($inside))) {
+                    $roots[] = trailingslashit(wp_normalize_path($target));
+                }
+            }
+        }
+
+        return array_values(array_unique($roots));
+    }
+
+    /**
+     * The folders the site's own index.php runs in, beyond the installation: the
+     * web server's document root for the request at hand – the one of the
+     * matching alias or user folder where there is one (Apache's
+     * CONTEXT_DOCUMENT_ROOT) – and, where WordPress lives in a folder of its own
+     * (the site at https://shop.example, WordPress at https://shop.example/wp),
+     * the folder above the installation.
+     *
+     * @return list<string>
+     */
+    private static function siteRoots(): array
+    {
+        $roots = array_filter([self::documentRoot('CONTEXT_DOCUMENT_ROOT') ?? self::documentRoot('DOCUMENT_ROOT')]);
+
+        $home = trim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/');
+        $site = trim((string) wp_parse_url(site_url(), PHP_URL_PATH), '/');
+
+        if ($site !== $home && ($home === '' || str_starts_with($site, $home.'/'))) {
+            $folder = $home === '' ? $site : substr($site, strlen($home) + 1);
+            $installation = rtrim(wp_normalize_path(ABSPATH), '/');
+
+            if (str_ends_with($installation, '/'.$folder)) {
+                $roots[] = substr($installation, 0, -strlen($folder));
+            }
+        }
+
+        return array_values(array_unique($roots));
+    }
+
+    /** A document root the web server names for the request at hand, where it is a folder; null on the command line. */
+    private static function documentRoot(string $variable): ?string
+    {
+        $server = self::$server ?? (PHP_SAPI === 'cli' ? [] : $_SERVER);
+        $folder = isset($server[$variable]) && is_string($server[$variable]) ? trim($server[$variable]) : '';
+
+        return $folder !== '' && is_dir($folder) ? trailingslashit(wp_normalize_path($folder)) : null;
+    }
+
+    /**
+     * A path as the system takes it: as far as it exists, resolved – links and
+     * ".." after them included; what does not exist yet (a folder not made, the
+     * file itself) appended as written.
+     */
+    private static function resolved(string $path): string
+    {
+        $parts = explode('/', wp_normalize_path($path));
+
+        for ($kept = count($parts); $kept > 0; $kept--) {
+            $head = implode('/', array_slice($parts, 0, $kept));
+            $real = realpath($head === '' ? '/' : $head);
+
+            if (is_string($real)) {
+                return self::lexical(rtrim(wp_normalize_path($real), '/').'/'.implode('/', array_slice($parts, $kept)));
+            }
+        }
+
+        return self::lexical($path);
+    }
+
+    /** A path with "." and ".." taken out, without asking the file system. */
+    private static function lexical(string $path): string
+    {
+        $parts = [];
+
+        foreach (explode('/', wp_normalize_path($path)) as $index => $part) {
+            if ($part === '..') {
+                if (count($parts) > 1) {
+                    array_pop($parts);
+                }
+            } elseif ($part !== '.' && ($part !== '' || $index === 0)) {
+                $parts[] = $part;
+            }
+        }
+
+        return implode('/', $parts);
     }
 
     private static function searchEngines(): array

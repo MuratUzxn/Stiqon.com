@@ -143,7 +143,8 @@ tools/release/build-packages.sh
   `tests/integration/packages.php dist`, dass die installierten Kopien Datei für Datei den Paketen
   entsprechen und jede Datei da ist, die der Build nennt.
 - Erst wenn alles grün ist, bietet der Job die Pakete zum Herunterladen an (Artefakt
-  `stiqon-packages`, 30 Tage).
+  `stiqon-packages`, 30 Tage). Frische Pakete ohne neuen Commit: Actions → CI → „Run workflow“
+  auf `main`.
 - Lokal geht dasselbe mit `STIQON_E2E_PACKAGES=$PWD/dist npm run e2e`. Ein späterer Lauf von
   `setup-wordpress.sh` ohne `--from-packages` ersetzt die Kopien wieder durch Links ins Repository.
 - Installation auf einem Webspace: [docs/INSTALL.de.md](docs/INSTALL.de.md); vor der Eröffnung:
@@ -505,7 +506,12 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   keinen Code und zählt nicht. Ein Name ist ein Name, wie immer er geschrieben ist: Was die
   Datenbank bei der Anmeldung als denselben Namen findet (Groß und klein, Akzente, unsichtbare und
   kombinierende Zeichen, Vollbreite-Buchstaben, Ziffern anderer Schriften, Leerzeichen jeder Art
-  am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Anmeldename und
+  am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Unterscheidet die Datenbank
+  Namen nach Akzenten oder Groß und klein (eine eigens eingestellte Sortierung), zählt die Bremse
+  sie trotzdem als einen. Eine erfolgreiche Anmeldung hebt dort, anders als sonst, keine
+  Fehlversuche auf – sie höbe sonst auch die eines anderen Kontos auf. Ebenso, wo die Datenbank
+  Namen gar nicht wiegen kann (weder MySQL noch MariaDB) und die Bremse nach eigenen
+  Schreibregeln zählt. Beides macht die Bremse an diesem Anschluss nur strenger. Anmeldename und
   E-Mail-Adresse eines Kontos zählen dagegen als zwei Namen: Wer beide kennt, hat zehn Versuche
   statt fünf; die Grenze von 30 je Anschluss gilt für alle zusammen. Ein Anschluss ist bei IPv6
   sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter
@@ -513,7 +519,11 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   überholen. Eine gesperrte Anmeldung wird abgewiesen, bevor WordPress das Passwort prüft: Sie
   kostet nichts, und an der Antwortzeit lässt sich nicht ablesen, ob es das Konto gibt. Ein Name
   ohne Konto wird genauso gebremst wie einer mit, und die Meldung sagt nur, wie lange es dauert.
-  Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
+  Ein Name von mehr als 200 Zeichen – länger als jeder Anmeldename und jede E-Mail-Adresse – wird
+  wie ein Fehlversuch beantwortet, ohne dass WordPress das Passwort prüft, und zählt für den
+  Anschluss. Ebenso ein Name, den WordPress bei der Suche nach dem Konto ein zweites Mal
+  bereinigen würde, etwa „kunde%%4141“: Die erste Bereinigung macht daraus „kunde%41“, die zweite
+  „kunde“. Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
   der mit der letzten Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
 - **Hinter einem Proxy oder CDN**, der alle Besucher unter seiner eigenen Adresse zeigt, sperrte
   die Bremse alle zugleich. Dann nennt ein kleines Plugin der Bremse die Adresse des Besuchers
@@ -569,7 +579,16 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
     Streitschlichtung im Impressum, die Liste der Zahlarten), zählt dabei nicht als Text. Eine
     Seite hinter einem Passwort zählt als fehlend.
   - **Spuren der Entwicklung** sind die Dateien der lokalen Einrichtung, Fehlermeldungen auf den
-    Seiten und ein Fehlerprotokoll im Web-Verzeichnis (`WP_DEBUG_LOG`), das jeder abrufen kann.
+    Seiten und ein Fehlerprotokoll im Web-Verzeichnis (`WP_DEBUG_LOG`), das jeder abrufen kann –
+    auch ein liegengebliebenes, eines in einem Ordner, der direkt in die Installation, in
+    `wp-content` oder in den Wurzelordner der Website verlinkt ist, und eines mit relativem Pfad,
+    das PHP je nach Anfrage in der Installation, in `wp-admin/` oder im Wurzelordner der Website
+    ablegt. Ein Pfad mit `..` gilt dort, wohin das System ihn auflöst, auch wenn sein Ordner noch
+    fehlt. Als Wurzelordner zählen der des Servers, der eines Alias oder Benutzerordners (Apache)
+    und, wo WordPress in einem eigenen Ordner liegt, der darüber. `WP_DEBUG_LOG = 'syslog'`
+    schreibt in keine Datei, und ein Protokoll, das auf ein Gerät wie `/dev/null` zeigt, kann
+    niemand abrufen: Beides zählt nicht. Ein Verweis auf `/dev/stderr` zählt, wo die
+    Fehlerausgabe des Webservers in eine Datei geht – dann liefert er sie aus.
   - **Sicherheitsupdates** gelten als aus, wenn WordPress sie nicht selbst einspielt:
     `AUTOMATIC_UPDATER_DISABLED`, `DISALLOW_FILE_MODS`, `WP_AUTO_UPDATE_CORE` auf `false`, ein
     Plugin, oder eine Installation aus einer Versionsverwaltung.

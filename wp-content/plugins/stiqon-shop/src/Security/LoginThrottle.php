@@ -57,11 +57,22 @@ final class LoginThrottle
     /** How long a login waits for the one before it from the same connection, in seconds. */
     private const QUEUE = 5;
 
+    /**
+     * The longest name a login is checked with, in characters. No login name (60)
+     * and no e-mail address (100) is longer: a longer name is a spelling made long
+     * – and one of megabytes the database will not even weigh, while WordPress
+     * still finds the account under it.
+     */
+    private const LONGEST = 200;
+
     /** The name given at the login being checked, as typed. */
     private static ?string $given = null;
 
     /** The column of the users table whose collation decides which names are one (charset, collation). */
     private static ?array $collation = null;
+
+    /** The collation names are weighed under, and the weight of a space under it, as hexadecimal ('' where it cannot be told). */
+    private static ?array $scale = null;
 
     /** The connection whose lock this request holds. */
     private static ?string $held = null;
@@ -130,8 +141,14 @@ final class LoginThrottle
 
         $wait = Attempts::waitFor(get_transient(self::key($connection)), self::nameKey($name), time());
 
-        if ($wait === 0) {
+        if ($wait === 0 && ! self::unchecked($name)) {
             return $user;
+        }
+
+        if ($wait === 0) {
+            // A name the brake does not weigh (unchecked()): answered as a failed login without a
+            // password check, and counted for the connection.
+            return self::turnAway(LoginMessages::neutral(new WP_Error('invalid_username', '')));
         }
 
         // Nothing is counted for a refused login.
@@ -244,9 +261,28 @@ final class LoginThrottle
             return;
         }
 
-        // The nonce is looked at only for a locked name: Two Factor checks it again right after,
-        // and notes every one that does not match in the error log.
-        self::refuseIfLocked($user, static fn (): bool => \Two_Factor_Core::verify_login_nonce($user->ID, $nonce));
+        self::refuseIfLocked($user, static fn (): bool => self::loginInProgress($user, $nonce));
+    }
+
+    /**
+     * Whether a nonce is the one Two Factor handed out after the password of this
+     * account's login in progress – compared as Two Factor compares it
+     * (Two_Factor_Core::verify_login_nonce()), but without what that does
+     * besides: for each one that does not match, a line in the error log and an
+     * action for audit logs and rate limiters, which Two Factor makes itself
+     * right after.
+     */
+    private static function loginInProgress(\WP_User $user, string $nonce): bool
+    {
+        $stored = get_user_meta($user->ID, defined('Two_Factor_Core::USER_META_NONCE_KEY') ? \Two_Factor_Core::USER_META_NONCE_KEY : '_two_factor_nonce', true);
+
+        if (! is_array($stored) || ! is_string($stored['key'] ?? null) || ! is_int($stored['expiration'] ?? null) || time() >= $stored['expiration']) {
+            return false;
+        }
+
+        $message = wp_json_encode(['user_id' => (int) $user->ID, 'expiration' => $stored['expiration'], 'key' => $nonce]);
+
+        return is_string($message) && hash_equals($stored['key'], wp_hash($message, 'nonce'));
     }
 
     /** The same, where Two Factor asks a logged-in account for its code again. */
@@ -280,7 +316,7 @@ final class LoginThrottle
     {
         $connection = self::address();
 
-        if ($connection !== null && self::hold($connection)) {
+        if ($connection !== null && self::forgives() && self::hold($connection)) {
             $key = self::key($connection);
             $state = get_transient($key);
 
@@ -354,6 +390,12 @@ final class LoginThrottle
      */
     private static function refused(int $wait): WP_Error
     {
+        return self::turnAway(new WP_Error(self::LOCKED, self::message($wait)));
+    }
+
+    /** Answers a login with an error, WordPress' password checks taken out until answer() has run. */
+    private static function turnAway(WP_Error $refusal): WP_Error
+    {
         foreach (self::PASSWORD_CHECKS as $check) {
             $priority = has_filter('authenticate', $check);
 
@@ -363,7 +405,23 @@ final class LoginThrottle
             }
         }
 
-        return self::$refusal = new WP_Error(self::LOCKED, self::message($wait));
+        return self::$refusal = $refusal;
+    }
+
+    /**
+     * Whether a login with a name ends before its password is checked: where the
+     * name is longer than any login name or e-mail address (LONGEST), or where
+     * WordPress would change it once more when it looks up the account. It passes
+     * the name through sanitize_user() in wp_authenticate() and again in
+     * get_user_by(), and the two are not always the same: "kunde%%4141" reaches
+     * the brake as "kunde%41" and is looked up as "kunde". No login name WordPress
+     * keeps and no e-mail address typed as it is stored changes a second time;
+     * every other name gets to the password check as the very name WordPress
+     * looks up – the one the brake weighs.
+     */
+    private static function unchecked(string $name): bool
+    {
+        return mb_strlen($name, 'UTF-8') > self::LONGEST || sanitize_user($name) !== $name;
     }
 
     /** What a refused login is told: that it is too many, and how long to wait. */
@@ -386,11 +444,18 @@ final class LoginThrottle
 
     /**
      * How a name appears in a connection's state: a hash, never the name – of
-     * the name's weight under the users table's collation, so that every
-     * spelling the database takes for one name is one key.
+     * the name's weight under the users table's collation (or one that takes
+     * still more names for one: weight()), so that every spelling the database
+     * takes for one name is one key.
      */
     private static function nameKey(string $name): string
     {
+        // Names that never get to a password check (unchecked()) share one key, and the database
+        // is not asked about them.
+        if (self::unchecked($name)) {
+            return substr(wp_hash('name unchecked'), 0, 20);
+        }
+
         // The database compares names as if the shorter were filled up with spaces, so a no-break
         // space, an ideographic space and the others that weigh like a space make no new name at
         // the end of one – but its weight keeps them. They go before weighing.
@@ -415,6 +480,66 @@ final class LoginThrottle
 
         // A database that cannot answer these is no error of the login: no message on the page.
         $quiet = $wpdb->suppress_errors(true);
+        $scale = self::scale();
+        $weight = null;
+
+        if ($scale !== null) {
+            [$charset, $collation, $by, $space] = $scale;
+            $weight = self::weigh($charset, $by, $name);
+
+            // A collation of several levels without a sibling to weigh by (Thai, say): the end of the
+            // name is taken off by the database's own comparison – the shortest beginning of the name it
+            // still takes for the whole, found by halving however long the name – and what is left weighed.
+            if ($space === '' && is_string($weight)) {
+                $same = static fn (string $one, string $other): bool => (string) $wpdb->get_var($wpdb->prepare("SELECT CONVERT(%s USING {$charset}) COLLATE {$collation} = CONVERT(%s USING {$charset}) COLLATE {$collation}", $one, $other)) === '1';
+                [$shortest, $longest] = [0, mb_strlen($name, 'UTF-8')];
+
+                while ($shortest < $longest) {
+                    $half = intdiv($shortest + $longest, 2);
+
+                    if ($same(mb_substr($name, 0, $half, 'UTF-8'), $name)) {
+                        $longest = $half;
+                    } else {
+                        $shortest = $half + 1;
+                    }
+                }
+
+                $weight = self::weigh($charset, $by, mb_substr($name, 0, $longest, 'UTF-8'));
+            }
+
+            // The database compares names as if the shorter were filled up with spaces: whatever
+            // weighs like a space at the end of a name – with or without characters it ignores in
+            // between – makes no new name, but the weight keeps it. Taken off by its weight.
+            while (is_string($weight) && $space !== '' && str_ends_with($weight, $space)) {
+                $weight = substr($weight, 0, -strlen($space));
+            }
+        }
+
+        $wpdb->suppress_errors($quiet);
+
+        return $weight;
+    }
+
+    /**
+     * How names are weighed: [character set and collation of the users table's
+     * login column, the collation names are weighed under, the weight of a space
+     * under it ('' where it cannot be told)]; null where the database cannot tell
+     * (not MySQL or MariaDB, say). Asks the database once per request; errors
+     * are its caller's to keep quiet.
+     *
+     * Weighed under the column's own collation where a space can be weighed
+     * there. One that weighs several levels (the uca1400 ones accent- or
+     * case-sensitive) cannot be used so: its space cannot be told, and its weight
+     * keeps what its comparison passes over (under "_ai_cs", marks inside a name:
+     * "k̅unde" is "kunde"). Its sibling that compares the base letters only
+     * ("_ai_ci") takes every two names it takes for one for one as well – and
+     * some it tells apart: forgives() says what follows from that.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}|null
+     */
+    private static function scale(): ?array
+    {
+        global $wpdb;
 
         if (self::$collation === null) {
             $column = $wpdb->get_row($wpdb->prepare(
@@ -423,22 +548,71 @@ final class LoginThrottle
                 'user_login',
             ), ARRAY_A);
 
-            // Names of a character set and a collation, nothing else, go into the query below.
+            // Names of a character set and a collation, nothing else, go into the queries.
             self::$collation = is_array($column) && preg_match('/^\w+$/', (string) $column['charset']) === 1 && preg_match('/^\w+$/', (string) $column['collation']) === 1
                 ? [$column['charset'], $column['collation']]
                 : [];
         }
 
-        $weight = null;
-
-        if (self::$collation !== []) {
-            [$charset, $collation] = self::$collation;
-            $weight = $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $name));
+        if (self::$collation === []) {
+            return null;
         }
 
+        [$charset, $collation] = self::$collation;
+
+        if (self::$scale === null) {
+            self::$scale = [$collation, self::spaceUnder($charset, $collation)];
+            $coarse = (string) preg_replace('/(?:_nopad)?_a[is]_c[is]$/', '_ai_ci', $collation);
+
+            if (self::$scale[1] === '' && $coarse !== $collation && ($space = self::spaceUnder($charset, $coarse)) !== '') {
+                self::$scale = [$coarse, $space];
+            }
+        }
+
+        return [$charset, $collation, self::$scale[0], self::$scale[1]];
+    }
+
+    /**
+     * Whether a successful login may forgive the failures of the names it was
+     * made with: only where names are weighed under the column's own collation.
+     * Where they are weighed by its coarser sibling (scale()), or where the
+     * database cannot weigh them at all (the brake's own spelling rules), one key
+     * can hold the failures of another account – "Opfer" beside "opfer" under a
+     * case-sensitive collation – and a login to the one would forgive the other.
+     */
+    private static function forgives(): bool
+    {
+        global $wpdb;
+
+        $quiet = $wpdb->suppress_errors(true);
+        $scale = self::scale();
         $wpdb->suppress_errors($quiet);
 
+        return $scale !== null && $scale[2] === $scale[1];
+    }
+
+    /** The database's weight of a text under a collation, as hexadecimal; null where it cannot tell. */
+    private static function weigh(string $charset, string $collation, string $text): ?string
+    {
+        global $wpdb;
+
+        $weight = $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $text));
+
         return is_string($weight) ? $weight : null;
+    }
+
+    /**
+     * The weight of a space under a collation: what " x" weighs more than "x" – a
+     * space in front, where no collation joins it to the letter (in Danish, "aa"
+     * is one letter: å). '' where that is no beginning of the other (a collation
+     * of several levels) or where the database cannot tell.
+     */
+    private static function spaceUnder(string $charset, string $collation): string
+    {
+        $spaced = (string) self::weigh($charset, $collation, ' x');
+        $plain = (string) self::weigh($charset, $collation, 'x');
+
+        return $plain !== '' && strlen($spaced) > strlen($plain) && str_ends_with($spaced, $plain) ? substr($spaced, 0, -strlen($plain)) : '';
     }
 
     private static function store(string $key, array $state, int $now): void

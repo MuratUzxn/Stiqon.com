@@ -103,6 +103,32 @@ if (TwoFactorRequired::available()) {
     delete_user_meta($staff->ID, Two_Factor_Core::ENABLED_PROVIDERS_USER_META_KEY);
     $expect($sessions->get_all() === [], 'Sessions stay valid after the account\'s methods were deleted.');
 
+    // And where recovery codes are still ticked but all used up: once the app is reset, Two Factor
+    // can ask the account for nothing – it has lost its last factor.
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    Two_Factor_Core::enable_provider_for_user($staff->ID, 'Two_Factor_Backup_Codes');
+    update_user_meta($staff->ID, Two_Factor_Backup_Codes::BACKUP_CODES_META_KEY, []);
+    $sessions->create(time() + HOUR_IN_SECONDS);
+    Two_Factor_Core::disable_provider_for_user($staff->ID, 'Two_Factor_Totp');
+    $expect(! Two_Factor_Core::is_user_using_two_factor($staff->ID) && $sessions->get_all() === [], 'Sessions stay valid after the app was reset of an account whose recovery codes are used up.');
+
+    // What else takes an account's last factor: its last recovery code used at a login, and the
+    // app's secret deleted where the app is the only method.
+    [$coder] = $account('editor');
+    Two_Factor_Core::enable_provider_for_user($coder->ID, 'Two_Factor_Backup_Codes');
+    [$lastCode] = Two_Factor_Backup_Codes::get_instance()->generate_codes($coder, ['number' => 1]);
+    $coderSessions = WP_Session_Tokens::get_instance($coder->ID);
+    $coderSessions->create(time() + HOUR_IN_SECONDS);
+    $expect(Two_Factor_Backup_Codes::get_instance()->validate_code($coder, $lastCode) && $coderSessions->get_all() === [], 'Sessions stay valid after the account used its last recovery code, its only method.');
+
+    [$appOnly] = $account('editor');
+    Two_Factor_Totp::get_instance()->set_user_totp_key($appOnly->ID, Two_Factor_Totp::generate_key());
+    Two_Factor_Core::enable_provider_for_user($appOnly->ID, 'Two_Factor_Totp');
+    $appSessions = WP_Session_Tokens::get_instance($appOnly->ID);
+    $appSessions->create(time() + HOUR_IN_SECONDS);
+    delete_user_meta($appOnly->ID, Two_Factor_Totp::SECRET_META_KEY);
+    $expect($appSessions->get_all() === [], 'Sessions stay valid after the secret of the account\'s only method, the app, was deleted.');
+
     // The local site's own administrator alone logs in without one (tools/dev/mu-plugins/stiqon-dev-login.php).
     $exempt = get_users(['meta_key' => 'stiqon_dev_without_second_factor', 'fields' => 'all']);
 
@@ -189,6 +215,11 @@ $addresses = ['192.0.2.'.$base, '192.0.2.'.($base + 1), '192.0.2.'.($base + 2), 
 $network = sprintf('2001:db8:%x:1', $base);
 $addresses[] = $network.'::/64';
 $addresses[] = sprintf('2001:db8:%x:2', $base).'::/64';
+
+// Each address starts clean: a login tried by hand from one of them shortly before would count.
+foreach ($addresses as $address) {
+    LoginThrottle::forget($address);
+}
 
 $expect(has_action('wp_login_failed', [LoginThrottle::class, 'count']) !== false && has_action('wp_login', [LoginThrottle::class, 'forgive']) !== false, 'The login brake is not told about failed and successful logins.');
 
@@ -299,6 +330,112 @@ foreach (["\u{00A0}", "\u{3000}", "\u{2002}\u{00A0}", "\u{202F}", "\u{205F}\u{30
 
 $expect($locked(wp_authenticate($padded->user_login, $paddedPassword)), 'Spaces at the end of a name get past the brake.');
 $expect($locked(wp_authenticate($padded->user_login."\u{00A0}", $paddedPassword)), 'A locked name gets in with a no-break space at its end.');
+
+// Nor with characters the database ignores after such a space: the space is weighed all the same.
+[$hidden, $hiddenPassword] = $account('customer');
+$names[] = $hidden->user_login;
+
+foreach ([" \u{200B}", "\u{00A0}\u{200B}", " \u{2060}", "\u{3000}\u{FEFF}", " \u{034F}"] as $attempt => $end) {
+    $expect(get_user_by('login', sanitize_user($hidden->user_login.$end))?->ID === $hidden->ID, 'The database does not find the account with ending '.($attempt + 1).': '.bin2hex($end).'.');
+    $expect($failed(wp_authenticate($hidden->user_login.$end, 'falsch')), 'A name with ending '.($attempt + 1).' is not answered as a failed login.');
+}
+
+$expect($locked(wp_authenticate($hidden->user_login, $hiddenPassword)), 'A space followed by an ignored character at the end of a name gets past the brake.');
+
+// A name longer than any login name or e-mail address – the account's own, made long with a character the
+// database ignores, under which WordPress still finds the account – gets no password check: answered as a
+// failed login, the right password too. Such names count as one name at a connection.
+[$stretched, $stretchedPassword] = $account('customer');
+$names[] = $stretched->user_login;
+$long = $stretched->user_login.str_repeat("\u{200B}", 300);
+$addresses[] = $longAddress = '203.0.113.'.$base;
+LoginThrottle::forget($longAddress);
+$from($longAddress);
+$expect(get_user_by('login', sanitize_user($long))?->ID === $stretched->ID, 'The database does not find the account under its name made long.');
+$answer = wp_authenticate($long, $stretchedPassword);
+$expect($failed($answer) && $answer->get_error_code() === 'stiqon_login_failed', 'A name longer than any login name gets to the password check.');
+
+for ($attempt = 2; $attempt <= Attempts::PER_NAME; $attempt++) {
+    wp_authenticate($stretched->user_login.str_repeat("\u{200B}", 200 + $attempt), 'falsch');
+}
+
+$expect($locked(wp_authenticate($long.'x', 'falsch')), 'Logins with names longer than any login name are not counted, or not as one name.');
+
+// Nor does a name WordPress changes once more when it looks up the account: wp_authenticate() passes it
+// through sanitize_user(), get_user_by() does so again – "<login>%%4141" reaches the brake as "<login>%41"
+// and is looked up as the login. The right password too; whatever the octets, such names count as one.
+$addresses[] = $octetAddress = '203.0.113.'.($base + 1);
+LoginThrottle::forget($octetAddress);
+$from($octetAddress);
+$expect(get_user_by('login', sanitize_user($stretched->user_login.'%%4141'))?->ID === $stretched->ID, 'WordPress does not find the account under its name with octets that come back.');
+$answer = wp_authenticate($stretched->user_login.'%%4141', $stretchedPassword);
+$expect($failed($answer) && $answer->get_error_code() === 'stiqon_login_failed', 'A name WordPress changes once more when it looks up the account gets to the password check.');
+
+foreach (['%%4142', '%%4343', '%%4444', '%%4545'] as $octets) {
+    wp_authenticate($octets.$stretched->user_login, 'falsch');
+}
+
+$expect($locked(wp_authenticate($stretched->user_login.'%%4646', 'falsch')), 'Logins with names WordPress changes once more are not counted, or not as one name.');
+
+// A collation that weighs several levels (uca1400 accent- or case-sensitive, Thai) leaves no space to
+// weigh, and under "_ai_cs" its weight keeps the marks its comparison passes over: names are weighed by
+// its sibling that compares base letters only; where there is none, the end of a name is taken off by
+// the database's own comparison, however long it is. Tried by pointing the brake at such collations
+// for a moment.
+if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_uca1400_ai_cs'") !== null) {
+    $collationOf = new ReflectionProperty(LoginThrottle::class, 'collation');
+    $scaleOf = new ReflectionProperty(LoginThrottle::class, 'scale');
+    $keyOf = new ReflectionMethod(LoginThrottle::class, 'nameKey');
+    [$wasCollation, $wasScale] = [$collationOf->getValue(), $scaleOf->getValue()];
+    $under = static function (string $collation, ?array $scale = null) use ($collationOf, $scaleOf): void {
+        $collationOf->setValue(null, ['utf8mb4', $collation]);
+        $scaleOf->setValue(null, $scale);
+    };
+    $keys = static fn (array $spellings): int => count(array_unique(array_map(static fn (string $spelling): string => $keyOf->invoke(null, $spelling), $spellings)));
+    // Every spelling one the collation takes for the first – or the check would prove nothing.
+    $one = static fn (string $collation, array $spellings): bool => array_filter($spellings, static fn (string $spelling): bool => $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare("SELECT CONVERT(%s USING utf8mb4) COLLATE {$collation} = CONVERT(%s USING utf8mb4) COLLATE {$collation}", $spelling, $spellings[0])) !== '1') === [];
+    $longEnds = ['ab', 'ab'.str_repeat(" \u{200B}", 40), 'ab '.str_repeat("\u{0640}", 70)];
+    $marked = ['kunde3', "k\u{0305}unde3", "k\u{0305}\u{0305}unde3", "k\u{0305}\u{0305}\u{0305}unde3", "ku\u{20D0}nde3", "kunde3\u{0305}"];
+
+    $under('utf8mb4_uca1400_as_ci');
+    $expect($keys(['kunde3', "kunde\u{0663}", "kunde\u{06F3}", "kunde\u{0969}"]) === 1, 'Under a collation of several levels, digits of other scripts make new names.');
+    $expect($keys(['ab', "ab\u{0640}", "ab\u{0640}\u{0640}", "ab \u{200B}", "ab\u{00A0}"]) === 1, 'Under a collation of several levels, characters it ignores or fills up at the end make new names.');
+    $expect($one('utf8mb4_uca1400_as_ci', $longEnds) && $keys($longEnds) === 1, 'Under a collation of several levels, a long enough end of spaces and ignored characters makes new names.');
+    $expect($keys(['ab', 'ac', 'abc']) === 3, 'Under a collation of several levels, different names share a key.');
+
+    $under('utf8mb4_uca1400_ai_cs');
+    $expect($one('utf8mb4_uca1400_ai_cs', $marked) && $keys($marked) === 1, 'Under an accent-insensitive, case-sensitive collation, marks inside a name make new names.');
+    $expect($keys(['kunde3', 'kunde4', 'kunde34']) === 3, 'Under an accent-insensitive, case-sensitive collation, different names share a key.');
+
+    // Without a sibling: as if there were none, and Thai, which has none.
+    $under('utf8mb4_uca1400_as_ci', ['utf8mb4_uca1400_as_ci', '']);
+    $expect($keys($longEnds) === 1, 'Where the end of a name is taken off by comparison, a long enough end makes new names.');
+    $expect($keys(['kunde3', "kunde\u{0663}"]) === 1 && $keys(['ab', 'ac', 'abc']) === 3, 'Where the end of a name is taken off by comparison, it tells names apart wrongly.');
+
+    // A success forgives nothing where names are weighed by the coarser sibling: one key there can hold the
+    // failures of another account – "Opfer" beside "opfer" under a case-sensitive collation.
+    $under('utf8mb4_uca1400_as_cs');
+    $addresses[] = $twin = '198.51.100.'.$base;
+    LoginThrottle::forget($twin);
+    $from($twin);
+    $victim = 'Zwilling-'.strtolower(wp_generate_password(6, false, false));
+
+    for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
+        wp_authenticate($victim, 'falsch');
+    }
+
+    LoginThrottle::forgive(strtolower($victim));
+    $expect($failed(wp_authenticate($victim, 'falsch')) && $locked(wp_authenticate($victim, 'falsch')), 'Where names are weighed by a coarser sibling, a successful login under another account\'s name forgives the failures of this one.');
+
+    if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_thai_520_w2'") !== null) {
+        $under('utf8mb4_thai_520_w2');
+        $expect($one('utf8mb4_thai_520_w2', [$longEnds[0], $longEnds[1]]) && $keys([$longEnds[0], $longEnds[1]]) === 1, 'Under the Thai collation, a long enough end of spaces and ignored characters makes new names.');
+        $expect($keys(['ab', 'ac', 'abc']) === 3, 'Under the Thai collation, different names share a key.');
+    }
+
+    $collationOf->setValue(null, $wasCollation);
+    $scaleOf->setValue(null, $wasScale);
+}
 
 // A name of nothing but what the database ignores is still a name – not a free pass.
 $from($addresses[2]);
@@ -431,8 +568,25 @@ if (TwoFactorRequired::available()) {
     $_REQUEST['wp-auth-nonce'] = 'erfunden';
     $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a request with a nonce that was never handed out.');
 
+    // While a login of the account is in progress, a made-up nonce gets no answer either – and the
+    // brake reports no failed nonce of its own: Two Factor does that, once.
+    $failedNonces = 0;
+    $countFailedNonce = static function () use (&$failedNonces): void {
+        $failedNonces++;
+    };
+    add_action('two_factor_login_nonce_failed', $countFailedNonce);
     $nonce = Two_Factor_Core::create_login_nonce($staffer->ID);
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers a made-up nonce while a login of the account is in progress.');
+    $expect($failedNonces === 0, 'The brake reports a failed login nonce of its own – Two Factor reports it again.');
+    remove_action('two_factor_login_nonce_failed', $countFailedNonce);
+
+    // An expired nonce, as Two Factor would have stored it: its hash made with its expiration.
+    $stored = get_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, true);
+    $past = time() - 1;
+    update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, ['expiration' => $past, 'key' => wp_hash(wp_json_encode(['user_id' => $staffer->ID, 'expiration' => $past, 'key' => $nonce['key']]), 'nonce')]);
     $_REQUEST['wp-auth-nonce'] = $nonce['key'];
+    $expect($refusedBy('login_form_validate_2fa') === null, 'The code step answers an expired nonce.');
+    update_user_meta($staffer->ID, Two_Factor_Core::USER_META_NONCE_KEY, $stored);
     $refusal = $refusedBy('login_form_validate_2fa');
     $expect($refusal !== null && str_contains($refusal, 'Zu viele fehlgeschlagene Anmeldungen'), 'The code of a locked name is checked at the login: '.($refusal ?? 'not refused').'.');
 

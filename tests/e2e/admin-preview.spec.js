@@ -16,10 +16,20 @@ function stored(id) {
     return JSON.parse(value);
 }
 
+/**
+ * Shows the tab: clicked until its panel shows. WooCommerce binds its product tabs once its
+ * script has run; a click before that does nothing.
+ */
+async function showTab(page) {
+    await expect(async () => {
+        await page.locator('#woocommerce-product-data li.stiqon_preview_options a').click();
+        await expect(panel(page)).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+}
+
 async function openTab(page, id) {
     await page.goto(`/wp-admin/post.php?post=${id}&action=edit`);
-    await page.locator('#woocommerce-product-data li.stiqon_preview_options a').click();
-    await expect(panel(page)).toBeVisible();
+    await showTab(page);
 }
 
 async function save(page) {
@@ -84,7 +94,7 @@ test.describe('the tab "Vorschau" of a product', () => {
 
         expect(stored(id)).toEqual({ type: 'sticker', shape: 'square', motif: 'sonne' });
 
-        await page.locator('#woocommerce-product-data li.stiqon_preview_options a').click();
+        await showTab(page);
         await expect(field(page, 'shape')).toHaveValue('square');
 
         await page.goto('/produkt/ovale-sticker/');

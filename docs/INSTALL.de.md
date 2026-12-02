@@ -19,9 +19,11 @@ es eine eigene Liste: [GO-LIVE.de.md](GO-LIVE.de.md).
   4. Darin liegen `stiqon-theme.zip`, `stiqon-shop.zip` und `SHA256SUMS` mit ihren Prüfsummen.
      Die beiden ZIP-Dateien laden Sie so hoch, wie sie sind – nicht weiter entpacken.
 
-  GitHub hält die Pakete 30 Tage lang bereit. Ist der letzte grüne Lauf älter, hat er keine mehr:
-  Dann startet jemand mit Schreibrecht auf das Repository ihn neu („Re-run all jobs“), oder wer
-  das Repository hat, baut dieselben Pakete mit `tools/release/build-packages.sh`. Jedes Paket
+  GitHub hält die Pakete 30 Tage lang bereit. Ist der letzte grüne Lauf älter, hat er keine mehr –
+  und neu starten lässt er sich dann auch nicht mehr. Dann startet jemand mit Schreibrecht auf das
+  Repository einen neuen Lauf: **Actions → CI → „Run workflow“**, Branch `main`. Ist er grün,
+  liegen dort frische Pakete. Oder wer das Repository hat, baut dieselben Pakete mit
+  `tools/release/build-packages.sh`. Jedes Paket
   nennt in seiner Version Datum, Uhrzeit (UTC) und Kennung seines Stands, etwa
   `0.1.0+20261201.1755.f795e4d`.
 - **Ein Mollie-Konto** für Kreditkarte, PayPal, Apple Pay / Google Pay und Klarna, und die
