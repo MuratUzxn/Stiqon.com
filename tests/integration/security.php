@@ -323,6 +323,24 @@ foreach ([" \u{200B}", "\u{00A0}\u{200B}", " \u{2060}", "\u{3000}\u{FEFF}", " \u
 
 $expect($locked(wp_authenticate($hidden->user_login, $hiddenPassword)), 'A space followed by an ignored character at the end of a name gets past the brake.');
 
+// A name longer than any login name or e-mail address – the account's own, made long with a character the
+// database ignores, under which WordPress still finds the account – gets no password check: answered as a
+// failed login, the right password too. Such names count as one name at a connection.
+[$stretched, $stretchedPassword] = $account('customer');
+$names[] = $stretched->user_login;
+$long = $stretched->user_login.str_repeat("\u{200B}", 300);
+$addresses[] = $longAddress = '203.0.113.'.$base;
+$from($longAddress);
+$expect(get_user_by('login', sanitize_user($long))?->ID === $stretched->ID, 'The database does not find the account under its name made long.');
+$answer = wp_authenticate($long, $stretchedPassword);
+$expect($failed($answer) && $answer->get_error_code() === 'stiqon_login_failed', 'A name longer than any login name gets to the password check.');
+
+for ($attempt = 2; $attempt <= Attempts::PER_NAME; $attempt++) {
+    wp_authenticate($stretched->user_login.str_repeat("\u{200B}", 200 + $attempt), 'falsch');
+}
+
+$expect($locked(wp_authenticate($long.'x', 'falsch')), 'Logins with names longer than any login name are not counted, or not as one name.');
+
 // A collation that weighs several levels (uca1400 accent- or case-sensitive, Thai) leaves no space to
 // weigh, and under "_ai_cs" its weight keeps the marks its comparison passes over: names are weighed by
 // its sibling that compares base letters only; where there is none, the end of a name is taken off by

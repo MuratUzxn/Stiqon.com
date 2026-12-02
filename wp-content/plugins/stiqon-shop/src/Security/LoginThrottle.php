@@ -57,6 +57,14 @@ final class LoginThrottle
     /** How long a login waits for the one before it from the same connection, in seconds. */
     private const QUEUE = 5;
 
+    /**
+     * The longest name a login is checked with, in characters. No login name (60)
+     * and no e-mail address (100) is longer: a longer name is a spelling made long
+     * – and one of megabytes the database will not even weigh, while WordPress
+     * still finds the account under it.
+     */
+    private const LONGEST = 200;
+
     /** The name given at the login being checked, as typed. */
     private static ?string $given = null;
 
@@ -133,8 +141,14 @@ final class LoginThrottle
 
         $wait = Attempts::waitFor(get_transient(self::key($connection)), self::nameKey($name), time());
 
-        if ($wait === 0) {
+        if ($wait === 0 && ! self::overlong($name)) {
             return $user;
+        }
+
+        if ($wait === 0) {
+            // A name longer than any login name or e-mail address: answered as a failed login
+            // without a password check, and counted for the connection.
+            return self::turnAway(LoginMessages::neutral(new WP_Error('invalid_username', '')));
         }
 
         // Nothing is counted for a refused login.
@@ -376,6 +390,12 @@ final class LoginThrottle
      */
     private static function refused(int $wait): WP_Error
     {
+        return self::turnAway(new WP_Error(self::LOCKED, self::message($wait)));
+    }
+
+    /** Answers a login with an error, WordPress' password checks taken out until answer() has run. */
+    private static function turnAway(WP_Error $refusal): WP_Error
+    {
         foreach (self::PASSWORD_CHECKS as $check) {
             $priority = has_filter('authenticate', $check);
 
@@ -385,7 +405,13 @@ final class LoginThrottle
             }
         }
 
-        return self::$refusal = new WP_Error(self::LOCKED, self::message($wait));
+        return self::$refusal = $refusal;
+    }
+
+    /** Whether a name is longer than any login name or e-mail address (LONGEST). */
+    private static function overlong(string $name): bool
+    {
+        return mb_strlen($name, 'UTF-8') > self::LONGEST;
     }
 
     /** What a refused login is told: that it is too many, and how long to wait. */
@@ -414,6 +440,12 @@ final class LoginThrottle
      */
     private static function nameKey(string $name): string
     {
+        // Names longer than any login name or e-mail address never get to a password check
+        // (refuse()): they share one key, and the database is not asked about them.
+        if (self::overlong($name)) {
+            return substr(wp_hash('name overlong'), 0, 20);
+        }
+
         // The database compares names as if the shorter were filled up with spaces, so a no-break
         // space, an ideographic space and the others that weigh like a space make no new name at
         // the end of one – but its weight keeps them. They go before weighing.

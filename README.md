@@ -370,7 +370,9 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   überholen. Eine gesperrte Anmeldung wird abgewiesen, bevor WordPress das Passwort prüft: Sie
   kostet nichts, und an der Antwortzeit lässt sich nicht ablesen, ob es das Konto gibt. Ein Name
   ohne Konto wird genauso gebremst wie einer mit, und die Meldung sagt nur, wie lange es dauert.
-  Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
+  Ein Name von mehr als 200 Zeichen – länger als jeder Anmeldename und jede E-Mail-Adresse – wird
+  wie ein Fehlversuch beantwortet, ohne dass WordPress das Passwort prüft, und zählt für den
+  Anschluss. Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
   der mit der letzten Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
 - **Hinter einem Proxy oder CDN**, der alle Besucher unter seiner eigenen Adresse zeigt, sperrte
   die Bremse alle zugleich. Dann nennt ein kleines Plugin der Bremse die Adresse des Besuchers
