@@ -120,6 +120,22 @@ async function visit(request, method, path, own, form = undefined) {
     return { status: response.status(), headers: Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, echoed(value)])), body: await response.text() };
 }
 
+/**
+ * Asks pairs of requests – one about what the shop keeps back, one about what
+ * does not exist – all at once, as the site answers several side by side, and
+ * expects the two answers of each pair to be the same. Returns the first of
+ * each.
+ *
+ * @param {Array<[string, () => Promise<unknown>, () => Promise<unknown>]>} pairs  a label, and how to ask each
+ */
+async function alike(pairs) {
+    const answers = await Promise.all(pairs.map(([, kept, none]) => Promise.all([kept(), none()])));
+
+    answers.forEach(([told, unknown], index) => expect(told, pairs[index][0]).toEqual(unknown));
+
+    return answers.map(([told]) => told);
+}
+
 // The areas of the shop in the order of the navigation (stiqon_area_definitions() in the theme).
 const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Broschüren', 'Plakate', 'Kalender', 'Werbetechnik', 'Verpackungen', 'Textilien', 'Werbeartikel'];
 
@@ -832,9 +848,7 @@ test.describe('a term that only designs no one sees carry', () => {
         ];
         const unknown = asked(missing);
 
-        for (const [index, [method, path]] of asked(term).entries()) {
-            expect(await answer(request, method, path), `${method} ${path}`).toEqual(await answer(request, ...unknown[index]));
-        }
+        await alike(asked(term).map(([method, path], index) => [`${method} ${path}`, () => answer(request, method, path), () => answer(request, ...unknown[index])]));
 
         expect((await (await request.get(`/wp-json/wp/v2/STIQON_DESIGN_OCCASION/${term}`)).json()).code).toBe('rest_term_invalid');
     });
@@ -1294,9 +1308,7 @@ test.describe('designs the shop does not show', () => {
             ];
             const unknown = await asked(missing);
 
-            for (const [index, [method, path]] of (await asked(id)).entries()) {
-                expect(await answer(request, method, path, id), `${method} ${path}`).toEqual(await answer(request, ...unknown[index], missing));
-            }
+            await alike((await asked(id)).map(([method, path], index) => [`${method} ${path}`, () => answer(request, method, path, id), () => answer(request, ...unknown[index], missing)]));
 
             // That answer is WordPress' own for a number that does not exist, in the site's language.
             expect(await (await request.get(`/wp-json/wp/v2/STIQON_DESIGN/${id}`)).json()).toEqual({ code: 'rest_post_invalid_id', message: 'Die Beitrags-ID ist ungültig.', data: { status: 404 } });
@@ -1323,9 +1335,7 @@ test.describe('designs the shop does not show', () => {
             ];
             const unknown = byNumber(missing);
 
-            for (const [index, [method, path]] of byNumber(id).entries()) {
-                expect(await visit(request, method, path, [`=${id}`]), `${method} ${path}`).toEqual(await visit(request, ...unknown[index], [`=${missing}`]));
-            }
+            await alike(byNumber(id).map(([method, path], index) => [`${method} ${path}`, () => visit(request, method, path, [`=${id}`]), () => visit(request, ...unknown[index], [`=${missing}`])]));
 
             // By its name, the address tidied up is the visitor's own, as for a name that does not exist –
             // its query, and its path: WordPress takes punctuation, a non-breaking space and /index.php off
@@ -1353,19 +1363,13 @@ test.describe('designs the shop does not show', () => {
             ];
             const nameless = byName('beispiel-nichtda');
 
-            for (const [index, [method, path]] of byName(name).entries()) {
-                const [told, none] = await Promise.all([visit(request, method, path, [name]), visit(request, ...nameless[index], ['beispiel-nichtda'])]);
-
-                expect(told, `${method} ${path}`).toEqual(none);
-            }
+            await alike(byName(name).map(([method, path], index) => [`${method} ${path}`, () => visit(request, method, path, [name]), () => visit(request, ...nameless[index], ['beispiel-nichtda'])]));
 
             // An autosave of it, which WordPress forwards to the design from.
             const autosave = cli('post', 'create', '--post_type=revision', `--post_parent=${id}`, '--post_status=inherit', `--post_name=${id}-autosave-v1`, `--post_title=${title}`, '--porcelain');
 
             try {
-                for (const suffix of ['', '&preview=true', '&robots=1', '&sitemap=x']) {
-                    expect(await visit(request, 'GET', `/?p=${autosave}${suffix}`, [`=${autosave}`]), `autosave${suffix}`).toEqual(await visit(request, 'GET', `/?p=${missing}${suffix}`, [`=${missing}`]));
-                }
+                await alike(['', '&preview=true', '&robots=1', '&sitemap=x'].map((suffix) => [`autosave${suffix}`, () => visit(request, 'GET', `/?p=${autosave}${suffix}`, [`=${autosave}`]), () => visit(request, 'GET', `/?p=${missing}${suffix}`, [`=${missing}`])]));
             } finally {
                 cli('post', 'delete', autosave, '--force');
             }
@@ -1414,9 +1418,7 @@ test.describe('designs the shop does not show', () => {
         ];
         const unknown = await asked(missing);
 
-        for (const [index, [method, path]] of (await asked(picture)).entries()) {
-            expect(await answer(request, method, path, picture), `${method} ${path}`).toEqual(await answer(request, ...unknown[index], missing));
-        }
+        await alike((await asked(picture)).map(([method, path], index) => [`${method} ${path}`, () => answer(request, method, path, picture), () => answer(request, ...unknown[index], missing)]));
 
         expect((await (await request.get(`/wp-json/wp/v2/MEDIA/${picture}`)).json()).code).toBe('rest_post_invalid_id');
 
@@ -1463,11 +1465,10 @@ test.describe('designs the shop does not show', () => {
         ];
         const unknown = byNumber(missing);
 
-        for (const [index, [method, path]] of byNumber(picture).entries()) {
-            const answered = await visit(request, method, path, [`=${picture}`]);
+        const answered = await alike(byNumber(picture).map(([method, path], index) => [`${method} ${path}`, () => visit(request, method, path, [`=${picture}`]), () => visit(request, ...unknown[index], [`=${missing}`])]));
 
-            expect(answered, `${method} ${path}`).toEqual(await visit(request, ...unknown[index], [`=${missing}`]));
-            expect(answered.headers.location ?? '', `${method} ${path}`).not.toContain('/wp-content/uploads/');
+        for (const [index, [method, path]] of byNumber(picture).entries()) {
+            expect(answered[index].headers.location ?? '', `${method} ${path}`).not.toContain('/wp-content/uploads/');
         }
 
         // By its name: its page below the design's address – also tidied up –, and by itself.
@@ -1485,11 +1486,7 @@ test.describe('designs the shop does not show', () => {
         ];
         const nameless = byName('beispiel-nichtda', 'nichtda');
 
-        for (const [index, [method, path]] of byName('beispiel-herbstmarkt', slug).entries()) {
-            const [told, none] = await Promise.all([visit(request, method, path, ['beispiel-herbstmarkt', slug]), visit(request, ...nameless[index], ['beispiel-nichtda', 'nichtda'])]);
-
-            expect(told, `${method} ${path}`).toEqual(none);
-        }
+        await alike(byName('beispiel-herbstmarkt', slug).map(([method, path], index) => [`${method} ${path}`, () => visit(request, method, path, ['beispiel-herbstmarkt', slug]), () => visit(request, ...nameless[index], ['beispiel-nichtda', 'nichtda'])]));
     });
 
     test('a shown design and its picture are forwarded to and told of as before', async ({ request, baseURL }) => {
@@ -1550,11 +1547,9 @@ test.describe('designs the shop does not show', () => {
         const unknown = asked(gone);
 
         try {
-            for (const number of [herbstmarkt, cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id'), designId('beispiel-kaffeepause')]) {
-                for (const [index, [method, path]] of asked(number).entries()) {
-                    expect(await visit(request, method, path, [`=${number}`]), path).toEqual(await visit(request, ...unknown[index], [`=${gone}`]));
-                }
-            }
+            const numbers = [herbstmarkt, cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id'), designId('beispiel-kaffeepause')];
+
+            await alike(numbers.flatMap((number) => asked(number).map(([method, path], index) => [path, () => visit(request, method, path, [`=${number}`]), () => visit(request, ...unknown[index], [`=${gone}`])])));
         } finally {
             cli('post', 'delete', larger, '--force');
         }
@@ -1590,11 +1585,7 @@ test.describe('designs the shop does not show', () => {
             ];
             const unknown = asked('nichtda', missing);
 
-            for (const [index, [method, path]] of asked('entwurfsvorschau', picture).entries()) {
-                const [told, none] = await Promise.all([visit(request, method, path, ['entwurfsvorschau', `=${picture}`]), visit(request, ...unknown[index], ['nichtda', `=${missing}`])]);
-
-                expect(told, `${method} ${path}`).toEqual(none);
-            }
+            await alike(asked('entwurfsvorschau', picture).map(([method, path], index) => [`${method} ${path}`, () => visit(request, method, path, ['entwurfsvorschau', `=${picture}`]), () => visit(request, ...unknown[index], ['nichtda', `=${missing}`])]));
 
             // The draft itself: unknown, not "forbidden" – also as the post whose comments or terms are
             // asked for, which WordPress would not let a visitor read –, and so is its preview.
@@ -1605,11 +1596,7 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/wp-json/wp/v2/stiqon_design_medium?post=${number}`],
             ];
 
-            for (const number of [draft, picture]) {
-                for (const [index, [method, path]] of about(number).entries()) {
-                    expect(await answer(request, method, path, number), `${method} ${path}`).toEqual(await answer(request, ...about(missing)[index], missing));
-                }
-            }
+            await alike([draft, picture].flatMap((number) => about(number).map(([method, path], index) => [`${method} ${path}`, () => answer(request, method, path, number), () => answer(request, ...about(missing)[index], missing)])));
         } finally {
             cli('post', 'delete', draft, '--force');
             cli('post', 'delete', picture, '--force');
@@ -1731,7 +1718,6 @@ test.describe('designs the shop does not show', () => {
                 return { status: response.status(), headers, body };
             };
             const ajax = async (form, number) => said(await page.request.post('/wp-admin/admin-ajax.php', { form, maxRedirects: 0 }), number);
-            const pair = async (ask, number, form) => Promise.all([ask(form(number), number), ask(form(missing), missing)]);
 
             // WordPress' administration answers requests of its pages for anybody logged in: unlocking a post
             // after editing it, and the editor's preview of pictures – by their numbers, or those of a post.
@@ -1743,32 +1729,16 @@ test.describe('designs the shop does not show', () => {
                 (number) => ({ action: 'parse-media-shortcode', type: 'gallery', shortcode: '[gallery]', post_ID: String(number) }),
             ];
 
-            for (const number of [herbstmarkt, picture, designId('beispiel-kaffeepause')]) {
-                for (const form of posts) {
-                    const [told, none] = await pair(ajax, number, form);
-
-                    expect(told, `${JSON.stringify(form(number))}`).toEqual(none);
-                }
-            }
+            await alike([herbstmarkt, picture, designId('beispiel-kaffeepause')].flatMap((number) => posts.map((form) => [JSON.stringify(form(number)), () => ajax(form(number), number), () => ajax(form(missing), missing)])));
 
             // Deleting and approving a comment, which it looks up before it asks whether the customer may.
-            for (const comment of [ofDesign, ofPicture]) {
-                for (const action of ['delete-comment', 'dim-comment']) {
-                    const [told, none] = await pair(ajax, comment, (number) => ({ action, id: String(number) }));
-
-                    expect(told, `${action} ${comment}`).toEqual(none);
-                }
-            }
+            await alike([ofDesign, ofPicture].flatMap((comment) => ['delete-comment', 'dim-comment'].map((action) => [`${action} ${comment}`, () => ajax({ action, id: comment }, comment), () => ajax({ action, id: String(missing) }, missing)])));
 
             // A new comment through the interface, written with the key WordPress' scripts send along.
             const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
             const comment = async (form, number) => said(await page.request.post('/wp-json/wp/v2/comments', { headers, form, maxRedirects: 0 }), number);
 
-            for (const number of [herbstmarkt, picture]) {
-                const [told, none] = await pair(comment, number, (post) => ({ post: String(post), content: 'Prüfung' }));
-
-                expect(told, `comment for ${number}`).toEqual(none);
-            }
+            await alike([herbstmarkt, picture].map((number) => [`comment for ${number}`, () => comment({ post: number, content: 'Prüfung' }, number), () => comment({ post: String(missing), content: 'Prüfung' }, missing)]));
 
             // A shown design is a post like any other there: it may not be unlocked, it takes no comments, and a
             // comment of it may not be deleted or approved – it exists.
@@ -1844,9 +1814,7 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/wp-json/wp/v2/media?parent_exclude=${number}&per_page=100`],
             ];
 
-            for (const [index, [method, path]] of listed(herbstmarkt).entries()) {
-                expect(await answer(request, method, path, herbstmarkt), `${method} ${path}`).toEqual(await answer(request, ...listed(missing)[index], missing));
-            }
+            await alike(listed(herbstmarkt).map(([method, path], index) => [`${method} ${path}`, () => answer(request, method, path, herbstmarkt), () => answer(request, ...listed(missing)[index], missing)]));
 
             const embed = await request.get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(own)}`);
 
