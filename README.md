@@ -344,8 +344,9 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
   - Ein übernommenes Bild verrät durch die Form seiner Adresse und weil es unter `?parent=0` fehlt,
     dass es zu einem Beitrag gehört, den der Besucher nicht sieht – nicht, zu welchem. Unter der
     Adresse eines Bilds ohne Beitrag (`/<Name>/`) fände WordPress es nicht.
-  - Ein Bild aus der Mediathek, das ein Entwurf als Vorschaubild hat, ohne dass es für ihn
-    hochgeladen wurde, nach seinem genauen Namen als Seite gefragt (`/<Name>/`, `?pagename=`):
+  - Ein Bild aus der Mediathek, das ein Design als Vorschaubild hat, solange es nicht erscheint –
+    ein veröffentlichtes, das auf seine Freigabe wartet, ebenso wie ein Entwurf –, ohne dass es für
+    dieses hochgeladen wurde, nach seinem genauen Namen als Seite gefragt (`/<Name>/`, `?pagename=`):
     WordPress sucht einen solchen Pfad unter Seiten und Bildern, schon während es die Adresse
     liest (`get_page_by_path()`), und behandelt die Anfrage von da an als eine nach einem Bild.
     Der Shop nimmt das Bild aus dem Ergebnis, sodass die Adresse allein wie ein fehlender Name
@@ -362,9 +363,13 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
 
   Wer ein Design bearbeiten darf, sieht und bearbeitet es in der Verwaltung und in WordPress'
   Schnittstelle wie jedes andere; im Shop zeigt es ihm nur die Vorschau (`?preview=true`). Wer sonst
-  Beiträge schreiben darf, gilt in der Schnittstelle, in den Anfragen der Verwaltung und im
-  Formular für Kommentare als Mitarbeiter: Ihm antwortet nur das Design selbst wie eine fehlende
-  Nummer; Bilder, Begriffe und Kommentare zeigt WordPress ihm wie sonst.
+  Beiträge schreiben darf, gilt als Mitarbeiter (`Designs::seesAll()`). In der Schnittstelle
+  antwortet ihm nur das Design selbst wie eine fehlende Nummer; Bilder, Begriffe und Kommentare
+  zeigt WordPress ihm wie sonst. In den Anfragen der Verwaltung antwortet WordPress ihm auch zum
+  Design wie sonst – beim Entsperren (`wp-remove-post-lock`) etwa `-1` für eine solche Nummer und
+  `0` für eine fehlende. Im Formular für Kommentare antwortet ihm die Nummer eines solchen Designs
+  oder Bilds wie eine fehlende, wie jedem Besucher; einen Kommentar dazu, auf den er antwortet
+  (`comment_parent`), nimmt es, wie er ist.
 - **Herkunft und Freigabe** (Kasten unter dem Text, nur in der Verwaltung): Higgsfield-
   Auftragsnummer; Vorbilder – je Zeile eine Adresse und ihre Klasse, A für eine Anregung in Stil
   oder Aufbau, B für ein enges Vorbild; Prüfnotiz; und das Häkchen „Freigegeben: Ähnlichkeits-
