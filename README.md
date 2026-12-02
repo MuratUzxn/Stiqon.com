@@ -316,11 +316,13 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
   - **Seitentüren:** WordPress' Formular für Kommentare (`wp-comments-post.php`) und WooCommerces
     Warenkorb (`?wc-ajax=add_to_cart`) antworten auf eine solche Nummer wie auf eine, die es nicht
     gibt (`commentByNumber()`, `cartByNumber()`); der Warenkorb der Store API tut das von sich aus.
-    Ebenso die Anfragen der Verwaltung (`admin-ajax.php`), die WordPress jedem Angemeldeten
-    beantwortet, auch Kunden: einen Beitrag entsperren (`wp-remove-post-lock`), einen Kommentar
-    löschen oder freigeben (`delete-comment`, `dim-comment`); ein Kommentar dazu ist einer, den es
-    nicht gibt. Die Vorschau von Medien im Editor (`parse-media-shortcode`), die Bilder nach ihrer
-    Nummer zeigt, bekommt nur, wer Beiträge schreiben darf (`ajaxByNumber()`).
+    Das Formular nimmt auch einen Kommentar dazu als den, auf den jemand antwortet
+    (`comment_parent`), für einen, den es nicht gibt. Ebenso die Anfragen der Verwaltung
+    (`admin-ajax.php`), die WordPress jedem Angemeldeten beantwortet, auch Kunden: einen Beitrag
+    entsperren (`wp-remove-post-lock`), einen Kommentar löschen oder freigeben (`delete-comment`,
+    `dim-comment`); ein Kommentar dazu ist einer, den es nicht gibt. Die Vorschau von Medien im
+    Editor (`parse-media-shortcode`), die Bilder nach ihrer Nummer zeigt, bekommt nur, wer
+    Beiträge schreiben darf (`ajaxByNumber()`).
   - **WordPress' Schnittstelle** (`/wp-json/…`) listet nichts davon – weder unter den Designs noch
     in der Suche, der Mediathek (auch nicht für `?include=` oder `?parent=<Nummer>`) oder den
     Kommentaren. Nach einer Nummer davon gefragt, antwortet sie wie bei einer, die es nicht gibt,
@@ -354,9 +356,9 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
 
   Wer ein Design bearbeiten darf, sieht und bearbeitet es in der Verwaltung und in WordPress'
   Schnittstelle wie jedes andere; im Shop zeigt es ihm nur die Vorschau (`?preview=true`). Wer sonst
-  Beiträge schreiben darf, gilt in der Schnittstelle und in den Anfragen der Verwaltung als
-  Mitarbeiter: Ihm antwortet nur das Design selbst wie eine fehlende Nummer; Bilder, Begriffe und
-  Kommentare zeigt WordPress ihm wie sonst.
+  Beiträge schreiben darf, gilt in der Schnittstelle, in den Anfragen der Verwaltung und im
+  Formular für Kommentare als Mitarbeiter: Ihm antwortet nur das Design selbst wie eine fehlende
+  Nummer; Bilder, Begriffe und Kommentare zeigt WordPress ihm wie sonst.
 - **Herkunft und Freigabe** (Kasten unter dem Text, nur in der Verwaltung): Higgsfield-
   Auftragsnummer; Vorbilder – je Zeile eine Adresse und ihre Klasse, A für eine Anregung in Stil
   oder Aufbau, B für ein enges Vorbild; Prüfnotiz; und das Häkchen „Freigegeben: Ähnlichkeits-

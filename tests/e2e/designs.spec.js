@@ -1702,13 +1702,16 @@ test.describe('designs the shop does not show', () => {
 
     test('WordPress\' form for comments answers about them as about a post that does not exist', async ({ request }) => {
         const herbstmarkt = designId('beispiel-herbstmarkt');
+        const picture = cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id');
+        const kaffeepause = designId('beispiel-kaffeepause');
+        const konfetti = designId('beispiel-konfetti');
         const comment = (number) => ['POST', '/wp-comments-post.php', [], { comment_post_ID: String(number), comment: 'Prüfung', author: 'Prüfung', email: 'pruefung@example.com' }];
         const unknown = await visit(request, ...comment(missing));
         // An autosave as well, which WordPress would take comments for as for a post of its own.
         const autosave = cli('post', 'create', '--post_type=revision', `--post_parent=${herbstmarkt}`, '--post_status=inherit', `--post_name=${herbstmarkt}-autosave-v1`, '--post_title=Herbstmarkt', '--porcelain');
 
         try {
-            for (const number of [herbstmarkt, cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id'), designId('beispiel-kaffeepause'), autosave]) {
+            for (const number of [herbstmarkt, picture, kaffeepause, autosave]) {
                 expect(await visit(request, ...comment(number)), String(number)).toEqual(unknown);
             }
         } finally {
@@ -1716,7 +1719,24 @@ test.describe('designs the shop does not show', () => {
         }
 
         // A shown design takes no comments, and says so, as before.
-        expect((await visit(request, ...comment(designId('beispiel-konfetti')))).status).toBe(403);
+        expect((await visit(request, ...comment(konfetti))).status).toBe(403);
+
+        // The comment a reply answers WordPress looks up before the post, and refuses a reply to one that does
+        // not exist. A comment of one of them – older than its wait, or from staff – is such a one, whatever
+        // post the reply is for; one of a shown design is let through to the post, as a reply to none is.
+        const [ofDesign, ofPicture, ofKaffeepause, ofShown] = [herbstmarkt, picture, kaffeepause, konfetti].map((post) => cli('comment', 'create', `--comment_post_ID=${post}`, '--comment_content=Prüfung', '--comment_author=Prüfung', '--comment_approved=1', '--porcelain'));
+        const reply = (parent, post = missing) => ['POST', '/wp-comments-post.php', [], { comment_post_ID: String(post), comment_parent: String(parent), comment: 'Prüfung', author: 'Prüfung', email: 'pruefung@example.com' }];
+
+        try {
+            await alike([ofDesign, ofPicture, ofKaffeepause].flatMap((parent) => [missing, konfetti].map((post) => [`reply to ${parent} for ${post}`, () => visit(request, ...reply(parent, post)), () => visit(request, ...reply(missing, post))])));
+
+            const toShown = await visit(request, ...reply(ofShown));
+
+            expect(toShown).toEqual(await visit(request, ...reply(0)));
+            expect(toShown.status).toBe(200);
+        } finally {
+            cli('comment', 'delete', ofDesign, ofPicture, ofKaffeepause, ofShown, '--force');
+        }
     });
 
     test('a customer is answered about them as about a number that does not exist, also by the administration\'s requests', async ({ page }, testInfo) => {
@@ -1770,11 +1790,17 @@ test.describe('designs the shop does not show', () => {
 
             await alike([herbstmarkt, picture].map((number) => [`comment for ${number}`, () => comment({ post: number, content: 'Prüfung' }, number), () => comment({ post: String(missing), content: 'Prüfung' }, missing)]));
 
+            // A reply through WordPress' form for comments, which looks up the comment it answers before the post.
+            const reply = async (parent) => said(await page.request.post('/wp-comments-post.php', { form: { comment_post_ID: String(missing), comment_parent: String(parent), comment: 'Prüfung' }, maxRedirects: 0 }));
+
+            await alike([ofDesign, ofPicture].map((parent) => [`reply to ${parent}`, () => reply(parent), () => reply(missing)]));
+
             // A shown design is a post like any other there: it may not be unlocked, it takes no comments, and a
-            // comment of it may not be deleted or approved – it exists.
+            // comment of it may not be deleted or approved – it exists; a reply to it goes on to the post.
             expect((await ajax(posts[0](konfetti))).body).toBe('-1');
             expect(JSON.parse((await comment({ post: konfetti, content: 'Prüfung' })).body).code).toBe('rest_comment_closed');
             expect([(await ajax({ action: 'delete-comment', id: ofShown })).body, (await ajax({ action: 'dim-comment', id: ofShown })).body]).toEqual(['-1', '-1']);
+            expect((await reply(ofShown)).status).toBe(200);
         } finally {
             cli('comment', 'delete', ofDesign, ofPicture, ofShown, '--force');
             cli('user', 'delete', login, '--yes');
@@ -1801,6 +1827,33 @@ test.describe('designs the shop does not show', () => {
             expect(response.status()).toBe(302);
             expect(response.headers().location).toContain(cli('eval', `echo get_permalink(${Number(product)});`));
             expect(cli('comment', 'list', `--post_id=${product}`, '--status=all', '--type=review', '--format=count')).toBe('1');
+        } finally {
+            cli('option', 'update', 'woocommerce_enable_reviews', reviews);
+
+            for (const id of cli('comment', 'list', `--post_id=${product}`, '--status=all', '--format=ids').split(' ').filter(Boolean)) {
+                cli('comment', 'delete', id, '--force');
+            }
+        }
+    });
+
+    test('a reply to a review of a product still goes through WordPress\' form for comments', async ({ request }) => {
+        const product = cli('eval', 'echo wc_get_products(["type" => "variable", "limit" => 1, "return" => "ids"])[0];');
+        const reviews = cli('option', 'get', 'woocommerce_enable_reviews');
+
+        cli('option', 'update', 'woocommerce_enable_reviews', 'yes');
+
+        try {
+            // The review is written here rather than through the form: WordPress refuses a second comment from the
+            // same address within seconds.
+            const review = cli('comment', 'create', `--comment_post_ID=${product}`, '--comment_content=Prüfung einer Bewertung', '--comment_author=Prüfung', '--comment_type=review', '--comment_approved=1', '--porcelain');
+            const response = await request.post('/wp-comments-post.php', {
+                form: { comment_post_ID: product, comment_parent: review, comment: 'Prüfung einer Antwort', author: 'Antwort', email: 'antwort@example.com' },
+                maxRedirects: 0,
+            });
+
+            expect(response.status()).toBe(302);
+            expect(response.headers().location).toContain(cli('eval', `echo get_permalink(${Number(product)});`));
+            expect(cli('comment', 'list', `--post_id=${product}`, '--status=all', `--parent=${review}`, '--format=count')).toBe('1');
         } finally {
             cli('option', 'update', 'woocommerce_enable_reviews', reviews);
 
@@ -1900,6 +1953,17 @@ test.describe('designs the shop does not show', () => {
             const preview = await page.request.post('/wp-admin/admin-ajax.php', { form: { action: 'parse-media-shortcode', type: 'gallery', shortcode } });
 
             expect((await preview.json()).data?.body ?? '', shortcode).toContain('beispiel-herbstmarkt');
+        }
+
+        // In WordPress' form for comments, a reply to a comment of it goes on to the post, which here does not
+        // exist; a reply to a comment that does not exist is refused.
+        const comment = cli('comment', 'create', `--comment_post_ID=${id}`, '--comment_content=Prüfung', '--comment_author=Prüfung', '--comment_approved=1', '--porcelain');
+        const reply = async (parent) => (await page.request.post('/wp-comments-post.php', { form: { comment_post_ID: String(missing), comment_parent: String(parent), comment: 'Prüfung' }, maxRedirects: 0 })).status();
+
+        try {
+            expect([await reply(comment), await reply(missing)]).toEqual([200, 403]);
+        } finally {
+            cli('comment', 'delete', comment, '--force');
         }
 
         try {

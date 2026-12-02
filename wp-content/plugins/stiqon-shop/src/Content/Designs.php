@@ -1087,11 +1087,23 @@ final class Designs
      * is not shown, or a picture of one, is named as the number that does not
      * exist (NOWHERE) before WordPress reads the form, so it answers as for
      * one by itself. Reviews of products go through the same form, untouched.
+     *
+     * The comment a reply answers (comment_parent) WordPress looks up before
+     * the post, for anybody: one that does not exist it refuses, one that does
+     * it lets through. To whoever may not see what the shop keeps back
+     * (seesAll()), a comment of such a design or picture is one that does not
+     * exist there (commentOfKnown()), as in the administration's requests.
      */
     public static function commentByNumber(): void
     {
-        if (($GLOBALS['pagenow'] ?? '') === 'wp-comments-post.php') {
-            self::askedInForm('comment_post_ID');
+        if (($GLOBALS['pagenow'] ?? '') !== 'wp-comments-post.php') {
+            return;
+        }
+
+        self::askedInForm('comment_post_ID');
+
+        if (! self::seesAll()) {
+            add_filter('get_comment', [self::class, 'commentOfKnown']);
         }
     }
 
@@ -1147,7 +1159,7 @@ final class Designs
 
     /**
      * A comment, unless it is one of what the visitor must not learn of: then
-     * none, as a comment that does not exist (ajaxByNumber()).
+     * none, as a comment that does not exist (ajaxByNumber(), commentByNumber()).
      */
     public static function commentOfKnown(mixed $comment): mixed
     {
