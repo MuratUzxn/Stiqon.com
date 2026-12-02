@@ -502,8 +502,9 @@ final class Checks
     /**
      * Whether a visitor can download the file at a path: as the web server
      * reaches it – a path without "..", lying in a folder it serves, through
-     * whatever links on the way – or where the file is (resolved()), in a
-     * folder it serves.
+     * whatever links on the way – or in a folder it serves as the system takes
+     * the path (resolved()): the file's entry in its folder, which the server
+     * follows where it is a link, and where what is written lands.
      *
      * @param list<string> $roots
      */
@@ -516,6 +517,7 @@ final class Checks
             $candidates[] = self::lexical($path);
         }
 
+        $candidates[] = rtrim(self::resolved(dirname($path)), '/').'/'.basename($path);
         $candidates[] = self::resolved($path);
 
         foreach ($candidates as $candidate) {
