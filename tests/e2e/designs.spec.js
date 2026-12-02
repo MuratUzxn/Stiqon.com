@@ -1649,6 +1649,85 @@ test.describe('designs the shop does not show', () => {
         expect((await visit(request, ...comment(designId('beispiel-konfetti')))).status).toBe(403);
     });
 
+    test('a customer is answered about them as about a number that does not exist, also by the administration\'s requests', async ({ page }, testInfo) => {
+        const login = `kunde${testInfo.project.name.replace(/\W/g, '')}${Date.now()}`;
+        const password = `Kunde-${Date.now()}`;
+        const herbstmarkt = designId('beispiel-herbstmarkt');
+        const picture = cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id');
+        const konfetti = designId('beispiel-konfetti');
+        // Comments of the design and its picture – older than its wait, or from staff –, and of a shown design.
+        const [ofDesign, ofPicture, ofShown] = [herbstmarkt, picture, konfetti].map((post) => cli('comment', 'create', `--comment_post_ID=${post}`, '--comment_content=Prüfung', '--comment_author=Prüfung', '--comment_approved=1', '--porcelain'));
+
+        cli('user', 'create', login, `${login}@example.com`, '--role=customer', `--user_pass=${password}`);
+
+        try {
+            await page.goto('/mein-konto/');
+            await page.locator('#username').fill(login);
+            await page.locator('#password').evaluate((field, value) => {
+                field.value = value;
+            }, password);
+            await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+            await expect(page.locator('.woocommerce-MyAccount-navigation')).toBeVisible();
+
+            // Status, every header but the date and the key of the login, and the body – the number asked for
+            // put in its place where it comes back, and the time, where a request is answered with it.
+            const said = async (response, number) => {
+                const { date, 'x-wp-nonce': nonce, ...headers } = response.headers();
+                const body = (await response.text()).replace(/^[0-9]{10}$/, '<time>').replaceAll(` ${number} `, ' <asked> ');
+
+                return { status: response.status(), headers, body };
+            };
+            const ajax = async (form, number) => said(await page.request.post('/wp-admin/admin-ajax.php', { form, maxRedirects: 0 }), number);
+            const pair = async (ask, number, form) => Promise.all([ask(form(number), number), ask(form(missing), missing)]);
+
+            // WordPress' administration answers requests of its pages for anybody logged in: unlocking a post
+            // after editing it, and the editor's preview of pictures – by their numbers, or those of a post.
+            const posts = [
+                (number) => ({ action: 'wp-remove-post-lock', post_ID: String(number), active_post_lock: '1:1' }),
+                (number) => ({ action: 'parse-media-shortcode', type: 'gallery', shortcode: `[gallery ids="${number}" link="file"]` }),
+                (number) => ({ action: 'parse-media-shortcode', type: 'gallery', shortcode: `[gallery include="${number}"]` }),
+                (number) => ({ action: 'parse-media-shortcode', type: 'gallery', shortcode: `[gallery id="${number}"]` }),
+                (number) => ({ action: 'parse-media-shortcode', type: 'gallery', shortcode: '[gallery]', post_ID: String(number) }),
+            ];
+
+            for (const number of [herbstmarkt, picture, designId('beispiel-kaffeepause')]) {
+                for (const form of posts) {
+                    const [told, none] = await pair(ajax, number, form);
+
+                    expect(told, `${JSON.stringify(form(number))}`).toEqual(none);
+                }
+            }
+
+            // Deleting and approving a comment, which it looks up before it asks whether the customer may.
+            for (const comment of [ofDesign, ofPicture]) {
+                for (const action of ['delete-comment', 'dim-comment']) {
+                    const [told, none] = await pair(ajax, comment, (number) => ({ action, id: String(number) }));
+
+                    expect(told, `${action} ${comment}`).toEqual(none);
+                }
+            }
+
+            // A new comment through the interface, written with the key WordPress' scripts send along.
+            const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
+            const comment = async (form, number) => said(await page.request.post('/wp-json/wp/v2/comments', { headers, form, maxRedirects: 0 }), number);
+
+            for (const number of [herbstmarkt, picture]) {
+                const [told, none] = await pair(comment, number, (post) => ({ post: String(post), content: 'Prüfung' }));
+
+                expect(told, `comment for ${number}`).toEqual(none);
+            }
+
+            // A shown design is a post like any other there: it may not be unlocked, it takes no comments, and a
+            // comment of it may not be deleted or approved – it exists.
+            expect((await ajax(posts[0](konfetti))).body).toBe('-1');
+            expect(JSON.parse((await comment({ post: konfetti, content: 'Prüfung' })).body).code).toBe('rest_comment_closed');
+            expect([(await ajax({ action: 'delete-comment', id: ofShown })).body, (await ajax({ action: 'dim-comment', id: ofShown })).body]).toEqual(['-1', '-1']);
+        } finally {
+            cli('comment', 'delete', ofDesign, ofPicture, ofShown, '--force');
+            cli('user', 'delete', login, '--yes');
+        }
+    });
+
     test('a review of a product still goes through WordPress\' form for comments', async ({ request }) => {
         const product = cli('eval', 'echo wc_get_products(["type" => "variable", "limit" => 1, "return" => "ids"])[0];');
         const review = () => request.post('/wp-comments-post.php', {
@@ -1757,6 +1836,13 @@ test.describe('designs the shop does not show', () => {
         expect((await (await get(`/wp-json/wp/v2/search?include=${id}`)).json()).map((result) => result.title)).toEqual(['Herbstmarkt']);
         expect((await (await get(`/wp-json/wp/v2/stiqon_design_occasion?post=${id}`)).json()).map((term) => term.slug)).toContain('feier');
         expect((await get(`/wp-json/wp/v2/stiqon_design/${id}/autosaves`)).status()).toBe(200);
+
+        // The editor's preview of its picture, which a customer is refused, and of its pictures by the design.
+        for (const shortcode of [`[gallery ids="${picture}"]`, `[gallery id="${id}"]`]) {
+            const preview = await page.request.post('/wp-admin/admin-ajax.php', { form: { action: 'parse-media-shortcode', type: 'gallery', shortcode } });
+
+            expect((await preview.json()).data?.body ?? '', shortcode).toContain('beispiel-herbstmarkt');
+        }
 
         try {
             const edited = await page.request.post(`/wp-json/wp/v2/stiqon_design/${id}`, { headers, data: { excerpt: 'Für die Prüfung geändert.' } });

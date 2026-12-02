@@ -4,6 +4,7 @@ namespace Stiqon\Shop\Content;
 
 use Stiqon\Shop\Catalog\Areas;
 use WeakMap;
+use WP_Comment;
 use WP_Post;
 use WP_Query;
 use WP_REST_Comments_Controller;
@@ -129,6 +130,7 @@ final class Designs
         add_filter('attachment_link', [self::class, 'pictureAddress'], 10, 2);
         add_action('wp_loaded', [self::class, 'commentByNumber']);
         add_filter('woocommerce_add_to_cart_product_id', [self::class, 'cartByNumber']);
+        add_action('admin_init', [self::class, 'ajaxByNumber']);
         add_action('pre_get_posts', [self::class, 'listed']);
         add_action('save_post_'.self::TYPE, [self::class, 'forgetShown']);
         add_action('deleted_post', [self::class, 'forgetShown']);
@@ -1073,6 +1075,31 @@ final class Designs
     }
 
     /**
+     * A post's number as WordPress is to be asked about it on the shop's side
+     * doors: the number that does not exist (NOWHERE) where the visitor must
+     * not learn of the post, otherwise the visitor's own.
+     */
+    private static function asked(mixed $id): mixed
+    {
+        return is_numeric($id) && self::unknown((int) $id) ? self::NOWHERE : $id;
+    }
+
+    /**
+     * The same for a field of a form WordPress reads itself ($_POST), read as
+     * it reads a number: the field names the number that does not exist
+     * instead, before WordPress reads it.
+     */
+    private static function askedInForm(string $field): void
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the number is only compared; WordPress checks the form.
+        $value = $_POST[$field] ?? null;
+
+        if (is_scalar($value) && self::asked((int) wp_unslash($value)) === self::NOWHERE) {
+            $_POST[$field] = (string) self::NOWHERE;
+        }
+    }
+
+    /**
      * WordPress' form for comments (wp-comments-post.php) names its post by
      * number, and answers for one that exists – a design included – that its
      * comments are closed, for one that does not with nothing. A design that
@@ -1082,12 +1109,8 @@ final class Designs
      */
     public static function commentByNumber(): void
     {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WordPress' form has no nonce; the number is only compared.
-        $id = $_POST['comment_post_ID'] ?? null;
-
-        // Read as WordPress reads it (wp_handle_comment_submission()).
-        if (($GLOBALS['pagenow'] ?? '') === 'wp-comments-post.php' && $id !== null && self::unknown((int) wp_unslash($id))) {
-            $_POST['comment_post_ID'] = (string) self::NOWHERE;
+        if (($GLOBALS['pagenow'] ?? '') === 'wp-comments-post.php') {
+            self::askedInForm('comment_post_ID');
         }
     }
 
@@ -1100,7 +1123,54 @@ final class Designs
      */
     public static function cartByNumber(mixed $id): mixed
     {
-        return is_numeric($id) && self::unknown((int) $id) ? self::NOWHERE : $id;
+        return self::asked($id);
+    }
+
+    /**
+     * WordPress' administration answers the requests of its pages
+     * (admin-ajax.php) for anybody logged in – a customer as well. Some take a
+     * post or a comment by number and look it up before they ask whether the
+     * visitor may, and so tell one that exists from one that does not:
+     * unlocking a post after editing (wp-remove-post-lock), deleting and
+     * approving a comment (delete-comment, dim-comment). To whoever may not see
+     * what the shop keeps back (seesAll()), a design that is not shown, or a
+     * picture of one, is the number that does not exist there, and a comment
+     * of it a comment that does not exist (commentOfKnown()): WordPress
+     * answers as for those by itself.
+     *
+     * The editor's preview of media (parse-media-shortcode) shows any picture
+     * by its number, and the pictures uploaded for any post (a gallery), to
+     * whoever asks. It is the editor's: to anybody else it is refused, as
+     * WordPress refuses a preview it does not make – whatever it names.
+     */
+    public static function ajaxByNumber(): void
+    {
+        if (! wp_doing_ajax() || self::seesAll()) {
+            return;
+        }
+
+        add_filter('get_comment', [self::class, 'commentOfKnown']);
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only compared; WordPress checks the request.
+        $action = $_POST['action'] ?? null;
+
+        if ($action === 'wp-remove-post-lock') {
+            self::askedInForm('post_ID');
+        }
+
+        if ($action === 'parse-media-shortcode') {
+            // Where WordPress adds its own handler of the request (admin-ajax.php), and before it.
+            add_action('wp_ajax_parse-media-shortcode', static fn () => wp_send_json_error(), 0);
+        }
+    }
+
+    /**
+     * A comment, unless it is one of what the visitor must not learn of: then
+     * none, as a comment that does not exist (ajaxByNumber()).
+     */
+    public static function commentOfKnown(mixed $comment): mixed
+    {
+        return $comment instanceof WP_Comment && self::unknown((int) $comment->comment_post_ID) ? null : $comment;
     }
 
     /**
@@ -1215,7 +1285,7 @@ final class Designs
 
         foreach (['post_parent__in', 'post_parent__not_in'] as $key) {
             if (! empty($arguments[$key])) {
-                $arguments[$key] = array_map(static fn (mixed $id): int => self::unknown((int) $id) ? self::NOWHERE : (int) $id, (array) $arguments[$key]);
+                $arguments[$key] = array_map(static fn (mixed $id): int => (int) self::asked((int) $id), (array) $arguments[$key]);
             }
         }
 
