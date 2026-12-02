@@ -1489,6 +1489,40 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('a shown design and its picture are forwarded to and told of as before', async ({ request, baseURL }) => {
+        const konfetti = designId('beispiel-konfetti');
+        const picture = cli('post', 'meta', 'get', konfetti, '_thumbnail_id');
+        const file = new RegExp(`^${baseURL}/wp-content/uploads/.+/beispiel-konfetti\\.png`);
+
+        // WordPress forwards to the design and its picture – the file, where pages of pictures are switched
+        // off – from their numbers, and from their addresses tidied up.
+        for (const [path, to] of [
+            [`/?p=${konfetti}`, `${baseURL}/design/beispiel-konfetti/`],
+            [`/?p=${konfetti}&preview=true`, `${baseURL}/design/beispiel-konfetti/`],
+            ['/design/beispiel-konfetti/!', `${baseURL}/design/beispiel-konfetti/`],
+            ['/design//beispiel-konfetti/index.php', `${baseURL}/design/beispiel-konfetti/`],
+            ['/design/beispiel-konfetti/)?robots=1', `${baseURL}/design/beispiel-konfetti?robots=1`],
+            ['/design/beispiel-konfetti/konfetti/!', `${baseURL}/design/beispiel-konfetti/konfetti/`],
+            [`/?attachment_id=${picture}`, file],
+            [`/?attachment_id=${picture}&robots=1`, file],
+            [`/?sitemap=x&attachment_id=${picture}`, file],
+        ]) {
+            const response = await request.get(path, { maxRedirects: 0 });
+
+            expect(response.status(), path).toBe(301);
+            typeof to === 'string' ? expect(response.headers().location, path).toBe(to) : expect(response.headers().location, path).toMatch(to);
+        }
+
+        // In the interface the picture keeps its post, its address below the design's and the link to it,
+        // and is listed among the design's pictures.
+        const media = await (await request.get(`/wp-json/wp/v2/media/${picture}`)).json();
+
+        expect(media.post).toBe(Number(konfetti));
+        expect(media.link).toBe(`${baseURL}/design/beispiel-konfetti/konfetti/`);
+        expect((media._links['wp:attached-to'] ?? []).map((link) => link.href)).toEqual([`${baseURL}/wp-json/wp/v2/stiqon_design/${konfetti}`]);
+        expect((await (await request.get(`/wp-json/wp/v2/media?parent=${konfetti}`)).json()).map((item) => String(item.id))).toEqual([picture]);
+    });
+
     test('asked for beside a larger number, they answer as a number that does not exist beside it', async ({ request }) => {
         // WordPress forwards a request that names a picture and a page to the post of the larger number;
         // a number that does not exist loses there to a larger one, and so must theirs.

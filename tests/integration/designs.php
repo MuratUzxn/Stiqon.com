@@ -365,7 +365,27 @@ try {
         $expect($counts === $sorted && $asc === array_reverse($desc), "Ordered by count, {$taxonomy} is not in the order of the counts visitors are told, both ways: ".wp_json_encode([$desc, $asc]).'.');
         $expect([$desc, $asc] === $before[$taxonomy], "Designs visitors do not see weigh in the order of {$taxonomy} by count: ".wp_json_encode([$desc, $asc]).' against '.wp_json_encode($before[$taxonomy]).'.');
     }
+
+    // Staff are told WordPress' own counts, of every design, and the list is ordered by them.
+    $admin = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+
+    if ($admin instanceof WP_User) {
+        wp_set_current_user($admin->ID);
+
+        foreach ([Designs::MEDIUM, Designs::OCCASION] as $taxonomy) {
+            $desc = $ordered($taxonomy, 'desc');
+            $stored = array_map(static fn (string $slug): int => (int) get_term_by('slug', $slug, $taxonomy)->count, array_column($desc, 0));
+            $sorted = $stored;
+            rsort($sorted);
+
+            $expect($desc !== [] && array_column($desc, 1) === $stored && $stored === $sorted, "Staff are no longer told {$taxonomy} in WordPress' order by count: ".wp_json_encode($desc).'.');
+        }
+
+        wp_set_current_user(0);
+    }
 } finally {
+    wp_set_current_user(0);
+
     foreach ($added as [$id, $slug, $taxonomy]) {
         wp_remove_object_terms($id, $slug, $taxonomy);
     }
