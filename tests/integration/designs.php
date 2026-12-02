@@ -264,6 +264,36 @@ if ($unreleased !== null) {
         $expect($asked()['p'] === (string) $unreleased->ID && $asked()['attachment_id'] === (string) $waiting, 'Staff no longer find a design that waits for its release by number.');
         wp_set_current_user(0);
     }
+
+    // A picture a shown design took from one that is not shown – uploaded for it – would lead through
+    // that design's address (/design/<design>/<picture>/). Visitors are given the picture's own, in its
+    // embed and the interface as well; staff the real one. Here the first shown design takes it.
+    $taker = Designs::shownIds()[0];
+    $took = static fn (mixed $value, mixed $id, mixed $key, mixed $single): mixed => (int) $id === $taker && in_array($key, ['_thumbnail_id', Designs::RELEASED], true) ? ($single ? (string) $waiting : [(string) $waiting]) : $value;
+    $away = '/'.Designs::ARCHIVE.'/'.$unreleased->post_name.'/';
+
+    add_filter('get_post_metadata', $took, 10, 4);
+    Designs::forgetShown();
+
+    try {
+        $own = home_url('/?attachment_id='.$waiting);
+        $embed = get_oembed_response_data($waiting, 600);
+        $media = $guest('/wp/v2/media/'.$waiting)->get_data();
+
+        $expect(in_array($taker, Designs::shownIds(), true) && ! in_array($waiting, Designs::hidden()['images'], true), 'A design that took the picture of one that is not shown is not shown with it.');
+        $expect(get_permalink($waiting) === $own, 'A picture a shown design took from one that is not shown leads visitors through that one: '.get_permalink($waiting).'.');
+        $expect(is_array($embed) && ! str_contains((string) $embed['html'], $away), 'The embed of a picture a shown design took from one that is not shown names that one.');
+        $expect(($media['link'] ?? null) === $own, 'The interface gives visitors the address of a picture a shown design took from one that is not shown through that one: '.wp_json_encode($media['link'] ?? null).'.');
+
+        if ($administrator instanceof WP_User) {
+            wp_set_current_user($administrator->ID);
+            $expect(str_contains((string) get_permalink($waiting), $away), 'Staff are no longer given the real address of a picture.');
+        }
+    } finally {
+        wp_set_current_user(0);
+        remove_filter('get_post_metadata', $took, 10);
+        Designs::forgetShown();
+    }
 }
 
 // A design leads only to an area whose page is published, as the navigation does: with the

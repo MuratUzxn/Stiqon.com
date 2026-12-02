@@ -1492,6 +1492,47 @@ test.describe('designs the shop does not show', () => {
         }
     });
 
+    test('a picture a shown design took from one that is not shown does not lead to that one', async ({ request, baseURL }) => {
+        // Uploaded for "Herbstmarkt", its address would lead through that design's: /design/beispiel-herbstmarkt/<picture>/.
+        const konfetti = designId('beispiel-konfetti');
+        const checked = cli('post', 'meta', 'get', konfetti, '_thumbnail_id');
+        const picture = cli('post', 'meta', 'get', designId('beispiel-herbstmarkt'), '_thumbnail_id');
+        const slug = cli('post', 'get', picture, '--field=post_name');
+        const own = `${baseURL}/?attachment_id=${picture}`;
+        const away = '/design/beispiel-herbstmarkt/';
+
+        cli('post', 'meta', 'update', konfetti, '_thumbnail_id', picture);
+        release(konfetti);
+
+        try {
+            // Shown now, by an address of its own: in the interface, and in its embed.
+            expect((await (await request.get(`/wp-json/wp/v2/media/${picture}`)).json()).link).toBe(own);
+
+            const embed = await request.get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(own)}`);
+
+            expect(embed.status()).toBe(200);
+            expect((await embed.json()).html).not.toContain(away);
+
+            // Its page, where pages of pictures are switched on, and the way there from the design's address.
+            cli('option', 'update', 'wp_attachment_pages_enabled', '1');
+
+            for (const path of [`/?attachment_id=${picture}`, `/?attachment_id=${picture}&embed=true`]) {
+                const response = await request.get(path, { maxRedirects: 0 });
+
+                expect(response.status(), path).toBe(200);
+                expect(await response.text(), path).not.toContain(away);
+            }
+
+            for (const design of ['beispiel-herbstmarkt', 'beispiel-nichtda']) {
+                expect((await request.get(`/design/${design}/${slug}/`, { maxRedirects: 0 })).headers().location, design).toBe(own);
+            }
+        } finally {
+            cli('option', 'update', 'wp_attachment_pages_enabled', '0');
+            cli('post', 'meta', 'update', konfetti, '_thumbnail_id', checked);
+            release(konfetti);
+        }
+    });
+
     test('staff see them in WordPress\' interface, and edit them', async ({ page, isMobile }) => {
         test.skip(isMobile, 'The administration is tested on the desktop.');
 

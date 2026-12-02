@@ -110,6 +110,7 @@ final class Designs
         add_filter('the_posts', [self::class, 'onlyShown'], 10, 2);
         add_filter('redirect_canonical', [self::class, 'noWayToHidden'], 10, 2);
         add_filter('old_slug_redirect_post_id', [self::class, 'noOldAddress']);
+        add_filter('attachment_link', [self::class, 'pictureAddress'], 10, 2);
         add_action('pre_get_posts', [self::class, 'listed']);
         add_action('save_post_'.self::TYPE, [self::class, 'forgetShown']);
         add_action('deleted_post', [self::class, 'forgetShown']);
@@ -951,6 +952,21 @@ final class Designs
     public static function noOldAddress(mixed $id): mixed
     {
         return is_numeric($id) && self::unknown((int) $id) ? 0 : $id;
+    }
+
+    /**
+     * A picture's address leads through the post it was uploaded for:
+     * /design/<design>/<picture>/. A picture a shown design uses may have been
+     * uploaded for one that is not shown, and its address would give that one
+     * away – wherever WordPress names it: a redirect, an embed, the head of its
+     * page, the interface. To whoever may not learn of that design, the picture
+     * has the address WordPress gives one whose post is not there.
+     */
+    public static function pictureAddress(mixed $link, mixed $id): mixed
+    {
+        $post = is_numeric($id) ? get_post((int) $id) : null;
+
+        return $post instanceof WP_Post && self::unknown($post->post_parent) ? home_url('/?attachment_id='.$post->ID) : $link;
     }
 
     /**
