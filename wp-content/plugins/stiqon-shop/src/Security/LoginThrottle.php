@@ -63,8 +63,8 @@ final class LoginThrottle
     /** The column of the users table whose collation decides which names are one (charset, collation). */
     private static ?array $collation = null;
 
-    /** The weight of a space under that collation, as hexadecimal ('' where it cannot be told). */
-    private static ?string $space = null;
+    /** The collation names are weighed under, and the weight of a space under it, as hexadecimal ('' where it cannot be told). */
+    private static ?array $scale = null;
 
     /** The connection whose lock this request holds. */
     private static ?string $held = null;
@@ -408,8 +408,9 @@ final class LoginThrottle
 
     /**
      * How a name appears in a connection's state: a hash, never the name – of
-     * the name's weight under the users table's collation, so that every
-     * spelling the database takes for one name is one key.
+     * the name's weight under the users table's collation (or one that takes
+     * still more names for one: weight()), so that every spelling the database
+     * takes for one name is one key.
      */
     private static function nameKey(string $name): string
     {
@@ -455,49 +456,72 @@ final class LoginThrottle
 
         if (self::$collation !== []) {
             [$charset, $collation] = self::$collation;
-            $weigh = static fn (string $text): ?string => $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $text));
-            $weight = $weigh($name);
+            $under = static fn (string $by): \Closure => static fn (string $text): ?string => $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$by}))", $text));
 
-            // The weight of a space: what " x" weighs more than "x" – a space in front, where no
-            // collation joins it to the letter (in Danish, "aa" is one letter: å).
-            if (self::$space === null) {
-                $spaced = (string) $weigh(' x');
-                $plain = (string) $weigh('x');
-                self::$space = $plain !== '' && strlen($spaced) > strlen($plain) && str_ends_with($spaced, $plain) ? substr($spaced, 0, -strlen($plain)) : '';
+            // Weighed under the column's own collation where a space can be weighed there. One that
+            // weighs several levels (the uca1400 ones accent- or case-sensitive) cannot be used so: its
+            // space cannot be told, and its weight keeps what its comparison passes over (under
+            // "_ai_cs", marks inside a name: "k̅unde" is "kunde"). Its sibling that compares the base
+            // letters only ("_ai_ci") takes every two names it takes for one for one as well – and some
+            // it tells apart, which makes the brake only stricter at that address.
+            if (self::$scale === null) {
+                self::$scale = [$collation, self::spaceUnder($under($collation))];
+                $coarse = (string) preg_replace('/(?:_nopad)?_a[is]_c[is]$/', '_ai_ci', $collation);
+
+                if (self::$scale[1] === '' && $coarse !== $collation && ($space = self::spaceUnder($under($coarse))) !== '') {
+                    self::$scale = [$coarse, $space];
+                }
             }
 
-            // A collation whose space cannot be weighed (one that weighs several levels, the uca1400
-            // ones accent- or case-sensitive): the end of the name is taken off by the database's own
-            // comparison instead – a last character without which the name is still the same name –
-            // and what is left weighed.
-            if (self::$space === '' && is_string($weight)) {
+            [$by, $space] = self::$scale;
+            $weigh = $under($by);
+            $weight = $weigh($name);
+
+            // A collation of several levels without such a sibling (Thai, say): the end of the name is
+            // taken off by the database's own comparison – the shortest beginning of the name it still
+            // takes for the whole, found by halving however long the name – and what is left weighed.
+            if ($space === '' && is_string($weight)) {
                 $same = static fn (string $one, string $other): bool => (string) $wpdb->get_var($wpdb->prepare("SELECT CONVERT(%s USING {$charset}) COLLATE {$collation} = CONVERT(%s USING {$charset}) COLLATE {$collation}", $one, $other)) === '1';
-                $trimmed = $name;
+                [$shortest, $longest] = [0, mb_strlen($name, 'UTF-8')];
 
-                for ($step = 0; $step < 64 && $trimmed !== ''; $step++) {
-                    $shorter = mb_substr($trimmed, 0, -1, 'UTF-8');
+                while ($shortest < $longest) {
+                    $half = intdiv($shortest + $longest, 2);
 
-                    if (! $same($shorter, $trimmed)) {
-                        break;
+                    if ($same(mb_substr($name, 0, $half, 'UTF-8'), $name)) {
+                        $longest = $half;
+                    } else {
+                        $shortest = $half + 1;
                     }
-
-                    $trimmed = $shorter;
                 }
 
-                $weight = $weigh($trimmed);
+                $weight = $weigh(mb_substr($name, 0, $longest, 'UTF-8'));
             }
 
             // The database compares names as if the shorter were filled up with spaces: whatever
             // weighs like a space at the end of a name – with or without characters it ignores in
             // between – makes no new name, but the weight keeps it. Taken off by its weight.
-            while (is_string($weight) && self::$space !== '' && str_ends_with($weight, self::$space)) {
-                $weight = substr($weight, 0, -strlen(self::$space));
+            while (is_string($weight) && $space !== '' && str_ends_with($weight, $space)) {
+                $weight = substr($weight, 0, -strlen($space));
             }
         }
 
         $wpdb->suppress_errors($quiet);
 
         return is_string($weight) ? $weight : null;
+    }
+
+    /**
+     * The weight of a space, as a function weighs it: what " x" weighs more
+     * than "x" – a space in front, where no collation joins it to the letter (in
+     * Danish, "aa" is one letter: å). '' where that is no beginning of the other
+     * (a collation of several levels) or where the database cannot tell.
+     */
+    private static function spaceUnder(callable $weigh): string
+    {
+        $spaced = (string) $weigh(' x');
+        $plain = (string) $weigh('x');
+
+        return $plain !== '' && strlen($spaced) > strlen($plain) && str_ends_with($spaced, $plain) ? substr($spaced, 0, -strlen($plain)) : '';
     }
 
     private static function store(string $key, array $state, int $now): void

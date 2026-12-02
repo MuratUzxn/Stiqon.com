@@ -323,24 +323,49 @@ foreach ([" \u{200B}", "\u{00A0}\u{200B}", " \u{2060}", "\u{3000}\u{FEFF}", " \u
 
 $expect($locked(wp_authenticate($hidden->user_login, $hiddenPassword)), 'A space followed by an ignored character at the end of a name gets past the brake.');
 
-// A collation that weighs several levels (uca1400, accent- or case-sensitive) leaves no space to weigh:
-// the end of a name is taken off by the database's own comparison there. Tried by pointing the brake at
-// such a collation for a moment.
-if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_uca1400_as_ci'") !== null) {
+// A collation that weighs several levels (uca1400 accent- or case-sensitive, Thai) leaves no space to
+// weigh, and under "_ai_cs" its weight keeps the marks its comparison passes over: names are weighed by
+// its sibling that compares base letters only; where there is none, the end of a name is taken off by
+// the database's own comparison, however long it is. Tried by pointing the brake at such collations
+// for a moment.
+if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_uca1400_ai_cs'") !== null) {
     $collationOf = new ReflectionProperty(LoginThrottle::class, 'collation');
-    $spaceOf = new ReflectionProperty(LoginThrottle::class, 'space');
+    $scaleOf = new ReflectionProperty(LoginThrottle::class, 'scale');
     $keyOf = new ReflectionMethod(LoginThrottle::class, 'nameKey');
-    [$wasCollation, $wasSpace] = [$collationOf->getValue(), $spaceOf->getValue()];
-    $collationOf->setValue(null, ['utf8mb4', 'utf8mb4_uca1400_as_ci']);
-    $spaceOf->setValue(null, null);
+    [$wasCollation, $wasScale] = [$collationOf->getValue(), $scaleOf->getValue()];
+    $under = static function (string $collation, ?array $scale = null) use ($collationOf, $scaleOf): void {
+        $collationOf->setValue(null, ['utf8mb4', $collation]);
+        $scaleOf->setValue(null, $scale);
+    };
     $keys = static fn (array $spellings): int => count(array_unique(array_map(static fn (string $spelling): string => $keyOf->invoke(null, $spelling), $spellings)));
+    // Every spelling one the collation takes for the first – or the check would prove nothing.
+    $one = static fn (string $collation, array $spellings): bool => array_filter($spellings, static fn (string $spelling): bool => $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare("SELECT CONVERT(%s USING utf8mb4) COLLATE {$collation} = CONVERT(%s USING utf8mb4) COLLATE {$collation}", $spelling, $spellings[0])) !== '1') === [];
+    $longEnds = ['ab', 'ab'.str_repeat(" \u{200B}", 40), 'ab '.str_repeat("\u{0640}", 70)];
+    $marked = ['kunde3', "k\u{0305}unde3", "k\u{0305}\u{0305}unde3", "k\u{0305}\u{0305}\u{0305}unde3", "ku\u{20D0}nde3", "kunde3\u{0305}"];
 
+    $under('utf8mb4_uca1400_as_ci');
     $expect($keys(['kunde3', "kunde\u{0663}", "kunde\u{06F3}", "kunde\u{0969}"]) === 1, 'Under a collation of several levels, digits of other scripts make new names.');
     $expect($keys(['ab', "ab\u{0640}", "ab\u{0640}\u{0640}", "ab \u{200B}", "ab\u{00A0}"]) === 1, 'Under a collation of several levels, characters it ignores or fills up at the end make new names.');
+    $expect($one('utf8mb4_uca1400_as_ci', $longEnds) && $keys($longEnds) === 1, 'Under a collation of several levels, a long enough end of spaces and ignored characters makes new names.');
     $expect($keys(['ab', 'ac', 'abc']) === 3, 'Under a collation of several levels, different names share a key.');
 
+    $under('utf8mb4_uca1400_ai_cs');
+    $expect($one('utf8mb4_uca1400_ai_cs', $marked) && $keys($marked) === 1, 'Under an accent-insensitive, case-sensitive collation, marks inside a name make new names.');
+    $expect($keys(['kunde3', 'kunde4', 'kunde34']) === 3, 'Under an accent-insensitive, case-sensitive collation, different names share a key.');
+
+    // Without a sibling: as if there were none, and Thai, which has none.
+    $under('utf8mb4_uca1400_as_ci', ['utf8mb4_uca1400_as_ci', '']);
+    $expect($keys($longEnds) === 1, 'Where the end of a name is taken off by comparison, a long enough end makes new names.');
+    $expect($keys(['kunde3', "kunde\u{0663}"]) === 1 && $keys(['ab', 'ac', 'abc']) === 3, 'Where the end of a name is taken off by comparison, it tells names apart wrongly.');
+
+    if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_thai_520_w2'") !== null) {
+        $under('utf8mb4_thai_520_w2');
+        $expect($one('utf8mb4_thai_520_w2', [$longEnds[0], $longEnds[1]]) && $keys([$longEnds[0], $longEnds[1]]) === 1, 'Under the Thai collation, a long enough end of spaces and ignored characters makes new names.');
+        $expect($keys(['ab', 'ac', 'abc']) === 3, 'Under the Thai collation, different names share a key.');
+    }
+
     $collationOf->setValue(null, $wasCollation);
-    $spaceOf->setValue(null, $wasSpace);
+    $scaleOf->setValue(null, $wasScale);
 }
 
 // A name of nothing but what the database ignores is still a name – not a free pass.

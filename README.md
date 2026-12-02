@@ -358,7 +358,9 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   keinen Code und zählt nicht. Ein Name ist ein Name, wie immer er geschrieben ist: Was die
   Datenbank bei der Anmeldung als denselben Namen findet (Groß und klein, Akzente, unsichtbare und
   kombinierende Zeichen, Vollbreite-Buchstaben, Ziffern anderer Schriften, Leerzeichen jeder Art
-  am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Anmeldename und
+  am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Unterscheidet die Datenbank
+  Namen nach Akzenten oder Groß und klein (eine eigens eingestellte Sortierung), zählt die Bremse
+  sie trotzdem als einen: Das macht sie an diesem Anschluss nur strenger. Anmeldename und
   E-Mail-Adresse eines Kontos zählen dagegen als zwei Namen: Wer beide kennt, hat zehn Versuche
   statt fünf; die Grenze von 30 je Anschluss gilt für alle zusammen. Ein Anschluss ist bei IPv6
   sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter
