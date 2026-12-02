@@ -202,6 +202,11 @@ $network = sprintf('2001:db8:%x:1', $base);
 $addresses[] = $network.'::/64';
 $addresses[] = sprintf('2001:db8:%x:2', $base).'::/64';
 
+// Each address starts clean: a login tried by hand from one of them shortly before would count.
+foreach ($addresses as $address) {
+    LoginThrottle::forget($address);
+}
+
 $expect(has_action('wp_login_failed', [LoginThrottle::class, 'count']) !== false && has_action('wp_login', [LoginThrottle::class, 'forgive']) !== false, 'The login brake is not told about failed and successful logins.');
 
 $from($addresses[0]);
@@ -330,6 +335,7 @@ $expect($locked(wp_authenticate($hidden->user_login, $hiddenPassword)), 'A space
 $names[] = $stretched->user_login;
 $long = $stretched->user_login.str_repeat("\u{200B}", 300);
 $addresses[] = $longAddress = '203.0.113.'.$base;
+LoginThrottle::forget($longAddress);
 $from($longAddress);
 $expect(get_user_by('login', sanitize_user($long))?->ID === $stretched->ID, 'The database does not find the account under its name made long.');
 $answer = wp_authenticate($long, $stretchedPassword);
@@ -345,6 +351,7 @@ $expect($locked(wp_authenticate($long.'x', 'falsch')), 'Logins with names longer
 // through sanitize_user(), get_user_by() does so again – "<login>%%4141" reaches the brake as "<login>%41"
 // and is looked up as the login. The right password too; whatever the octets, such names count as one.
 $addresses[] = $octetAddress = '203.0.113.'.($base + 1);
+LoginThrottle::forget($octetAddress);
 $from($octetAddress);
 $expect(get_user_by('login', sanitize_user($stretched->user_login.'%%4141'))?->ID === $stretched->ID, 'WordPress does not find the account under its name with octets that come back.');
 $answer = wp_authenticate($stretched->user_login.'%%4141', $stretchedPassword);
@@ -395,6 +402,7 @@ if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_uca1400_ai_cs'") !==
     // failures of another account – "Opfer" beside "opfer" under a case-sensitive collation.
     $under('utf8mb4_uca1400_as_cs');
     $addresses[] = $twin = '198.51.100.'.$base;
+    LoginThrottle::forget($twin);
     $from($twin);
     $victim = 'Zwilling-'.strtolower(wp_generate_password(6, false, false));
 
