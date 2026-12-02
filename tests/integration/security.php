@@ -341,6 +341,21 @@ for ($attempt = 2; $attempt <= Attempts::PER_NAME; $attempt++) {
 
 $expect($locked(wp_authenticate($long.'x', 'falsch')), 'Logins with names longer than any login name are not counted, or not as one name.');
 
+// Nor does a name WordPress changes once more when it looks up the account: wp_authenticate() passes it
+// through sanitize_user(), get_user_by() does so again – "<login>%%4141" reaches the brake as "<login>%41"
+// and is looked up as the login. The right password too; whatever the octets, such names count as one.
+$addresses[] = $octetAddress = '203.0.113.'.($base + 1);
+$from($octetAddress);
+$expect(get_user_by('login', sanitize_user($stretched->user_login.'%%4141'))?->ID === $stretched->ID, 'WordPress does not find the account under its name with octets that come back.');
+$answer = wp_authenticate($stretched->user_login.'%%4141', $stretchedPassword);
+$expect($failed($answer) && $answer->get_error_code() === 'stiqon_login_failed', 'A name WordPress changes once more when it looks up the account gets to the password check.');
+
+foreach (['%%4142', '%%4343', '%%4444', '%%4545'] as $octets) {
+    wp_authenticate($octets.$stretched->user_login, 'falsch');
+}
+
+$expect($locked(wp_authenticate($stretched->user_login.'%%4646', 'falsch')), 'Logins with names WordPress changes once more are not counted, or not as one name.');
+
 // A collation that weighs several levels (uca1400 accent- or case-sensitive, Thai) leaves no space to
 // weigh, and under "_ai_cs" its weight keeps the marks its comparison passes over: names are weighed by
 // its sibling that compares base letters only; where there is none, the end of a name is taken off by

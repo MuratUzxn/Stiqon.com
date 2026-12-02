@@ -372,7 +372,9 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   ohne Konto wird genauso gebremst wie einer mit, und die Meldung sagt nur, wie lange es dauert.
   Ein Name von mehr als 200 Zeichen – länger als jeder Anmeldename und jede E-Mail-Adresse – wird
   wie ein Fehlversuch beantwortet, ohne dass WordPress das Passwort prüft, und zählt für den
-  Anschluss. Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
+  Anschluss. Ebenso ein Name, den WordPress bei der Suche nach dem Konto ein zweites Mal
+  bereinigen würde, etwa „kunde%%4141“: Die erste Bereinigung macht daraus „kunde%41“, die zweite
+  „kunde“. Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
   der mit der letzten Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
 - **Hinter einem Proxy oder CDN**, der alle Besucher unter seiner eigenen Adresse zeigt, sperrte
   die Bremse alle zugleich. Dann nennt ein kleines Plugin der Bremse die Adresse des Besuchers

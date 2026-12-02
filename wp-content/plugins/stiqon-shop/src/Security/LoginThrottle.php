@@ -141,13 +141,13 @@ final class LoginThrottle
 
         $wait = Attempts::waitFor(get_transient(self::key($connection)), self::nameKey($name), time());
 
-        if ($wait === 0 && ! self::overlong($name)) {
+        if ($wait === 0 && ! self::unchecked($name)) {
             return $user;
         }
 
         if ($wait === 0) {
-            // A name longer than any login name or e-mail address: answered as a failed login
-            // without a password check, and counted for the connection.
+            // A name the brake does not weigh (unchecked()): answered as a failed login without a
+            // password check, and counted for the connection.
             return self::turnAway(LoginMessages::neutral(new WP_Error('invalid_username', '')));
         }
 
@@ -408,10 +408,20 @@ final class LoginThrottle
         return self::$refusal = $refusal;
     }
 
-    /** Whether a name is longer than any login name or e-mail address (LONGEST). */
-    private static function overlong(string $name): bool
+    /**
+     * Whether a login with a name ends before its password is checked: where the
+     * name is longer than any login name or e-mail address (LONGEST), or where
+     * WordPress would change it once more when it looks up the account. It passes
+     * the name through sanitize_user() in wp_authenticate() and again in
+     * get_user_by(), and the two are not always the same: "kunde%%4141" reaches
+     * the brake as "kunde%41" and is looked up as "kunde". No login name WordPress
+     * keeps and no e-mail address typed as it is stored changes a second time;
+     * every other name gets to the password check as the very name WordPress
+     * looks up – the one the brake weighs.
+     */
+    private static function unchecked(string $name): bool
     {
-        return mb_strlen($name, 'UTF-8') > self::LONGEST;
+        return mb_strlen($name, 'UTF-8') > self::LONGEST || sanitize_user($name) !== $name;
     }
 
     /** What a refused login is told: that it is too many, and how long to wait. */
@@ -440,10 +450,10 @@ final class LoginThrottle
      */
     private static function nameKey(string $name): string
     {
-        // Names longer than any login name or e-mail address never get to a password check
-        // (refuse()): they share one key, and the database is not asked about them.
-        if (self::overlong($name)) {
-            return substr(wp_hash('name overlong'), 0, 20);
+        // Names that never get to a password check (unchecked()) share one key, and the database
+        // is not asked about them.
+        if (self::unchecked($name)) {
+            return substr(wp_hash('name unchecked'), 0, 20);
         }
 
         // The database compares names as if the shorter were filled up with spaces, so a no-break
