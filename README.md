@@ -360,7 +360,9 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   kombinierende Zeichen, Vollbreite-Buchstaben, Ziffern anderer Schriften, Leerzeichen jeder Art
   am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Unterscheidet die Datenbank
   Namen nach Akzenten oder Groß und klein (eine eigens eingestellte Sortierung), zählt die Bremse
-  sie trotzdem als einen: Das macht sie an diesem Anschluss nur strenger. Anmeldename und
+  sie trotzdem als einen. Eine erfolgreiche Anmeldung hebt dort, anders als sonst, keine
+  Fehlversuche auf – sie höbe sonst auch die eines anderen Kontos auf. Beides macht die Bremse an
+  diesem Anschluss nur strenger. Anmeldename und
   E-Mail-Adresse eines Kontos zählen dagegen als zwei Namen: Wer beide kennt, hat zehn Versuche
   statt fünf; die Grenze von 30 je Anschluss gilt für alle zusammen. Ein Anschluss ist bei IPv6
   sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter

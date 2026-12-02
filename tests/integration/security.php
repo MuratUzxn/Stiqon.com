@@ -358,6 +358,20 @@ if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_uca1400_ai_cs'") !==
     $expect($keys($longEnds) === 1, 'Where the end of a name is taken off by comparison, a long enough end makes new names.');
     $expect($keys(['kunde3', "kunde\u{0663}"]) === 1 && $keys(['ab', 'ac', 'abc']) === 3, 'Where the end of a name is taken off by comparison, it tells names apart wrongly.');
 
+    // A success forgives nothing where names are weighed by the coarser sibling: one key there can hold the
+    // failures of another account – "Opfer" beside "opfer" under a case-sensitive collation.
+    $under('utf8mb4_uca1400_as_cs');
+    $addresses[] = $twin = '198.51.100.'.$base;
+    $from($twin);
+    $victim = 'Zwilling-'.strtolower(wp_generate_password(6, false, false));
+
+    for ($attempt = 1; $attempt < Attempts::PER_NAME; $attempt++) {
+        wp_authenticate($victim, 'falsch');
+    }
+
+    LoginThrottle::forgive(strtolower($victim));
+    $expect($failed(wp_authenticate($victim, 'falsch')) && $locked(wp_authenticate($victim, 'falsch')), 'Where names are weighed by a coarser sibling, a successful login under another account\'s name forgives the failures of this one.');
+
     if ($GLOBALS['wpdb']->get_var("SHOW COLLATION LIKE 'utf8mb4_thai_520_w2'") !== null) {
         $under('utf8mb4_thai_520_w2');
         $expect($one('utf8mb4_thai_520_w2', [$longEnds[0], $longEnds[1]]) && $keys([$longEnds[0], $longEnds[1]]) === 1, 'Under the Thai collation, a long enough end of spaces and ignored characters makes new names.');

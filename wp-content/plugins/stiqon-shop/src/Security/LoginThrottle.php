@@ -302,7 +302,7 @@ final class LoginThrottle
     {
         $connection = self::address();
 
-        if ($connection !== null && self::hold($connection)) {
+        if ($connection !== null && self::forgives() && self::hold($connection)) {
             $key = self::key($connection);
             $state = get_transient($key);
 
@@ -438,48 +438,16 @@ final class LoginThrottle
 
         // A database that cannot answer these is no error of the login: no message on the page.
         $quiet = $wpdb->suppress_errors(true);
-
-        if (self::$collation === null) {
-            $column = $wpdb->get_row($wpdb->prepare(
-                'SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s',
-                $wpdb->users,
-                'user_login',
-            ), ARRAY_A);
-
-            // Names of a character set and a collation, nothing else, go into the query below.
-            self::$collation = is_array($column) && preg_match('/^\w+$/', (string) $column['charset']) === 1 && preg_match('/^\w+$/', (string) $column['collation']) === 1
-                ? [$column['charset'], $column['collation']]
-                : [];
-        }
-
+        $scale = self::scale();
         $weight = null;
 
-        if (self::$collation !== []) {
-            [$charset, $collation] = self::$collation;
-            $under = static fn (string $by): \Closure => static fn (string $text): ?string => $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$by}))", $text));
+        if ($scale !== null) {
+            [$charset, $collation, $by, $space] = $scale;
+            $weight = self::weigh($charset, $by, $name);
 
-            // Weighed under the column's own collation where a space can be weighed there. One that
-            // weighs several levels (the uca1400 ones accent- or case-sensitive) cannot be used so: its
-            // space cannot be told, and its weight keeps what its comparison passes over (under
-            // "_ai_cs", marks inside a name: "k̅unde" is "kunde"). Its sibling that compares the base
-            // letters only ("_ai_ci") takes every two names it takes for one for one as well – and some
-            // it tells apart, which makes the brake only stricter at that address.
-            if (self::$scale === null) {
-                self::$scale = [$collation, self::spaceUnder($under($collation))];
-                $coarse = (string) preg_replace('/(?:_nopad)?_a[is]_c[is]$/', '_ai_ci', $collation);
-
-                if (self::$scale[1] === '' && $coarse !== $collation && ($space = self::spaceUnder($under($coarse))) !== '') {
-                    self::$scale = [$coarse, $space];
-                }
-            }
-
-            [$by, $space] = self::$scale;
-            $weigh = $under($by);
-            $weight = $weigh($name);
-
-            // A collation of several levels without such a sibling (Thai, say): the end of the name is
-            // taken off by the database's own comparison – the shortest beginning of the name it still
-            // takes for the whole, found by halving however long the name – and what is left weighed.
+            // A collation of several levels without a sibling to weigh by (Thai, say): the end of the
+            // name is taken off by the database's own comparison – the shortest beginning of the name it
+            // still takes for the whole, found by halving however long the name – and what is left weighed.
             if ($space === '' && is_string($weight)) {
                 $same = static fn (string $one, string $other): bool => (string) $wpdb->get_var($wpdb->prepare("SELECT CONVERT(%s USING {$charset}) COLLATE {$collation} = CONVERT(%s USING {$charset}) COLLATE {$collation}", $one, $other)) === '1';
                 [$shortest, $longest] = [0, mb_strlen($name, 'UTF-8')];
@@ -494,7 +462,7 @@ final class LoginThrottle
                     }
                 }
 
-                $weight = $weigh(mb_substr($name, 0, $longest, 'UTF-8'));
+                $weight = self::weigh($charset, $by, mb_substr($name, 0, $longest, 'UTF-8'));
             }
 
             // The database compares names as if the shorter were filled up with spaces: whatever
@@ -507,19 +475,100 @@ final class LoginThrottle
 
         $wpdb->suppress_errors($quiet);
 
+        return $weight;
+    }
+
+    /**
+     * How names are weighed: [character set and collation of the users table's
+     * login column, the collation names are weighed under, the weight of a space
+     * under it ('' where it cannot be told)]; null where the database cannot tell
+     * (not MySQL or MariaDB, say). Asks the database once per request; errors
+     * are its caller's to keep quiet.
+     *
+     * Weighed under the column's own collation where a space can be weighed
+     * there. One that weighs several levels (the uca1400 ones accent- or
+     * case-sensitive) cannot be used so: its space cannot be told, and its weight
+     * keeps what its comparison passes over (under "_ai_cs", marks inside a name:
+     * "k̅unde" is "kunde"). Its sibling that compares the base letters only
+     * ("_ai_ci") takes every two names it takes for one for one as well – and
+     * some it tells apart: forgives() says what follows from that.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}|null
+     */
+    private static function scale(): ?array
+    {
+        global $wpdb;
+
+        if (self::$collation === null) {
+            $column = $wpdb->get_row($wpdb->prepare(
+                'SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s',
+                $wpdb->users,
+                'user_login',
+            ), ARRAY_A);
+
+            // Names of a character set and a collation, nothing else, go into the queries.
+            self::$collation = is_array($column) && preg_match('/^\w+$/', (string) $column['charset']) === 1 && preg_match('/^\w+$/', (string) $column['collation']) === 1
+                ? [$column['charset'], $column['collation']]
+                : [];
+        }
+
+        if (self::$collation === []) {
+            return null;
+        }
+
+        [$charset, $collation] = self::$collation;
+
+        if (self::$scale === null) {
+            self::$scale = [$collation, self::spaceUnder($charset, $collation)];
+            $coarse = (string) preg_replace('/(?:_nopad)?_a[is]_c[is]$/', '_ai_ci', $collation);
+
+            if (self::$scale[1] === '' && $coarse !== $collation && ($space = self::spaceUnder($charset, $coarse)) !== '') {
+                self::$scale = [$coarse, $space];
+            }
+        }
+
+        return [$charset, $collation, self::$scale[0], self::$scale[1]];
+    }
+
+    /**
+     * Whether a successful login may forgive the failures of the names it was
+     * made with: only where names are weighed under the column's own collation.
+     * Where they are weighed by its coarser sibling (scale()), or where the
+     * database cannot weigh them at all (the brake's own spelling rules), one key
+     * can hold the failures of another account – "Opfer" beside "opfer" under a
+     * case-sensitive collation – and a login to the one would forgive the other.
+     */
+    private static function forgives(): bool
+    {
+        global $wpdb;
+
+        $quiet = $wpdb->suppress_errors(true);
+        $scale = self::scale();
+        $wpdb->suppress_errors($quiet);
+
+        return $scale !== null && $scale[2] === $scale[1];
+    }
+
+    /** The database's weight of a text under a collation, as hexadecimal; null where it cannot tell. */
+    private static function weigh(string $charset, string $collation, string $text): ?string
+    {
+        global $wpdb;
+
+        $weight = $wpdb->get_var($wpdb->prepare("SELECT HEX(WEIGHT_STRING(CONVERT(%s USING {$charset}) COLLATE {$collation}))", $text));
+
         return is_string($weight) ? $weight : null;
     }
 
     /**
-     * The weight of a space, as a function weighs it: what " x" weighs more
-     * than "x" – a space in front, where no collation joins it to the letter (in
-     * Danish, "aa" is one letter: å). '' where that is no beginning of the other
-     * (a collation of several levels) or where the database cannot tell.
+     * The weight of a space under a collation: what " x" weighs more than "x" – a
+     * space in front, where no collation joins it to the letter (in Danish, "aa"
+     * is one letter: å). '' where that is no beginning of the other (a collation
+     * of several levels) or where the database cannot tell.
      */
-    private static function spaceUnder(callable $weigh): string
+    private static function spaceUnder(string $charset, string $collation): string
     {
-        $spaced = (string) $weigh(' x');
-        $plain = (string) $weigh('x');
+        $spaced = (string) self::weigh($charset, $collation, ' x');
+        $plain = (string) self::weigh($charset, $collation, 'x');
 
         return $plain !== '' && strlen($spaced) > strlen($plain) && str_ends_with($spaced, $plain) ? substr($spaced, 0, -strlen($plain)) : '';
     }
