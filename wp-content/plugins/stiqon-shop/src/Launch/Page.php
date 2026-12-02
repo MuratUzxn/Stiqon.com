@@ -44,6 +44,7 @@ final class Page
         $required = array_values(array_filter($checks, static fn (array $check): bool => $check['required']));
         $recommended = array_values(array_filter($checks, static fn (array $check): bool => ! $check['required']));
         $open = count(array_filter($required, static fn (array $check): bool => ! $check['ok']));
+        $ready = Checks::ready($checks);
         $announced = get_option('woocommerce_coming_soon') === 'yes';
         $result = isset($_GET['stiqon-opened']) && is_string($_GET['stiqon-opened']) ? sanitize_key($_GET['stiqon-opened']) : '';
 
@@ -59,14 +60,20 @@ final class Page
         echo '<h1>Go-Live-Prüfung</h1>';
         echo '<p>Was vor der Eröffnung des Shops stehen muss – und was stehen sollte. Jeder Punkt sagt, was er gefunden hat und wo es sich ändern lässt. Die Prüfung läuft bei jedem Aufruf dieser Seite neu.</p>';
 
-        if ($result === 'yes') {
+        // What the address says happened is believed only where the shop's state agrees: an old
+        // bookmark with "stiqon-opened=yes" must not announce an opening that did not happen.
+        if ($result === 'yes' && ! $announced) {
             echo '<div class="notice notice-success"><p><strong>Der Shop ist eröffnet.</strong> Besucher sehen ab jetzt den ganzen Shop.</p></div>';
-        } elseif ($result === 'refused') {
+        } elseif ($result === 'refused' && $announced && ! $ready) {
             echo '<div class="notice notice-error"><p><strong>Der Shop ist noch nicht eröffnet:</strong> Nicht alle Pflichtpunkte sind erfüllt.</p></div>';
         }
 
         echo '<h2>Pflicht</h2>';
-        echo '<p>', $open === 0 ? 'Alle Pflichtpunkte sind erfüllt.' : esc_html(sprintf('%d von %d Pflichtpunkten sind noch offen.', $open, count($required))), '</p>';
+        echo '<p>', match (true) {
+            $ready => 'Alle Pflichtpunkte sind erfüllt.',
+            $required === [] => 'Es gibt keine Pflichtpunkte zu prüfen: Ein Filter hat sie entfernt.',
+            default => esc_html(sprintf('%d von %d Pflichtpunkten sind noch offen.', $open, count($required))),
+        }, '</p>';
         self::table($required, 'Pflichtpunkte');
 
         echo '<h2>Empfehlungen</h2>';
@@ -81,7 +88,7 @@ final class Page
             printf('<input type="hidden" name="action" value="%s">', esc_attr(self::OPEN));
             wp_nonce_field(self::OPEN);
 
-            if ($open === 0) {
+            if ($ready) {
                 echo '<p>Alles Nötige steht. Nach dem Eröffnen sehen Besucher den ganzen Shop und können bestellen.</p>';
                 echo '<p><button type="submit" class="button button-primary">Shop eröffnen</button></p>';
             } else {
@@ -119,7 +126,7 @@ final class Page
                     ? '<span class="dashicons dashicons-yes-alt" style="color:#007017" aria-hidden="true"></span> Erfüllt'
                     : '<span class="dashicons dashicons-warning" style="color:'.($check['required'] ? '#b32d2e' : '#996800').'" aria-hidden="true"></span> Offen',
                 esc_html($check['detail']),
-                $check['fix'] === null ? '' : sprintf('<a href="%s">%s</a>', esc_url($check['fix']['url']), esc_html($check['fix']['label'])),
+                self::fix($check['fix']),
             );
         }
 
@@ -127,24 +134,58 @@ final class Page
     }
 
     /**
-     * Opens the shop – only when every required check is met at this moment.
+     * The link to where a point is put right – for an account that may open
+     * that page; a shop manager is told who can.
+     *
+     * @param ?array{label: string, url: string, capability?: string} $fix
+     */
+    private static function fix(?array $fix): string
+    {
+        if ($fix === null) {
+            return '';
+        }
+
+        if (! current_user_can($fix['capability'] ?? self::CAPABILITY)) {
+            return sprintf('<span class="description">%s – nur für Administratoren</span>', esc_html($fix['label']));
+        }
+
+        return sprintf('<a href="%s">%s</a>', esc_url($fix['url']), esc_html($fix['label']));
+    }
+
+    /**
+     * Opens the shop (admin-post) – only for whoever runs it, only from the form
+     * of this page, and only when every required check is met at this moment.
      */
     public static function open(): void
+    {
+        self::guard();
+
+        wp_safe_redirect(self::url(['stiqon-opened' => self::openIfReady() ? 'yes' : 'refused']));
+        exit;
+    }
+
+    /** Turns away whoever may not open the shop, and a request not sent from this page's form. */
+    public static function guard(): void
     {
         if (! current_user_can(self::CAPABILITY)) {
             wp_die('Sie dürfen den Shop nicht eröffnen.', '', ['response' => 403]);
         }
 
         check_admin_referer(self::OPEN);
+    }
 
-        if (! Texts::canOpen(Checks::all())) {
-            wp_safe_redirect(self::url(['stiqon-opened' => 'refused']));
-            exit;
+    /**
+     * Ends the announcement if every required check is met now. Whether the
+     * shop was opened.
+     */
+    public static function openIfReady(): bool
+    {
+        if (! Checks::ready(Checks::all())) {
+            return false;
         }
 
         update_option('woocommerce_coming_soon', 'no');
 
-        wp_safe_redirect(self::url(['stiqon-opened' => 'yes']));
-        exit;
+        return true;
     }
 }

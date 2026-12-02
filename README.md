@@ -10,6 +10,8 @@ Dieses Repository enthält, was den Shop von einer Standard-Installation untersc
 | `wp-content/plugins/stiqon-shop` | das Plugin „Stiqon Shop-Funktionen“: gezeichnete Produktansichten, Motiv-Vorschau und weitere Funktionen |
 | `tools/dev` | Skripte, die eine lokale WordPress-Umgebung aufbauen |
 | `tools/brand` | Logo-Original und das Skript, das daraus die Logo-Dateien des Themes erzeugt |
+| `tools/release` | das Skript, das die Installationspakete für Theme und Plugin baut |
+| `docs` | Anleitungen für den Betrieb: Installation, Eröffnung |
 | `tests` | Browser-Tests (`e2e`), Unit-Tests des Plugins (`php`), Prüfungen in der Installation (`integration`) |
 
 WordPress selbst, WooCommerce, Germanized, Mollie und Two Factor gehören nicht ins Repository. Welche Versionen
@@ -114,6 +116,40 @@ tests/integration/run.sh
   November 2026 auch mit JIT durch. Für den Betrieb heißt das: den JIT ausgeschaltet lassen
   (PHPs Voreinstellung und die der meisten Hoster) – und PHP 8.3 nehmen, wo es zur Wahl steht.
 
+## Installationspakete
+
+```bash
+tools/release/build-packages.sh
+```
+
+- Das Skript baut `dist/stiqon-theme.zip` und `dist/stiqon-shop.zip` samt `SHA256SUMS`. Das Theme
+  kommt mit seinem Build, aber ohne die Quellen der Styles und Skripte.
+- Gepackt wird nur, was committet ist: Gibt es in Theme, Plugin oder Build-Konfiguration
+  Änderungen oder neue Dateien, bricht das Skript ab und nennt sie. Danach gleicht es den Inhalt
+  jedes Pakets mit den Dateien ab, die git verwaltet.
+- Dieselbe Version ergibt auf jedem Rechner Byte für Byte dieselben Pakete: feste Reihenfolge,
+  Datum des Commits, Dateirechte 644 unabhängig von der `umask` des Checkouts, die Bibliotheken
+  genau in den Versionen aus `package-lock.json` (sonst bricht das Skript ab: `npm ci`).
+- Die Version beider Pakete nennt ihren Stand: `0.1.0+<Datum>.<Uhrzeit UTC>.<Commit>`, in den
+  Köpfen von Theme und Plugin und in `Plugin::VERSION`. So zeigt WordPress beim Ersetzen eines
+  installierten Pakets, welches das neuere ist.
+- Erst wenn alle Prüfungen bestanden sind, kommen Pakete und Prüfsummen ins Zielverzeichnis; ein
+  abgelehnter Build lässt dort stehen, was vorher da war.
+- Der CI-Job **„Packages“** baut die Pakete bei jedem Lauf und richtet daraus eine frische Seite
+  ein (`tools/dev/setup-wordpress.sh --from-packages dist`). Theme und Plugin installiert dabei
+  WordPress' eigener Installer, derselbe wie hinter den Upload-Formularen der Verwaltung.
+- Diese Seite wird im Browser geprüft: die Seiten im Theme, die Go-Live-Prüfung, die
+  Datenschutzhinweise und eine Bestellung mit Vorkasse. Dazu prüft
+  `tests/integration/packages.php dist`, dass die installierten Kopien Datei für Datei den Paketen
+  entsprechen und jede Datei da ist, die der Build nennt.
+- Erst wenn alles grün ist, bietet der Job die Pakete zum Herunterladen an (Artefakt
+  `stiqon-packages`, 30 Tage). Frische Pakete ohne neuen Commit: Actions → CI → „Run workflow“
+  auf `main`.
+- Lokal geht dasselbe mit `STIQON_E2E_PACKAGES=$PWD/dist npm run e2e`. Ein späterer Lauf von
+  `setup-wordpress.sh` ohne `--from-packages` ersetzt die Kopien wieder durch Links ins Repository.
+- Installation auf einem Webspace: [docs/INSTALL.de.md](docs/INSTALL.de.md); vor der Eröffnung:
+  [docs/GO-LIVE.de.md](docs/GO-LIVE.de.md).
+
 ## Seiten
 
 Das Theme bringt Vorlagen für Seiten mit festen Adressen mit. Das Einrichtungsskript legt die
@@ -181,7 +217,8 @@ bekommen haben.
 Beim ersten Aktivieren setzt das Plugin Datenschutz-Voreinstellungen (`src/Setup/Defaults.php`):
 keine Profilbilder von Gravatar, neue Inhalte ohne Kommentare, keine Herkunftsmessung von
 Bestellungen per Cookie, keine Nutzungsdaten an WooCommerce. Jede davon wird genau einmal gesetzt;
-was die Inhaberin oder der Inhaber später ändert, bleibt auch nach erneutem Aktivieren bestehen.
+was die Inhaberin oder der Inhaber später ändert, bleibt auch nach erneutem Aktivieren bestehen –
+und nachdem das Plugin gelöscht und wieder hinzugefügt wurde.
 
 ## Sortiment
 
@@ -202,7 +239,7 @@ kommen vom Lieferanten oder vom Inhaber. Kein Lieferant wird im Shop genannt.
 ## Kaufen
 
 Warenkorb, Kasse, Bestellbestätigung und Kundenkonto sind die klassischen Seiten von WooCommerce
-(Kurzbefehle `[woocommerce_cart]`, `[woocommerce_checkout]`, `[woocommerce_my_account]`), nicht
+(Shortcodes `[woocommerce_cart]`, `[woocommerce_checkout]`, `[woocommerce_my_account]`), nicht
 die aus Blöcken: Die wogen je rund 1,5 MB und bringen ihr eigenes Aussehen mit. Nutzt eine der
 Seiten doch den Block, weist die Verwaltung darauf hin.
 
@@ -288,7 +325,7 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
   schmalen Rahmen der Ankündigung (`header-announcement.php`, `footer-announcement.php`): Der
   Kopf des Shops böte Bereiche, Suche und Warenkorb an, die alle zur Ankündigung zurückführen.
 - **Geschriebene Seiten** – die Rechtstexte – laden nichts von WooCommerce, solange ihr Text
-  keinen Kurzbefehl und keinen Block von WooCommerce oder Germanized enthält
+  keinen Shortcode und keinen Block von WooCommerce oder Germanized enthält
   (`stiqon_declare_written_page()` in `inc/cleanup.php`). Die Ankündigung der ganzen Website
   ebenso. Auf den Seiten des Shops lädt die Ankündigung dagegen weiter, was WooCommerce dort
   lädt: Ihr Kopf ist schon gedruckt, wenn feststeht, dass sie erscheint.
@@ -309,32 +346,56 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
 - **Zweiter Faktor für alle, die mehr dürfen als ein Kunde** – Administrator, Shop-Manager,
   Redakteur, Autor, Mitarbeiter –, über das Plugin „Two Factor“ von wordpress.org. Ein solches
   Konto landet nach der Anmeldung auf seinem Profil und richtet dort zuerst den zweiten Faktor
-  ein: eine Authenticator-App (empfohlen) oder Codes per E-Mail, dazu Ersatzcodes. Die übrigen
+  ein: eine Authentifizierungs-App (empfohlen) oder Codes per E-Mail, dazu Wiederherstellungscodes. Die übrigen
   Seiten der Verwaltung sind bis dahin gesperrt; danach fragt jede Anmeldung nach dem Code.
   Kundenkonten bleiben unberührt. Bis zur Einrichtung schützt allein das Passwort – neue
   Mitarbeiterkonten richten den Faktor deshalb gleich bei der ersten Anmeldung ein. Sobald ein
   Konto seinen ersten Faktor hat, enden alle anderen Sitzungen des Kontos (ein vorher
   gestohlenes Passwort behält kein Cookie), und die Sitzung, die ihn eingerichtet hat, darf gleich
-  die Ersatzcodes erzeugen. Two Factor tut beides selbst nur, wenn der Faktor über das
+  die Wiederherstellungscodes erzeugen. Two Factor tut beides selbst nur, wenn der Faktor über das
   Profil-Formular eingeschaltet wird, nicht beim Knopf „Bestätigen“ der App. Two Factors
   Testverfahren (ein Knopf statt eines Codes, angeboten, sobald `WP_DEBUG` an ist) ist immer
   abgeschaltet. Fehlt Two Factor, sagt die Verwaltung es jedem Administrator; erzwungen wird dann
   nichts, und der Shop läuft weiter.
-- **Zweiter Faktor verloren:** mit einem Ersatzcode anmelden. Ohne Ersatzcodes setzt ein anderer
-  Administrator den Faktor im Profil des Kontos zurück (Benutzer → Konto bearbeiten →
-  Zwei-Faktor-Optionen) oder, wo der Hoster WP-CLI anbietet, `wp two-factor disable <name> --yes`.
-  Danach richtet das Konto bei der nächsten Anmeldung einen neuen Faktor ein.
+- **Wiederherstellungscodes** gelten erst, wenn sie nach dem Erzeugen aktiviert sind (Häkchen
+  „Wiederherstellungscodes aktivieren“, dann „Profil aktualisieren“) – so ist Two Factor gebaut;
+  der Hinweis auf dem Profil sagt es.
+- **Zweiter Faktor verloren:** mit einem Wiederherstellungscode anmelden, dann die App
+  zurücksetzen und neu einrichten und „Überall sonst abmelden“. Ohne Codes setzt ein anderer
+  Administrator den Faktor im Profil des Kontos zurück – „Authentifizierungs-App zurücksetzen“,
+  nicht nur das Häkchen entfernen, das das Geheimnis des verlorenen Handys stehen ließe –, oder,
+  wo der Hoster WP-CLI anbietet, `wp two-factor disable <name> --yes`. Verliert ein Konto so
+  seinen letzten zweiten Faktor, beendet das Plugin alle seine Sitzungen, die des verlorenen
+  Handys eingeschlossen; nur eine Sitzung des Kontos selbst, in der es den Faktor entfernt,
+  bleibt. Den Weg über die Datenbank – dort gehören die Sitzungen mit zu den gelöschten
+  Einträgen – beschreibt [docs/INSTALL.de.md](docs/INSTALL.de.md). Danach richtet das Konto bei
+  der nächsten Anmeldung einen neuen Faktor ein.
 - **Anmeldebremse:** Fünf Fehlversuche mit demselben Namen vom selben Anschluss innerhalb von
   15 Minuten sperren diesen Namen dort für 15 Minuten, auch für das richtige Passwort; 30
   Fehlversuche von einem Anschluss sperren ihn für alle Namen. Das gilt für WordPress' Anmeldung,
-  die des Kundenkontos und die Codes des zweiten Faktors. Ein Name ist ein Name, wie immer er
-  geschrieben ist (Groß und klein, unsichtbare Zeichen, Vollbreite-Buchstaben, Akzente), und ein
-  Anschluss ist bei IPv6 sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter
+  die des Kundenkontos und die Codes des zweiten Faktors – auch wo Two Factor ein angemeldetes
+  Konto erneut nach dem Code fragt. Two Factors Antwort, dass Codes zu schnell kommen, prüft
+  keinen Code und zählt nicht. Ein Name ist ein Name, wie immer er geschrieben ist: Was die
+  Datenbank bei der Anmeldung als denselben Namen findet (Groß und klein, Akzente, unsichtbare und
+  kombinierende Zeichen, Vollbreite-Buchstaben, Ziffern anderer Schriften, Leerzeichen jeder Art
+  am Ende), zählt als einer – die Bremse fragt die Datenbank selbst. Unterscheidet die Datenbank
+  Namen nach Akzenten oder Groß und klein (eine eigens eingestellte Sortierung), zählt die Bremse
+  sie trotzdem als einen. Eine erfolgreiche Anmeldung hebt dort, anders als sonst, keine
+  Fehlversuche auf – sie höbe sonst auch die eines anderen Kontos auf. Ebenso, wo die Datenbank
+  Namen gar nicht wiegen kann (weder MySQL noch MariaDB) und die Bremse nach eigenen
+  Schreibregeln zählt. Beides macht die Bremse an diesem Anschluss nur strenger. Anmeldename und
+  E-Mail-Adresse eines Kontos zählen dagegen als zwei Namen: Wer beide kennt, hat zehn Versuche
+  statt fünf; die Grenze von 30 je Anschluss gilt für alle zusammen. Ein Anschluss ist bei IPv6
+  sein ganzes /64-Netz. Anmeldungen vom selben Anschluss werden unter
   einer Sperre der Datenbank nacheinander geprüft, damit gleichzeitige Anfragen die Zählung nicht
   überholen. Eine gesperrte Anmeldung wird abgewiesen, bevor WordPress das Passwort prüft: Sie
   kostet nichts, und an der Antwortzeit lässt sich nicht ablesen, ob es das Konto gibt. Ein Name
   ohne Konto wird genauso gebremst wie einer mit, und die Meldung sagt nur, wie lange es dauert.
-  Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
+  Ein Name von mehr als 200 Zeichen – länger als jeder Anmeldename und jede E-Mail-Adresse – wird
+  wie ein Fehlversuch beantwortet, ohne dass WordPress das Passwort prüft, und zählt für den
+  Anschluss. Ebenso ein Name, den WordPress bei der Suche nach dem Konto ein zweites Mal
+  bereinigen würde, etwa „kunde%%4141“: Die erste Bereinigung macht daraus „kunde%41“, die zweite
+  „kunde“. Gespeichert wird je Anschluss ein Eintrag ohne Adresse und ohne Namen – nur Schlüssel daraus –,
   der mit der letzten Sperre verfällt. „Passwort vergessen“ bleibt erreichbar.
 - **Hinter einem Proxy oder CDN**, der alle Besucher unter seiner eigenen Adresse zeigt, sperrte
   die Bremse alle zugleich. Dann nennt ein kleines Plugin der Bremse die Adresse des Besuchers
@@ -375,22 +436,48 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und fünf Empfehlungen:
   Suchmaschinen, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
   Datenschutz-Voreinstellungen. Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle,
-  an der es sich ändern lässt. Beispielwerte erkennt die Prüfung an den Markierungen der lokalen
-  Einrichtung („Beispiel…“, „Muster…“, `example.…`, eine IBAN aus Nullen), Rechtstexte an ihrem
-  Anfang „Platzhalter.“. Sie läuft bei jedem Aufruf der Seite neu.
+  an der es sich ändern lässt – sofern das Konto sie öffnen darf; sonst steht dort „nur für
+  Administratoren“. Sie läuft bei jedem Aufruf der Seite neu. Im Einzelnen:
+  - **Beispielwerte** erkennt die Prüfung an den Markierungen der lokalen Einrichtung: Wörter, die
+    mit „Beispiel“ beginnen, Adressen bei `example.…`, eine BIC aus „XXXX“. Eine IBAN muss ihre
+    Prüfziffer bestehen.
+  - **Rechtstexte** gelten als Platzhalter, solange sie leer sind oder mit „Platzhalter.“
+    beginnen. Was Germanizeds Assistent auf seine Seiten setzt (der Hinweis zur
+    Streitschlichtung im Impressum, die Liste der Zahlarten), zählt dabei nicht als Text. Eine
+    Seite hinter einem Passwort zählt als fehlend.
+  - **Spuren der Entwicklung** sind die Dateien der lokalen Einrichtung, Fehlermeldungen auf den
+    Seiten und ein Fehlerprotokoll im Web-Verzeichnis (`WP_DEBUG_LOG`), das jeder abrufen kann –
+    auch ein liegengebliebenes, eines in einem Ordner, der direkt in die Installation, in
+    `wp-content` oder in den Wurzelordner der Website verlinkt ist, und eines mit relativem Pfad,
+    das PHP je nach Anfrage in der Installation, in `wp-admin/` oder im Wurzelordner der Website
+    ablegt. Ein Pfad mit `..` gilt dort, wohin das System ihn auflöst, auch wenn sein Ordner noch
+    fehlt. Als Wurzelordner zählen der des Servers, der eines Alias oder Benutzerordners (Apache)
+    und, wo WordPress in einem eigenen Ordner liegt, der darüber. `WP_DEBUG_LOG = 'syslog'`
+    schreibt in keine Datei, und ein Protokoll, das auf ein Gerät wie `/dev/null` zeigt, kann
+    niemand abrufen: Beides zählt nicht. Ein Verweis auf `/dev/stderr` zählt, wo die
+    Fehlerausgabe des Webservers in eine Datei geht – dann liefert er sie aus.
+  - **Sicherheitsupdates** gelten als aus, wenn WordPress sie nicht selbst einspielt:
+    `AUTOMATIC_UPDATER_DISABLED`, `DISALLOW_FILE_MODS`, `WP_AUTO_UPDATE_CORE` auf `false`, ein
+    Plugin, oder eine Installation aus einer Versionsverwaltung.
 - **„Shop eröffnen“** steht dort, solange WooCommerce den Shop als „Demnächst verfügbar“
-  ankündigt, und schaltet die Ankündigung erst ab, wenn alle Pflichtpunkte erfüllt sind.
-  WooCommerces eigener Schalter (Einstellungen → Sichtbarkeit der Website) öffnet den Shop ohne
-  diese Prüfung; die Seite sagt es.
-- **Datenschutzhinweis:** An der Registrierung und an der Kasse steht, wofür die Angaben verwendet
-  werden, mit Link zur Datenschutzerklärung (`src/Legal/PrivacyNotes.php`). Es sind WooCommerces
-  eigene Sätze: Germanized nimmt sie heraus, das Plugin setzt sie wieder ein. Den Wortlaut ändert
-  man unter WooCommerce → Einstellungen → Konten & Datenschutz – so, wie der Rechtsberater es
-  vorgibt. Wer Germanizeds eigene Checkbox für die Registrierung einschaltet, bekommt dort diese
-  statt des Satzes.
-- **Plugin löschen** (nicht nur ausschalten) entfernt seine Einstellungen, das Suchverzeichnis
-  und die Zähler der Anmeldebremse (`uninstall.php`). Produkte mit ihren Einstellungen für die
-  Zeichnung, Referenzen und Bestellungen bleiben.
+  ankündigt, und schaltet die Ankündigung erst ab, wenn alle Pflichtpunkte erfüllt sind – nur
+  für Konten, die den Shop verwalten, und nur aus dem Formular der Seite. „Eröffnet“ meldet die
+  Seite erst, wenn der Shop wirklich offen ist. WooCommerces eigener Schalter (Einstellungen →
+  Sichtbarkeit der Website) öffnet den Shop ohne diese Prüfung; die Seite sagt es.
+- **Datenschutzhinweis:** An der Registrierung, an der Kasse und auf der Seite, auf der eine
+  Bestellung später bezahlt wird, steht, wofür die Angaben verwendet werden, mit Link zur
+  Datenschutzerklärung (`src/Legal/PrivacyNotes.php`). Es sind WooCommerces eigene Sätze:
+  Germanized nimmt sie heraus, das Plugin setzt sie wieder ein – vor Germanizeds Checkbox für die
+  AGB, und wo die ausgeschaltet ist, direkt vor dem Bestellknopf. Den Wortlaut ändert man unter
+  WooCommerce → Einstellungen → Konten & Datenschutz – so, wie der Rechtsberater es vorgibt. Wer
+  Germanizeds eigene Checkbox für die Registrierung einschaltet, bekommt dort diese statt des
+  Satzes.
+- **Plugin ausschalten** nimmt die Adresse `/referenzen/` aus WordPress' Liste der Adressen; sie
+  und alles darunter antworten dann mit „nicht gefunden“. **Plugin löschen** entfernt außerdem
+  seine Einstellungen, das Suchverzeichnis und die Zähler der Anmeldebremse (`uninstall.php`).
+  Produkte mit ihren Einstellungen für die Zeichnung, Referenzen und Bestellungen bleiben – und der
+  Vermerk, welche Voreinstellungen schon gesetzt wurden: Wer das Plugin löscht und wieder
+  hinzufügt, behält, was er seitdem geändert hat.
 
 ## Suche
 

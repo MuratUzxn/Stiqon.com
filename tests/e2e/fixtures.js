@@ -130,6 +130,14 @@ export const test = base.extend({
         });
 
         page.on('pageerror', (error) => {
+            // WordPress 7.1 animates the way from one page of the administration to the next
+            // (cross-document view transitions, its stylesheet "wp-view-transitions-admin"). When a
+            // test moves on while one runs, Chromium now and then rejects the transition – a rare,
+            // timing-dependent error of WordPress and the browser. The shop's own pages use none.
+            if (error.message.startsWith('Transition was aborted because of invalid state') && new URL(page.url()).pathname.startsWith('/wp-admin/')) {
+                return;
+            }
+
             problems.push(`page error: ${error.message}`);
         });
 

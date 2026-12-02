@@ -3,12 +3,16 @@
 # and Germanized in pinned versions, in German, with the theme and the plugin of
 # this repository linked in and the shop set up for Germany.
 #
-#   tools/dev/setup-wordpress.sh [--site dev] [--port 8200] [--fresh]
+#   tools/dev/setup-wordpress.sh [--site dev] [--port 8200] [--fresh] [--from-packages DIR]
 #
 #   --site NAME   which installation to build (default "dev"); each has its own
 #                 directory and database, so a preview and a test run can coexist
 #   --port PORT   port the site is served on (default 8200)
 #   --fresh       throw the site's files and database away first
+#   --from-packages DIR
+#                 install theme and plugin from the packages in DIR
+#                 (tools/release/build-packages.sh) instead of linking them in
+#                 from this repository – as a shop gets them
 #
 # Running it again without --fresh keeps the site's content and passwords. It
 # brings WordPress and the plugins to the pinned versions and puts the settings
@@ -26,12 +30,22 @@ set -euo pipefail
 SITE_ARG=""
 PORT=8200
 FRESH=0
+PACKAGES=""
+
+# An option that takes a value has to be given one.
+value() { # option [value]
+    if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == --* ]]; then
+        echo "$1 needs a value." >&2
+        exit 1
+    fi
+}
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --site) SITE_ARG="${2:-}"; shift 2 ;;
-        --port) PORT="${2:-}"; shift 2 ;;
+        --site) value "$@"; SITE_ARG="$2"; shift 2 ;;
+        --port) value "$@"; PORT="$2"; shift 2 ;;
         --fresh) FRESH=1; shift ;;
+        --from-packages) value "$@"; PACKAGES="$2"; shift 2 ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
@@ -43,6 +57,11 @@ done
 # Both values end up in file names, database names and SQL.
 [[ "$SITE_NAME" =~ ^[a-z0-9]+$ ]] || fail "The site name may only contain lowercase letters and digits."
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || fail "The port has to be a number."
+
+if [ -n "$PACKAGES" ]; then
+    [ -f "$PACKAGES/stiqon-theme.zip" ] && [ -f "$PACKAGES/stiqon-shop.zip" ] || fail "No packages in $PACKAGES. Build them: tools/release/build-packages.sh"
+    PACKAGES="$(cd "$PACKAGES" && pwd)"
+fi
 
 URL="http://127.0.0.1:$PORT"
 DB_NAME="stiqon_$SITE_NAME"
@@ -75,6 +94,12 @@ if [ "$(id -u)" = "0" ]; then
     chown root: "$STIQON_WP_ROOT" "$STIQON_WP_ROOT/sites" "$DOWNLOADS" "$(dirname "$WP_CLI")"
     chmod 755 "$STIQON_WP_ROOT" "$STIQON_WP_ROOT/sites" "$DOWNLOADS" "$(dirname "$WP_CLI")"
     find "$DOWNLOADS" "$(dirname "$WP_CLI")" -maxdepth 1 -type f -exec chown root: {} +
+fi
+
+# WordPress' installer reads the packages as the site's user – which exists by now. Asked here, not
+# when the installer fails: that would be after --fresh has thrown the site away.
+if [ -n "$PACKAGES" ] && { ! as_site_user test -r "$PACKAGES/stiqon-theme.zip" || ! as_site_user test -r "$PACKAGES/stiqon-shop.zip"; }; then
+    fail "The site's user ($(as_site_user id -un)) cannot read the packages in $PACKAGES. Put them where it can – into the repository's dist directory, say."
 fi
 
 # --- Packages ---------------------------------------------------------------------
@@ -306,8 +331,39 @@ link_into_site() { # source target
     as_site_user ln -sfn "$1" "$2"
 }
 
-link_into_site "$REPO/wp-content/themes/stiqon" "$SITE_DIR/wp-content/themes/stiqon"
-link_into_site "$REPO/wp-content/plugins/stiqon-shop" "$SITE_DIR/wp-content/plugins/stiqon-shop"
+# Noted in the site while theme and plugin are copies from packages: a later run without
+# --from-packages puts links back in their place – and removes nothing it did not install.
+FROM_PACKAGES="$SITE_DIR/.stiqon-from-packages"
+
+if [ -n "$PACKAGES" ]; then
+    # From the packages, with WordPress' own installer – the one behind the upload forms of
+    # the administration. The site then holds copies, not links to this repository.
+    for linked in "$SITE_DIR/wp-content/themes/stiqon" "$SITE_DIR/wp-content/plugins/stiqon-shop"; do
+        if [ -L "$linked" ]; then
+            as_site_user rm "$linked"
+        fi
+    done
+
+    as_site_user touch "$FROM_PACKAGES"
+    say "Installing theme and plugin from $PACKAGES"
+    wp theme install "$PACKAGES/stiqon-theme.zip" --force --quiet
+    wp plugin install "$PACKAGES/stiqon-shop.zip" --force --quiet
+else
+    if [ -f "$FROM_PACKAGES" ]; then
+        say "Replacing the copies from packages by links into this repository"
+
+        for copy in "$SITE_DIR/wp-content/themes/stiqon" "$SITE_DIR/wp-content/plugins/stiqon-shop"; do
+            if [ -d "$copy" ] && [ ! -L "$copy" ]; then
+                as_site_user rm -rf "$copy"
+            fi
+        done
+
+        as_site_user rm -f "$FROM_PACKAGES"
+    fi
+
+    link_into_site "$REPO/wp-content/themes/stiqon" "$SITE_DIR/wp-content/themes/stiqon"
+    link_into_site "$REPO/wp-content/plugins/stiqon-shop" "$SITE_DIR/wp-content/plugins/stiqon-shop"
+fi
 
 # A local site sends no mail: what it would send is written to $SITE_MAILS instead.
 as_site_user mkdir -p "$SITE_DIR/wp-content/mu-plugins"
@@ -319,7 +375,9 @@ link_into_site "$REPO/tools/dev/mu-plugins/stiqon-dev-mail.php" "$SITE_DIR/wp-co
 link_into_site "$REPO/tools/dev/mu-plugins/stiqon-dev-login.php" "$SITE_DIR/wp-content/mu-plugins/stiqon-dev-login.php"
 wp user meta update "$ADMIN_USER" stiqon_dev_without_second_factor 1 --quiet
 
-[ -f "$REPO/wp-content/themes/stiqon/assets/build/manifest.json" ] || fail "The theme is not built yet. Run: npm ci && npm run build"
+if [ -z "$PACKAGES" ]; then
+    [ -f "$REPO/wp-content/themes/stiqon/assets/build/manifest.json" ] || fail "The theme is not built yet. Run: npm ci && npm run build"
+fi
 
 wp plugin is-active stiqon-shop || wp plugin activate stiqon-shop --quiet
 wp theme activate stiqon --quiet
