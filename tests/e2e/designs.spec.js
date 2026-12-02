@@ -1746,6 +1746,32 @@ test.describe('designs the shop does not show', () => {
         expect(occasions.map((term) => [term.slug, term.count])).toEqual([['eroeffnung', 3], ['feier', 3], ['rabattaktion', 2]]);
     });
 
+    test('the interface orders the media and occasions by the counts it shows, both ways', async ({ request }) => {
+        const ordered = async (taxonomy, order) => (await (await request.get(`/wp-json/wp/v2/${taxonomy}?orderby=count&order=${order}&per_page=100`)).json()).map((term) => [term.slug, term.count]);
+        const lists = async () => Object.fromEntries(await Promise.all(['stiqon_design_medium', 'stiqon_design_occasion'].map(async (taxonomy) => [taxonomy, [await ordered(taxonomy, 'desc'), await ordered(taxonomy, 'asc')]])));
+        const before = await lists();
+        // Designs no one sees carry a medium and an occasion more – neither carries them yet –: WordPress
+        // counts them, and would order by them.
+        const kept = [designId('beispiel-herbstmarkt'), designId('beispiel-kaffeepause')];
+        const terms = (change) => cli('eval', `foreach ([${kept}] as $id) { ${change}($id, "textilien", "stiqon_design_medium"); ${change}($id, "rabattaktion", "stiqon_design_occasion"); }`);
+
+        terms('wp_add_object_terms');
+
+        try {
+            for (const [taxonomy, [desc, asc]] of Object.entries(await lists())) {
+                const counts = desc.map(([, count]) => count);
+
+                // In the order of the counts shown; ascending is descending turned round, same counts included.
+                expect(counts, taxonomy).toEqual([...counts].sort((a, b) => b - a));
+                expect(asc, taxonomy).toEqual([...desc].reverse());
+                // What visitors do not see does not weigh in: not even where two counts are the same.
+                expect([desc, asc], taxonomy).toEqual(before[taxonomy]);
+            }
+        } finally {
+            terms('wp_remove_object_terms');
+        }
+    });
+
     test('a released design that loses its release goes', async ({ page }) => {
         const id = designId('beispiel-konfetti');
 

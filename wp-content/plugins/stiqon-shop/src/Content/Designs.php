@@ -78,6 +78,9 @@ final class Designs
 
     private const NONCE = 'stiqon_design_provenance';
 
+    /** Marks a query of the designs' terms a visitor makes in the interface (restTerms(), byShownCount()). */
+    private const SHOWN_COUNT = 'stiqon_shown_count';
+
     /**
      * A number no post and no term has: what WordPress is asked about instead
      * of one the visitor must not learn of (byNumber(), restUnknown()). Not
@@ -144,6 +147,8 @@ final class Designs
             add_filter('rest_'.$taxonomy.'_query', [self::class, 'restTerms']);
             add_filter('rest_prepare_'.$taxonomy, [self::class, 'restTermCount'], 10, 2);
         }
+
+        add_filter('get_terms_orderby', [self::class, 'byShownCount'], 10, 2);
 
         add_filter('oembed_request_post_id', [self::class, 'noEmbed']);
         add_filter('use_block_editor_for_post_type', [self::class, 'classicForm'], 10, 2);
@@ -1420,7 +1425,8 @@ final class Designs
 
     /**
      * Werbemittel and Anlässe in the interface: to visitors those of shown
-     * designs only, as the list's filters offer them.
+     * designs only, as the list's filters offer them, and ordered by the
+     * count of shown designs where they ask for ?orderby=count (byShownCount()).
      *
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
@@ -1429,9 +1435,40 @@ final class Designs
     {
         if (! self::seesAll()) {
             $arguments['object_ids'] = self::shownIds() ?: [0];
+            $arguments[self::SHOWN_COUNT] = true;
         }
 
         return $arguments;
+    }
+
+    /**
+     * WordPress orders a list of terms by count (?orderby=count) by its own
+     * count of each, which takes in every published design – a visitor is told
+     * the count of shown ones (restTermCount()). Ordered by WordPress' count, a
+     * term a design they do not see carries would stand before one with the
+     * same count, or a higher one, in one order and behind it in the other. So
+     * their list is ordered by the count they are told, and terms with the same
+     * count by their number: the database would put those in an order of its
+     * own, which changes with rows they do not see.
+     *
+     * @param  mixed  $orderby  what the database orders by: "tt.count" for ?orderby=count
+     * @param  mixed  $arguments  the arguments of the query of terms
+     * @return mixed
+     */
+    public static function byShownCount(mixed $orderby, mixed $arguments): mixed
+    {
+        global $wpdb;
+
+        if ($orderby !== 'tt.count' || ! is_array($arguments) || empty($arguments[self::SHOWN_COUNT])) {
+            return $orderby;
+        }
+
+        $shown = implode(', ', array_map('intval', self::shownIds() ?: [0]));
+        // The direction WordPress puts after the last of these (WP_Term_Query::parse_order()).
+        $order = $arguments['order'] ?? null;
+        $direction = is_string($order) && strtoupper($order) === 'ASC' ? 'ASC' : 'DESC';
+
+        return "(SELECT COUNT(*) FROM {$wpdb->term_relationships} AS shown WHERE shown.term_taxonomy_id = tt.term_taxonomy_id AND shown.object_id IN ({$shown})) {$direction}, t.term_id";
     }
 
     /**

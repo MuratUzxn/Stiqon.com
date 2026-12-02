@@ -332,6 +332,45 @@ if ($unreleased !== null) {
     }
 }
 
+// The interface's lists of media and occasions ordered by count follow the counts visitors are told –
+// both ways round, and whatever designs they do not see carry, also where two counts are the same.
+$ordered = static function (string $taxonomy, string $order): array {
+    $request = new WP_REST_Request('GET', '/wp/v2/'.$taxonomy);
+    $request->set_query_params(['orderby' => 'count', 'order' => $order, 'per_page' => 100]);
+
+    return array_map(static fn (array $term): array => [$term['slug'], $term['count']], (array) rest_do_request($request)->get_data());
+};
+$lists = static fn (): array => array_map(static fn (string $taxonomy): array => [$ordered($taxonomy, 'desc'), $ordered($taxonomy, 'asc')], [Designs::MEDIUM => Designs::MEDIUM, Designs::OCCASION => Designs::OCCASION]);
+$before = $lists();
+$added = [];
+
+try {
+    // The designs no one sees carry a medium and an occasion more, which WordPress counts.
+    foreach (array_filter([$unreleased, $imageless]) as $post) {
+        foreach ([Designs::MEDIUM => 'textilien', Designs::OCCASION => 'rabattaktion'] as $taxonomy => $slug) {
+            if (! has_term($slug, $taxonomy, $post)) {
+                wp_set_object_terms($post->ID, $slug, $taxonomy, true);
+                $added[] = [$post->ID, $slug, $taxonomy];
+            }
+        }
+    }
+
+    $expect($added !== [], 'The designs no one sees carry textilien and rabattaktion already, so nothing tests the order by count.');
+
+    foreach ($lists() as $taxonomy => [$desc, $asc]) {
+        $counts = array_column($desc, 1);
+        $sorted = $counts;
+        rsort($sorted);
+
+        $expect($counts === $sorted && $asc === array_reverse($desc), "Ordered by count, {$taxonomy} is not in the order of the counts visitors are told, both ways: ".wp_json_encode([$desc, $asc]).'.');
+        $expect([$desc, $asc] === $before[$taxonomy], "Designs visitors do not see weigh in the order of {$taxonomy} by count: ".wp_json_encode([$desc, $asc]).' against '.wp_json_encode($before[$taxonomy]).'.');
+    }
+} finally {
+    foreach ($added as [$id, $slug, $taxonomy]) {
+        wp_remove_object_terms($id, $slug, $taxonomy);
+    }
+}
+
 // WordPress forwards from the old address of a renamed post, and embeds the post an address
 // names – neither names what the shop does not show. Staff, who may edit it, are still forwarded.
 if ($unreleased !== null) {
