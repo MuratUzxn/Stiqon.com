@@ -1360,6 +1360,21 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/index.php/design/${slug}/!`],
                 ['GET', `/design/${slug}/)?robots=1`],
                 ['GET', `/design/${slug}/%29?sitemap=x`],
+                // Asked for a further page (?paged=, ?cpage=), robots.txt and the sitemaps' stylesheet, which are
+                // never "not found", take the endings of pages and feeds off the path – one after the other, and a
+                // feed's name from inside it –, also where WordPress checks that its own target would not forward again.
+                ['GET', `/design/${slug}/feed/?robots=1&paged=1`],
+                ['GET', `/design/${slug}/feed?robots=1&cpage=2`],
+                ['GET', `/design/${slug}/atom/?robots=1&cpage=1`],
+                ['GET', `/design/${slug}/rss/?sitemap-stylesheet=x&paged=2`],
+                ['GET', `/design/${slug}/rss2/?robots=1&paged=2`],
+                ['GET', `/design/${slug}/rdf/?sitemap-stylesheet=x&cpage=1`],
+                ['GET', `/design/${slug}/comments/feed/?robots=1&paged=1`],
+                ['GET', `/design/${slug}/commentsfeed/?robots=1&cpage=2`],
+                ['GET', `/design/${slug}/rss/comment-page-2/?robots=1`],
+                ['GET', `/design/rss/${slug}/comment-page-2/?sitemap-stylesheet=x`],
+                ['GET', `/design/${slug}!/feed/?robots=1&paged=1`],
+                ['GET', `/design/${slug}/feed/index.php?robots=1&paged=2`],
             ];
             const nameless = byName('beispiel-nichtda');
 
@@ -1483,6 +1498,15 @@ test.describe('designs the shop does not show', () => {
             ['GET', `/design/${design}/${name}/index.php`],
             ['GET', `/design//${design}/${name}/`],
             ['GET', `/design/${design}/${name}/)?robots=1`],
+            // The endings of pages and feeds, which robots.txt and the sitemaps' stylesheet take off its path.
+            ['GET', `/design/${design}/${name}/feed/?robots=1&paged=1`],
+            ['GET', `/design/${design}/${name}/atom/?robots=1&cpage=1`],
+            ['GET', `/design/${design}/${name}/rss/?sitemap-stylesheet=x&paged=2`],
+            ['GET', `/design/${design}/${name}/rss2/?robots=1&cpage=2`],
+            ['GET', `/design/${design}/${name}/rdf/?sitemap-stylesheet=x&cpage=1`],
+            ['GET', `/design/${design}/${name}/comments/feed/?robots=1&paged=2`],
+            ['GET', `/design/${design}/${name}/comment-page-2/?robots=1`],
+            ['GET', `/design/${design}/${name}/?sitemap-stylesheet=x&cpage=2`],
         ];
         const nameless = byName('beispiel-nichtda', 'nichtda');
 
@@ -1503,6 +1527,12 @@ test.describe('designs the shop does not show', () => {
             ['/design//beispiel-konfetti/index.php', `${baseURL}/design/beispiel-konfetti/`],
             ['/design/beispiel-konfetti/)?robots=1', `${baseURL}/design/beispiel-konfetti?robots=1`],
             ['/design/beispiel-konfetti/konfetti/!', `${baseURL}/design/beispiel-konfetti/konfetti/`],
+            // robots.txt and the sitemaps' stylesheet, asked for a further page, without the endings of pages and feeds.
+            ['/design/beispiel-konfetti/feed/?robots=1&paged=1', `${baseURL}/design/beispiel-konfetti?robots=1`],
+            ['/design/beispiel-konfetti/atom/?robots=1&cpage=1', `${baseURL}/design/beispiel-konfetti?robots=1&cpage=1`],
+            ['/design/beispiel-konfetti/rss/?sitemap-stylesheet=x&paged=2', `${baseURL}/design/beispiel-konfetti?sitemap-stylesheet=x`],
+            ['/design/rss/beispiel-konfetti/comment-page-2/?robots=1', `${baseURL}/design/beispiel-konfetti?robots=1`],
+            ['/design/beispiel-konfetti/konfetti/comment-page-2/?robots=1', file],
             [`/?attachment_id=${picture}`, file],
             [`/?attachment_id=${picture}&robots=1`, file],
             [`/?sitemap=x&attachment_id=${picture}`, file],

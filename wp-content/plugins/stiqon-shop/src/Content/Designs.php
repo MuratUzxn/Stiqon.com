@@ -955,9 +955,17 @@ final class Designs
      * The path of an address as WordPress tidies it up before it forwards there
      * (redirect_canonical()): without non-breaking spaces, "/index.php" and
      * punctuation at its end, without "/index.php/" where the permalinks do not
-     * need it, and with one slash where there are several. WordPress hands the
-     * request over with its octets in lower case (%2c), and adds the slash at
-     * the end or takes it away by the kind of page; so both go here.
+     * need it, with one slash where there are several – and without the
+     * endings of a page of a list, a page of comments or a feed (/page/2/,
+     * /comment-page-2/, /feed/, /comments/rss2/ …), which it strips one after
+     * the other where the request asks for such a page (?paged=, ?cpage=),
+     * robots.txt and the sitemaps' stylesheet included; a feed's name it
+     * strips from inside the path as well (/<name>/rss/<more>/comment-page-2/).
+     * WordPress hands the request over with its octets in lower case (%2c),
+     * and adds the slash at the end or takes it away by the kind of page; so
+     * both go here. It does some of these before others, and the rest when it
+     * is asked for the address it forwarded to: here each is done until none
+     * changes the path. What is left is all the request named.
      */
     private static function tidied(string $path): string
     {
@@ -968,17 +976,33 @@ final class Designs
             ' ', '%20', '!', '%21', '"', '%22', "'", '%27', '(', '%28', ')', '%29', ',', '%2C', '.', '%2E', ';', '%3B', '{', '%7B', '}', '%7D', '%E2%80%9C', '%E2%80%9D',
         ]));
         $index = preg_quote($wp_rewrite->index, '#');
+        // WordPress' patterns for paging and feeds (canonical.php): it strips while the path ends in one of
+        // them, a feed's name wherever it stands.
+        $paging = '#/'.preg_quote($wp_rewrite->pagination_base, '#').'/?[0-9]+?(/+)?$#';
+        $feed = '#/(comments/?)?(feed|rss2?|rdf|atom)(/+)?$#';
+        $comments = '#/'.preg_quote($wp_rewrite->comments_pagination_base, '#').'-[0-9]+?(/+)?$#';
 
         $path = (string) preg_replace_callback('/%[0-9a-f]{2}/i', static fn (array $octet): string => strtolower($octet[0]), $path);
-        $path = (string) preg_replace('#(%c2%a0)+$#', '', $path);
-        $path = (string) preg_replace('#/'.$index.'/*$#', '/', $path);
-        $path = (string) preg_replace('#('.$punctuation.')+$#i', '', $path);
 
-        if (! $wp_rewrite->using_index_permalinks()) {
-            $path = str_replace('/'.$wp_rewrite->index.'/', '/', $path);
-        }
+        do {
+            $before = $path;
+            $path = (string) preg_replace('#(%c2%a0)+$#', '', $path);
 
-        return untrailingslashit((string) preg_replace('#/+#', '/', $path));
+            while (preg_match($paging, $path) === 1 || preg_match($feed, $path) === 1 || preg_match($comments, $path) === 1) {
+                $path = (string) preg_replace([$paging, '#/(comments/?)?(feed|rss2?|rdf|atom)(/+|$)#', $comments], '/', $path);
+            }
+
+            $path = (string) preg_replace('#/'.$index.'/*$#', '/', $path);
+            $path = (string) preg_replace('#('.$punctuation.')+$#i', '', $path);
+
+            if (! $wp_rewrite->using_index_permalinks()) {
+                $path = str_replace('/'.$wp_rewrite->index.'/', '/', $path);
+            }
+
+            $path = untrailingslashit((string) preg_replace('#/+#', '/', $path));
+        } while ($path !== $before);
+
+        return $path;
     }
 
     /**

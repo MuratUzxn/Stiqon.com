@@ -306,8 +306,10 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
     `?p=`, `?page_id=`, `?attachment_id=` und `?subpost_id=` mit der Nummer – auch mit
     `?preview=true`, einem überzähligen `&`, über `/index.php`, `robots.txt` und die Sitemaps –,
     der genaue Name in der Adresse auch so, wie WordPress sie aufräumt (Satzzeichen, ein
-    geschütztes Leerzeichen oder `/index.php` am Ende, doppelte Schrägstriche), ein Trackback und
-    die alte Adresse eines umbenannten Designs. Keine Weiterleitung führt dorthin oder zur Datei
+    geschütztes Leerzeichen oder `/index.php` am Ende, doppelte Schrägstriche, und neben
+    `robots.txt` oder dem Stylesheet der Sitemaps die Endungen weiterer Seiten und von Feeds wie
+    `/page/2/`, `/comment-page-2/`, `/feed/` oder `/rss2/`), ein Trackback und die alte Adresse
+    eines umbenannten Designs. Keine Weiterleitung führt dorthin oder zur Datei
     eines solchen Bilds (`Designs::byNumber()`, `onlyShown()`, `noWayToHidden()`).
     Eine Liste von Designs und anderen Beiträgen zählt und blättert nur die gezeigten (`listed()`);
     Feeds hat der Shop keine.
