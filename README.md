@@ -345,12 +345,18 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
     dass es zu einem Beitrag gehört, den der Besucher nicht sieht – nicht, zu welchem. Unter der
     Adresse eines Bilds ohne Beitrag (`/<Name>/`) fände WordPress es nicht.
   - Ein Bild aus der Mediathek, das ein Entwurf als Vorschaubild hat, ohne dass es für ihn
-    hochgeladen wurde: Nach seinem genauen Namen als Seite gefragt (`/<Name>/`, `?pagename=`) und
-    zugleich nach der Nummer eines anderen Beitrags (`p`, `page_id` oder `attachment_id`),
-    antwortet der Shop anders als für einen fehlenden Namen, und ebenso WordPress' Vermutung,
-    welche Adresse gemeint war, wenn der Name eines veröffentlichten
-    Beitrags damit beginnt. Hat WordPress den Pfad einmal einem Bild zugeordnet, sucht es nur noch
-    unter Bildern; das zu verbergen hieße, seinen Speicher für Seitenpfade nachzuahmen.
+    hochgeladen wurde, nach seinem genauen Namen als Seite gefragt (`/<Name>/`, `?pagename=`):
+    WordPress sucht einen solchen Pfad unter Seiten und Bildern, schon während es die Adresse
+    liest (`get_page_by_path()`), und behandelt die Anfrage von da an als eine nach einem Bild.
+    Der Shop nimmt das Bild aus dem Ergebnis, sodass die Adresse allein wie ein fehlender Name
+    antwortet. Was WordPress aus weiteren Angaben der Anfrage macht, macht es aber für ein Bild,
+    und dann antwortet der Shop anders als für einen fehlenden Namen – etwa neben der Nummer eines
+    anderen Beitrags (`p`, `attachment_id`, `subpost_id`), einem Autor (`author`, `author_name`),
+    einem Feed oder Trackback (`feed`, `tb`), neben `robots.txt` oder dem Stylesheet der Sitemaps
+    mit einer weiteren Seite (`/page/2/`, `/comment-page-2/`, `/2/`, `paged`, `cpage`) oder mit
+    `page_id`; und seine Vermutung, welche Adresse gemeint war, sucht es dann nur unter Bildern,
+    nicht beim veröffentlichten Beitrag, dessen Name damit beginnt. Das zu verbergen hieße, die
+    Adresse an WordPress' Stelle zu lesen oder seinen Speicher für Seitenpfade nachzuahmen.
   - Neben einer größeren Nummer gefragt, verhält sich eine solche Nummer nur dann wie eine fehlende,
     wenn unterhalb der größeren eine Nummer frei ist (`Designs::missing()`).
 
