@@ -126,4 +126,115 @@ final class DesignsTest extends TestCase
         // Nothing to leave out: the list as it was asked for.
         $this->assertSame(['post__in' => [2]], Designs::without(['post__in' => [2]], []));
     }
+
+    public function test_a_path_is_tidied_up_as_wordpress_tidies_it_before_it_forwards(): void
+    {
+        $tidied = static fn (string $path, bool $throughIndex = false): string => Designs::tidiedPath($path, 'index.php', $throughIndex, 'page', 'comment-page');
+
+        // Punctuation, a non-breaking space and /index.php at the end, repeated slashes, the octets in lower case.
+        foreach (['/!', '/%2C', '/%c2%a0', '/%C2%A0', '/index.php!', '/!/!/!', '/'] as $end) {
+            $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/design/beispiel-herbstmarkt'.$end), $end);
+        }
+
+        $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/design//beispiel-herbstmarkt/'));
+        $this->assertSame('', $tidied('/%E2%80%9C'));
+        // /index.php/ only where the permalinks do not go through it.
+        $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/index.php/design/beispiel-herbstmarkt/!'));
+        $this->assertSame('/index.php/design/beispiel-herbstmarkt', $tidied('/index.php/design/beispiel-herbstmarkt/!', true));
+
+        // The endings of pages and feeds, one after the other, and a feed's name from inside the path once
+        // one of them ends it – one per round, as WordPress takes one of two in a row.
+        foreach (['/feed/', '/comments/feed/', '/rss/comment-page-2/', '/feed/index.php', '/page/2!/page/3!'] as $end) {
+            $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/design/beispiel-herbstmarkt'.$end), $end);
+        }
+
+        $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/design/rss/beispiel-herbstmarkt/comment-page-2/'));
+        $this->assertSame('/design/rss/beispiel-herbstmarkt', $tidied('/design/rss/beispiel-herbstmarkt/'));
+        $this->assertSame('/design/beispiel-herbstmarkt/FEED', $tidied('/design/beispiel-herbstmarkt/FEED/'));
+        $this->assertSame('/design/feed/beispiel-herbstmarkt', $tidied('/design/feed/feed/beispiel-herbstmarkt/page/2/'));
+        $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/design/feed/feed/beispiel-herbstmarkt/page/2/page/3/'));
+        // WordPress strips the feed before it folds the slashes.
+        $this->assertSame('/design/comments', $tidied('/design/comments//feed'));
+        // The names of further pages are WordPress' own, translated or not.
+        $this->assertSame('/sticker', Designs::tidiedPath('/sticker/seite/2/', 'index.php', false, 'seite', 'kommentar-seite'));
+        $this->assertSame('/sticker', Designs::tidiedPath('/sticker/kommentar-seite-2/', 'index.php', false, 'seite', 'kommentar-seite'));
+        $this->assertSame('/sticker/page/2', Designs::tidiedPath('/sticker/page/2/', 'index.php', false, 'seite', 'kommentar-seite'));
+    }
+
+    public function test_a_path_comes_out_as_if_every_tidy_up_went_over_the_whole_of_it_in_every_round(): void
+    {
+        $pieces = ['/page/2', '/page2', '/2', '/page', '/comment-page-3', '/feed', '/rss', '/rss2', '/rdf', '/atom', '/FEED', '/comments', '/comments/feed', '/commentsrss2',
+            '/feedx', '/index.php', '/index.phpx', '/x', '/beispiel-herbstmarkt', '!', '.', ')', '%c2%a0', '%C2%A0', '%20', '%2C', '%e2%80%9c', '%E2%80%9D', '/', '//', '\\'];
+        $settings = [['index.php', false, 'page', 'comment-page'], ['index.php', true, 'page', 'comment-page'], ['index.php', false, 'seite', 'kommentar-seite']];
+
+        mt_srand(4024);
+
+        try {
+            for ($i = 0; $i < 1500; $i++) {
+                $path = '';
+
+                for ($count = mt_rand(0, 12); $count > 0; $count--) {
+                    $path .= $pieces[mt_rand(0, count($pieces) - 1)];
+                }
+
+                foreach ($settings as [$index, $throughIndex, $paging, $commentsPaging]) {
+                    $this->assertSame(self::roundByRound($path, $index, $throughIndex, $paging, $commentsPaging), Designs::tidiedPath($path, $index, $throughIndex, $paging, $commentsPaging), $path);
+                }
+            }
+        } finally {
+            mt_srand();
+        }
+    }
+
+    public function test_a_path_of_thousands_of_layers_takes_time_in_proportion_to_its_length(): void
+    {
+        // A crafted address of 16 KB, as anyone may ask for: WordPress forwards it a layer shorter, and the
+        // gate tidies up both. Round by round over the whole path, this took seconds.
+        $started = hrtime(true);
+        $punctuation = Designs::tidiedPath('/design/beispiel-nichtda/'.str_repeat('!/', 8000).'!', 'index.php', false, 'page', 'comment-page');
+        $pages = Designs::tidiedPath('/sticker'.str_repeat('/page/2!', 2000), 'index.php', false, 'page', 'comment-page');
+        $seconds = (hrtime(true) - $started) / 1e9;
+
+        $this->assertSame('/design/beispiel-nichtda', $punctuation);
+        $this->assertSame('/sticker', $pages);
+        $this->assertLessThan(0.3, $seconds);
+    }
+
+    /**
+     * What Designs::tidiedPath() gives, done the plain way: every tidy-up of
+     * redirect_canonical() over the whole path, round after round, until none
+     * changes it – which takes rounds as many as the path has layers.
+     */
+    private static function roundByRound(string $path, string $index, bool $throughIndex, string $paging, string $commentsPaging): string
+    {
+        $punctuation = implode('|', array_map(static fn (string $mark): string => preg_quote($mark, '#'), [
+            ' ', '%20', '!', '%21', '"', '%22', "'", '%27', '(', '%28', ')', '%29', ',', '%2C', '.', '%2E', ';', '%3B', '{', '%7B', '}', '%7D', '%E2%80%9C', '%E2%80%9D',
+        ]));
+        $paged = '#/'.preg_quote($paging, '#').'/?[0-9]+?(/+)?$#';
+        $feed = '#/(comments/?)?(feed|rss2?|rdf|atom)(/+)?$#';
+        $commented = '#/'.preg_quote($commentsPaging, '#').'-[0-9]+?(/+)?$#';
+
+        $path = (string) preg_replace_callback('/%[0-9a-f]{2}/i', static fn (array $octet): string => strtolower($octet[0]), $path);
+
+        do {
+            $before = $path;
+            $path = (string) preg_replace('#(%c2%a0)+$#', '', $path);
+
+            while (preg_match($paged, $path) === 1 || preg_match($feed, $path) === 1 || preg_match($commented, $path) === 1) {
+                $path = (string) preg_replace([$paged, '#/(comments/?)?(feed|rss2?|rdf|atom)(/+|$)#', $commented], '/', $path);
+            }
+
+            $path = (string) preg_replace('#/'.preg_quote($index, '#').'/*$#', '/', $path);
+            $path = (string) preg_replace('#('.$punctuation.')+$#i', '', $path);
+
+            if (! $throughIndex) {
+                $path = str_replace('/'.$index.'/', '/', $path);
+            }
+
+            // untrailingslashit()
+            $path = rtrim((string) preg_replace('#/+#', '/', $path), '/\\');
+        } while ($path !== $before);
+
+        return $path;
+    }
 }

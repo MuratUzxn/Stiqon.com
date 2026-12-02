@@ -1375,6 +1375,9 @@ test.describe('designs the shop does not show', () => {
                 ['GET', `/design/rss/${slug}/comment-page-2/?sitemap-stylesheet=x`],
                 ['GET', `/design/${slug}!/feed/?robots=1&paged=1`],
                 ['GET', `/design/${slug}/feed/index.php?robots=1&paged=2`],
+                // Thousands of such layers, which WordPress takes off one per request.
+                ['GET', `/design/${slug}/${'!/'.repeat(2000)}!`],
+                ['GET', `/design/${slug}${'/page/2!'.repeat(500)}?robots=1&paged=2`],
             ];
             const nameless = byName('beispiel-nichtda');
 

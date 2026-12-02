@@ -971,38 +971,157 @@ final class Designs
     {
         global $wp_rewrite;
 
-        // WordPress' own list, in its order (canonical.php); it reads only the octets in capitals.
-        $punctuation = implode('|', array_map(static fn (string $mark): string => preg_quote($mark, '#'), [
-            ' ', '%20', '!', '%21', '"', '%22', "'", '%27', '(', '%28', ')', '%29', ',', '%2C', '.', '%2E', ';', '%3B', '{', '%7B', '}', '%7D', '%E2%80%9C', '%E2%80%9D',
-        ]));
-        $index = preg_quote($wp_rewrite->index, '#');
+        return self::tidiedPath($path, $wp_rewrite->index, $wp_rewrite->using_index_permalinks(), $wp_rewrite->pagination_base, $wp_rewrite->comments_pagination_base);
+    }
+
+    /**
+     * tidied() for WordPress' name of the file its addresses start from
+     * (index.php), whether the permalinks go through that file, and its names
+     * for a further page of a list and of comments (WP_Rewrite).
+     *
+     * WordPress tidies the end up one layer at a time, and a path can end in
+     * thousands of layers ("/!/!/!…", "/page/2!/page/2!…"): a round over the
+     * whole path for each of them would take time in proportion to the path's
+     * length times its layers, on every redirect of any address. So a round
+     * looks at the end alone – no tidy-up of the end reaches back further than
+     * its own few characters, a page's number and the slashes after them
+     * (endOf()) – and goes over the whole path only while a tidy-up would
+     * change its middle as well (untidy()). The path comes out as if every
+     * tidy-up went over the whole of it in every round; the tests check this
+     * against doing just that.
+     */
+    public static function tidiedPath(string $path, string $index, bool $throughIndex, string $paging, string $commentsPaging): string
+    {
+        // The tidy-ups of the end, each with how far back its match reaches before a page's number and the
+        // slashes after (endOf()). WordPress' own list of punctuation, in its order (canonical.php); it reads
+        // only the octets in capitals.
+        $marks = [' ', '%20', '!', '%21', '"', '%22', "'", '%27', '(', '%28', ')', '%29', ',', '%2C', '.', '%2E', ';', '%3B', '{', '%7B', '}', '%7D', '%E2%80%9C', '%E2%80%9D'];
+        $punctuation = ['#('.implode('|', array_map(static fn (string $mark): string => preg_quote($mark, '#'), $marks)).')$#i', max(array_map('strlen', $marks))];
+        $front = ['#/'.preg_quote($index, '#').'/*$#', strlen('/'.$index)];
         // WordPress' patterns for paging and feeds (canonical.php): it strips while the path ends in one of
         // them, a feed's name wherever it stands.
-        $paging = '#/'.preg_quote($wp_rewrite->pagination_base, '#').'/?[0-9]+?(/+)?$#';
-        $feed = '#/(comments/?)?(feed|rss2?|rdf|atom)(/+)?$#';
-        $comments = '#/'.preg_quote($wp_rewrite->comments_pagination_base, '#').'-[0-9]+?(/+)?$#';
+        $paged = ['#/'.preg_quote($paging, '#').'/?[0-9]+?(/+)?$#', strlen('/'.$paging.'/')];
+        $feed = ['#/(comments/?)?(feed|rss2?|rdf|atom)(/+)?$#', strlen('/comments/atom')];
+        $commented = ['#/'.preg_quote($commentsPaging, '#').'-[0-9]+?(/+)?$#', strlen('/'.$commentsPaging.'-')];
 
         $path = (string) preg_replace_callback('/%[0-9a-f]{2}/i', static fn (array $octet): string => strtolower($octet[0]), $path);
+        // The path tidied so far is the first $end characters of $path: a tidy-up of the end only cuts it
+        // short, and where it puts a slash in place of what it takes, that is the slash it begins with.
+        $end = strlen($path);
+        [$feedsInside, $indexInside, $doubleSlashes] = self::untidy($path, $index);
 
         do {
-            $before = $path;
-            $path = (string) preg_replace('#(%c2%a0)+$#', '', $path);
+            $before = $end;
 
-            while (preg_match($paging, $path) === 1 || preg_match($feed, $path) === 1 || preg_match($comments, $path) === 1) {
-                $path = (string) preg_replace([$paging, '#/(comments/?)?(feed|rss2?|rdf|atom)(/+|$)#', $comments], '/', $path);
+            while (self::endsIn($path, $end, '%c2%a0')) {
+                $end -= strlen('%c2%a0');
             }
 
-            $path = (string) preg_replace('#/'.$index.'/*$#', '/', $path);
-            $path = (string) preg_replace('#('.$punctuation.')+$#i', '', $path);
+            while (self::endOf($paged, $path, $end) !== null || self::endOf($feed, $path, $end) !== null || self::endOf($commented, $path, $end) !== null) {
+                if (($at = self::endOf($paged, $path, $end)) !== null) {
+                    $end = $at + 1;
+                }
 
-            if (! $wp_rewrite->using_index_permalinks()) {
-                $path = str_replace('/'.$wp_rewrite->index.'/', '/', $path);
+                if ($feedsInside) {
+                    $path = (string) preg_replace('#/(comments/?)?(feed|rss2?|rdf|atom)(/+|$)#', '/', substr($path, 0, $end));
+                    $end = strlen($path);
+                    [$feedsInside, $indexInside, $doubleSlashes] = self::untidy($path, $index);
+                } elseif (($at = self::endOf($feed, $path, $end)) !== null) {
+                    $end = $at + 1;
+                }
+
+                if (($at = self::endOf($commented, $path, $end)) !== null) {
+                    $end = $at + 1;
+                }
             }
 
-            $path = untrailingslashit((string) preg_replace('#/+#', '/', $path));
-        } while ($path !== $before);
+            if (($at = self::endOf($front, $path, $end)) !== null) {
+                $end = $at + 1;
+            }
 
-        return $path;
+            while (($at = self::endOf($punctuation, $path, $end)) !== null) {
+                $end = $at;
+            }
+
+            if (! $throughIndex) {
+                if ($indexInside) {
+                    $path = str_replace('/'.$index.'/', '/', substr($path, 0, $end));
+                    $end = strlen($path);
+                    [$feedsInside, $indexInside, $doubleSlashes] = self::untidy($path, $index);
+                } elseif (self::endsIn($path, $end, '/'.$index.'/')) {
+                    $end -= strlen($index.'/');
+                }
+            }
+
+            if ($doubleSlashes) {
+                $path = (string) preg_replace('#/+#', '/', substr($path, 0, $end));
+                $end = strlen($path);
+                [$feedsInside, $indexInside, $doubleSlashes] = self::untidy($path, $index);
+            }
+
+            // As untrailingslashit().
+            $end -= self::trailing($path, $end, '/\\');
+        } while ($end < $before);
+
+        return substr($path, 0, $end);
+    }
+
+    /**
+     * What in the middle of a path a tidy-up would change, not only at its
+     * end: a feed's name with more after it, "/index.php/" with more after it,
+     * and repeated slashes. A tidy-up of the end cannot bring any of these
+     * about; one of the middle goes over the whole path while there is one.
+     *
+     * @return array{bool, bool, bool}
+     */
+    private static function untidy(string $path, string $index): array
+    {
+        return [
+            preg_match('#/(comments/?)?(feed|rss2?|rdf|atom)/+[^/]#', $path) === 1,
+            str_contains(substr($path, 0, -1), '/'.$index.'/'),
+            str_contains($path, '//'),
+        ];
+    }
+
+    /**
+     * Where a tidy-up's pattern, which is anchored at the end, matches the
+     * first $end characters of $path: the start of its match, or null. Looked
+     * for among the last characters alone – the tidy-up's reach, and a number
+     * and the slashes at the end –, which hold every match it can have: a
+     * round then takes as long as the end it tidies, however long the path.
+     *
+     * @param  array{string, int}  $tidy  the pattern, and how far back its match reaches before a number and slashes
+     */
+    private static function endOf(array $tidy, string $path, int $end): ?int
+    {
+        [$pattern, $reach] = $tidy;
+        $slashes = self::trailing($path, $end, '/');
+        $from = max(0, $end - $slashes - self::trailing($path, $end - $slashes, '0123456789') - $reach);
+
+        return preg_match($pattern, substr($path, $from, $end - $from), $match, PREG_OFFSET_CAPTURE) === 1 ? $from + $match[0][1] : null;
+    }
+
+    /**
+     * Whether the first $end characters of $path end in $text.
+     */
+    private static function endsIn(string $path, int $end, string $text): bool
+    {
+        return $end >= strlen($text) && substr_compare($path, $text, $end - strlen($text), strlen($text)) === 0;
+    }
+
+    /**
+     * How many of the first $end characters of $path, counted from the last,
+     * are among $characters.
+     */
+    private static function trailing(string $path, int $end, string $characters): int
+    {
+        $count = 0;
+
+        while ($count < $end && str_contains($characters, $path[$end - $count - 1])) {
+            $count++;
+        }
+
+        return $count;
     }
 
     /**
