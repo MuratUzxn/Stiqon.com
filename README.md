@@ -304,13 +304,20 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
   - **Seiten des Shops:** die Adresse des Designs und seiner Bilder, ihre Einbettung (oEmbed),
     `?p=`, `?page_id=`, `?attachment_id=` und `?subpost_id=` mit der Nummer – auch mit
     `?preview=true`, einem überzähligen `&`, über `/index.php`, `robots.txt` und die Sitemaps –,
-    ein Trackback und die alte Adresse eines umbenannten Designs. Keine Weiterleitung führt dorthin
-    oder zur Datei eines solchen Bilds (`Designs::byNumber()`, `onlyShown()`, `noWayToHidden()`).
+    der genaue Name in der Adresse auch so, wie WordPress sie aufräumt (Satzzeichen, ein
+    geschütztes Leerzeichen oder `/index.php` am Ende, doppelte Schrägstriche), ein Trackback und
+    die alte Adresse eines umbenannten Designs. Keine Weiterleitung führt dorthin oder zur Datei
+    eines solchen Bilds (`Designs::byNumber()`, `onlyShown()`, `noWayToHidden()`).
     Eine Liste von Designs und anderen Beiträgen zählt und blättert nur die gezeigten (`listed()`);
     Feeds hat der Shop keine.
   - **Seitentüren:** WordPress' Formular für Kommentare (`wp-comments-post.php`) und WooCommerces
     Warenkorb (`?wc-ajax=add_to_cart`) antworten auf eine solche Nummer wie auf eine, die es nicht
     gibt (`commentByNumber()`, `cartByNumber()`); der Warenkorb der Store API tut das von sich aus.
+    Ebenso die Anfragen der Verwaltung (`admin-ajax.php`), die WordPress jedem Angemeldeten
+    beantwortet, auch Kunden: einen Beitrag entsperren (`wp-remove-post-lock`), einen Kommentar
+    löschen oder freigeben (`delete-comment`, `dim-comment`); ein Kommentar dazu ist einer, den es
+    nicht gibt. Die Vorschau von Medien im Editor (`parse-media-shortcode`), die Bilder nach ihrer
+    Nummer zeigt, bekommt nur, wer Beiträge schreiben darf (`ajaxByNumber()`).
   - **WordPress' Schnittstelle** (`/wp-json/…`) listet nichts davon – weder unter den Designs noch
     in der Suche, der Mediathek (auch nicht für `?include=` oder `?parent=<Nummer>`) oder den
     Kommentaren. Nach einer Nummer davon gefragt, antwortet sie wie bei einer, die es nicht gibt,
@@ -318,14 +325,14 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
     beim Lesen, Ändern und Löschen, für automatische Zwischenspeicherungen und die Verarbeitung
     eines Bilds, als `?post=<Nummer>` jeder Liste von Begriffen und der Liste der Kommentare, für
     einen neuen Kommentar und für einen Kommentar dazu unter dessen eigener Nummer
-    (`Designs::restUnknown()`). Die übrigen Adressen, die eine Nummer nehmen – Beiträge, Seiten,
-    Menüs, Nutzer, WooCommerces Store API –, antworten von sich aus so. Nach Anzahl sortiert
-    (`?orderby=count`), folgen Werbemittel und Anlässe der Zahl gezeigter Designs, die die
-    Schnittstelle auch nennt; gleich viele nach ihrer Nummer.
+    (`DesignsRestGate::byNumber()`). Die übrigen Adressen, die die Nummer eines Beitrags nehmen –
+    Beiträge, Seiten, Blöcke, Menüs, Navigation, Revisionen, WooCommerces Store API –, antworten von
+    sich aus so. Nach Anzahl sortiert (`?orderby=count`), folgen Werbemittel und Anlässe der Zahl
+    gezeigter Designs, die die Schnittstelle auch nennt; gleich viele nach ihrer Nummer.
   - **Ein Bild, das ein gezeigtes Design von einem übernimmt, das nicht erscheint** – für dieses
     hochgeladen –, erscheint mit ihm, führt Besucher aber nicht zum anderen: Seine Adresse ist
     `?attachment_id=<Nummer>`, und die Schnittstelle nennt keinen Beitrag dazu und verlinkt keinen
-    (`pictureAddress()`, `restPicture()`).
+    (`pictureAddress()`, `DesignsRestGate::picture()`).
 
   Offen bleibt:
   - Die Dateien der Bilder sind unter ihrer Adresse erreichbar, wie jede hochgeladene Datei.
@@ -333,17 +340,20 @@ für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **De
     dass es zu einem Beitrag gehört, den der Besucher nicht sieht – nicht, zu welchem. Unter der
     Adresse eines Bilds ohne Beitrag (`/<Name>/`) fände WordPress es nicht.
   - Ein Bild aus der Mediathek, das ein Entwurf als Vorschaubild hat, ohne dass es für ihn
-    hochgeladen wurde: Nach seinem genauen Namen als Seite gefragt (`?pagename=`) zusammen mit
-    `page_id` oder `attachment_id`, antwortet der Shop anders als für einen fehlenden Namen, und
-    ebenso WordPress' Vermutung, welche Adresse gemeint war, wenn der Name eines veröffentlichten
+    hochgeladen wurde: Nach seinem genauen Namen als Seite gefragt (`/<Name>/`, `?pagename=`) und
+    zugleich nach der Nummer eines anderen Beitrags (`p`, `page_id` oder `attachment_id`),
+    antwortet der Shop anders als für einen fehlenden Namen, und ebenso WordPress' Vermutung,
+    welche Adresse gemeint war, wenn der Name eines veröffentlichten
     Beitrags damit beginnt. Hat WordPress den Pfad einmal einem Bild zugeordnet, sucht es nur noch
     unter Bildern; das zu verbergen hieße, seinen Speicher für Seitenpfade nachzuahmen.
   - Neben einer größeren Nummer gefragt, verhält sich eine solche Nummer nur dann wie eine fehlende,
     wenn unterhalb der größeren eine Nummer frei ist (`Designs::missing()`).
 
-  Wer ein Design bearbeiten darf, sieht und bearbeitet es überall wie jedes andere. Wer sonst
-  Beiträge schreiben darf, gilt in der Schnittstelle als Mitarbeiter: Ihm antwortet nur das Design
-  selbst wie eine fehlende Nummer; Bilder, Begriffe und Kommentare zeigt WordPress ihm wie sonst.
+  Wer ein Design bearbeiten darf, sieht und bearbeitet es in der Verwaltung und in WordPress'
+  Schnittstelle wie jedes andere; im Shop zeigt es ihm nur die Vorschau (`?preview=true`). Wer sonst
+  Beiträge schreiben darf, gilt in der Schnittstelle und in den Anfragen der Verwaltung als
+  Mitarbeiter: Ihm antwortet nur das Design selbst wie eine fehlende Nummer; Bilder, Begriffe und
+  Kommentare zeigt WordPress ihm wie sonst.
 - **Herkunft und Freigabe** (Kasten unter dem Text, nur in der Verwaltung): Higgsfield-
   Auftragsnummer; Vorbilder – je Zeile eine Adresse und ihre Klasse, A für eine Anregung in Stil
   oder Aufbau, B für ein enges Vorbild; Prüfnotiz; und das Häkchen „Freigegeben: Ähnlichkeits-
