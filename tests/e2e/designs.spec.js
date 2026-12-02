@@ -1768,6 +1768,10 @@ test.describe('designs the shop does not show', () => {
                 return { status: response.status(), headers, body };
             };
             const ajax = async (form, number) => said(await page.request.post('/wp-admin/admin-ajax.php', { form, maxRedirects: 0 }), number);
+            // The key WordPress' scripts send along with the interface's requests, asked for first and alone: on a
+            // new site WooCommerce finishes its installation on the first request of the administration, and
+            // requests that come at once would each make its tables and write the others' into the error log.
+            const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
 
             // WordPress' administration answers requests of its pages for anybody logged in: unlocking a post
             // after editing it, and the editor's preview of pictures – by their numbers, or those of a post.
@@ -1784,8 +1788,7 @@ test.describe('designs the shop does not show', () => {
             // Deleting and approving a comment, which it looks up before it asks whether the customer may.
             await alike([ofDesign, ofPicture].flatMap((comment) => ['delete-comment', 'dim-comment'].map((action) => [`${action} ${comment}`, () => ajax({ action, id: comment }, comment), () => ajax({ action, id: String(missing) }, missing)])));
 
-            // A new comment through the interface, written with the key WordPress' scripts send along.
-            const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
+            // A new comment through the interface, written with that key.
             const comment = async (form, number) => said(await page.request.post('/wp-json/wp/v2/comments', { headers, form, maxRedirects: 0 }), number);
 
             await alike([herbstmarkt, picture].map((number) => [`comment for ${number}`, () => comment({ post: number, content: 'Prüfung' }, number), () => comment({ post: String(missing), content: 'Prüfung' }, missing)]));
