@@ -117,7 +117,12 @@ test.describe('controls a finger can hit', () => {
 
         // The pill is 36 px high; the area that takes a tap reaches 4 px above and below it.
         // Asked a little inside that edge: rows of chips can sit half a pixel off the grid.
+        // On a phone a group of chips is a row that scrolls sideways (template-parts/area.php):
+        // a chip beyond the edge of the screen takes no tap until it is swiped into view, so
+        // each is brought there before it is asked.
         const missed = await chips.evaluateAll((links) => links.flatMap((link) => {
+            link.scrollIntoView({ block: 'nearest', inline: 'center' });
+
             const box = link.getBoundingClientRect();
             const x = box.left + box.width / 2;
             const hits = (y) => document.elementFromPoint(x, y)?.closest('a[data-filter]') === link;

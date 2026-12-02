@@ -480,6 +480,18 @@
     padding-top: 0;
 }
 
+/* Where there is room, the drawing is larger: it is what a row is recognised by. */
+@media (min-width: 40rem) {
+    .woocommerce-cart-form__contents tr.cart_item {
+        grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+        column-gap: 1.25rem;
+    }
+
+    .woocommerce-cart-form__contents .product-thumbnail span {
+        width: 100%;
+    }
+}
+
 .woocommerce-cart-form__contents td {
     display: block;
     padding: 0;
@@ -620,16 +632,31 @@
     text-align: left;
 }
 
+/* A field on a grey surface is white, so it still reads as a place to type. */
 .woocommerce .shipping-calculator-form .input-text,
 .woocommerce .shipping-calculator-form select,
-.woocommerce-checkout #order_review .input-text {
+.woocommerce-checkout #order_review .input-text,
+.woocommerce #customer_login .input-text {
     background-color: var(--color-paper);
 }
 
-/* An empty cart. */
+/* An empty cart is the whole page, so its sentence stands as a statement – the
+   way the page for an unknown address has it – and not as a line in a grey bar.
+   Below it the shop's areas (inc/shop.php), then WooCommerce's button. */
+.woocommerce-cart .woocommerce:has(.wc-empty-cart-message) {
+    gap: 1.5rem;
+    padding-block: 1.5rem 2rem;
+}
+
 .woocommerce .wc-empty-cart-message .shop-notice,
 .woocommerce .cart-empty {
     justify-content: center;
+    background-color: transparent;
+    padding: 0;
+    font-size: clamp(1.375rem, 1.2rem + 0.9vw, 1.75rem);
+    font-weight: 650;
+    letter-spacing: -0.005em;
+    line-height: 1.2;
     text-align: center;
 }
 
@@ -705,11 +732,24 @@
     display: none;
 }
 
-/* A voucher, an account: lines that open a field or two. */
+/* A voucher, an account: lines that open a field or two. Most buyers need
+   neither, so they are plain lines above the form and not two bars that
+   outweigh its first heading. The second keeps close to the first. */
 .woocommerce-form-coupon-toggle .shop-notice,
 .woocommerce-form-login-toggle .shop-notice {
-    padding-block: 0.75rem;
+    background-color: transparent;
+    padding: 0;
+    color: var(--color-muted);
     font-size: 0.9375rem;
+}
+
+.woocommerce-form-coupon-toggle .shop-notice a,
+.woocommerce-form-login-toggle .shop-notice a {
+    color: var(--color-ink);
+}
+
+.woocommerce-form-login-toggle ~ .woocommerce-form-coupon-toggle {
+    margin-top: -1rem;
 }
 
 .woocommerce form.checkout_coupon,
@@ -959,17 +999,52 @@
     overflow-wrap: anywhere;
 }
 
-/* Where to send the money. */
-.woocommerce .woocommerce-bacs-bank-details ul.bacs_details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+/* Where to send the money: one card with everything a transfer asks for, a line
+   each – to whom, the account, and (added in inc/shop.php) how much and what to
+   write as its purpose. The sentence that asks for the transfer leads into it. */
+.woocommerce p:has(+ .woocommerce-bacs-bank-details) {
+    margin-bottom: -1rem;
+    font-weight: 500;
+}
+
+.woocommerce .woocommerce-bacs-bank-details {
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(1.25rem, 3vw, 2rem);
 }
 
 .woocommerce .woocommerce-bacs-bank-details .wc-bacs-bank-details-account-name {
     margin-block: 0 0.75rem;
     font-size: 1rem;
     font-weight: 600;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details {
+    display: block;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+    border-radius: 0;
+    padding: 0.75rem 0;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li:last-child {
+    padding-bottom: 0;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li strong {
+    margin-top: 0;
+}
+
+/* The order's number is marked as text to be taken literally (inc/shop.php); it looks like the rest. */
+.woocommerce .woocommerce-bacs-bank-details code {
+    font: inherit;
 }
 
 .woocommerce table.woocommerce-table--order-details tbody td,
@@ -1095,6 +1170,35 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     gap: 2.5rem;
+}
+
+/* Two forms are two ways in: each stands on a card of its own, with its one
+   button across the card. */
+.woocommerce #customer_login {
+    gap: 1rem;
+}
+
+.woocommerce #customer_login > div {
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+/* Where the two cards stand below each other and are wider than a form may get,
+   the form fills its card all the same. */
+.woocommerce #customer_login form {
+    max-width: none;
+}
+
+.woocommerce #customer_login button[type='submit'] {
+    width: 100%;
+    height: 3rem;
+}
+
+/* "Stay logged in" and the button share a paragraph in WooCommerce's markup:
+   without room of its own the button touches the box above it. */
+.woocommerce .woocommerce-form-login__rememberme ~ .woocommerce-form-login__submit {
+    margin-top: 1rem;
 }
 
 .woocommerce form.woocommerce-form-login,

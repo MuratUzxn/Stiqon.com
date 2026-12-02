@@ -116,6 +116,50 @@ $printed = (string) ob_get_clean();
 unset($GLOBALS['stiqon_shop_page']);
 $expect(isset(wp_styles()->registered['woocommerce-general']) && ! str_contains($printed, 'woocommerce.css'), 'On a page of the shop a stylesheet that depends on WooCommerce\'s brings WooCommerce\'s back.');
 
+// The bank details of an order paid in advance end with what a transfer asks for besides the
+// account: the amount and the order's number – set as it is, whatever WordPress makes of such
+// text elsewhere. A shop that names its bank in the sentence above instead gets no list at all.
+$gateway = WC()->payment_gateways()->payment_gateways()['bacs'] ?? null;
+$order = wc_create_order();
+$order->add_product($vinyl, 1);
+$order->calculate_totals();
+$order->save();
+
+$numbered = static fn (): string => '2026x0042 - B';
+$bank = static function () use ($gateway, $order): string {
+    ob_start();
+    $gateway->thankyou_page($order->get_id());
+
+    return (string) ob_get_clean();
+};
+
+try {
+    if (! $gateway instanceof WC_Gateway_BACS) {
+        $problems[] = 'The shop has no payment in advance to check the bank details of.';
+    } else {
+        $total = html_entity_decode(wp_strip_all_tags(wc_price((float) $order->get_total())), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        $expect(str_contains($bank(), '<li class="amount">Betrag: <strong>'.$total.'</strong></li>'), 'The bank details do not name the amount to transfer.');
+        $expect(str_contains(wp_strip_all_tags($bank()), 'Verwendungszweck: Bestellung '.$order->get_order_number()), 'The bank details do not name the order as the purpose of the transfer.');
+
+        add_filter('woocommerce_order_number', $numbered);
+        $expect(str_contains(wp_strip_all_tags($bank()), 'Verwendungszweck: Bestellung 2026x0042 - B'), 'An order number such as "2026x0042 - B" is not given as it is in the bank details.');
+        remove_filter('woocommerce_order_number', $numbered);
+
+        add_filter('woocommerce_bacs_accounts', '__return_empty_array');
+        $expect(! str_contains($bank(), 'woocommerce-bacs-bank-details'), 'Without an account the bank details are printed all the same.');
+        remove_filter('woocommerce_bacs_accounts', '__return_empty_array');
+
+        $empty = static fn (): array => [['account_name' => '', 'account_number' => '', 'bank_name' => '', 'sort_code' => '', 'iban' => '', 'bic' => '']];
+        add_filter('woocommerce_bacs_accounts', $empty);
+        $expect(! str_contains($bank(), 'woocommerce-bacs-bank-details'), 'An account without a single entry is printed with amount and purpose alone.');
+        remove_filter('woocommerce_bacs_accounts', $empty);
+    }
+} finally {
+    remove_filter('woocommerce_order_number', $numbered);
+    $order->delete(true);
+}
+
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
     WP_CLI::halt(1);

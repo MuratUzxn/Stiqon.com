@@ -102,6 +102,14 @@ test.describe('cart', () => {
         await expect(cartLink(page)).toHaveAccessibleName('Warenkorb, leer');
         await expect(cartLink(page).locator('span')).toBeHidden();
 
+        // An empty cart names the ways on – also when WooCommerce's script emptied it in place:
+        // the twelve areas, and below them the whole assortment.
+        const areas = page.locator('.woocommerce').getByRole('listitem').getByRole('link');
+
+        await expect(areas).toHaveCount(12);
+        await expect(areas.first()).toHaveText('Sticker');
+        await expect(areas.filter({ hasText: 'Visitenkarten' })).toHaveAttribute('href', /\/visitenkarten\/$/);
+
         // From the empty cart the way leads to the products – not to WooCommerce's own list page.
         await page.getByRole('link', { name: 'Sortiment ansehen' }).click();
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
@@ -387,6 +395,9 @@ test.describe('an order by payment in advance', () => {
         await expect(page.locator('ul.woocommerce-order-overview')).toContainText('31,80 €');
         await expect(page.locator('ul.woocommerce-order-overview')).toContainText('Vorkasse (Überweisung)');
         await expect(page.locator('.woocommerce-bacs-bank-details')).toContainText('DE00 0000 0000 0000 0000 00');
+        // What a transfer asks for besides the account stands with it: how much, and for what.
+        await expect(page.locator('.woocommerce-bacs-bank-details li.amount')).toHaveText('Betrag: 31,80 €');
+        await expect(page.locator('.woocommerce-bacs-bank-details li.reference')).toHaveText(`Verwendungszweck: Bestellung ${id}`);
         await expect(page.locator('.woocommerce-order-details')).toContainText('Runde Sticker');
         await expect(page.locator('.woocommerce-order-details')).toContainText('Kraftpapier');
         await expect(page.locator('.woocommerce-customer-details')).toContainText('Musterstraße 1');
@@ -420,6 +431,7 @@ test.describe('an order by payment in advance', () => {
 
         expect(text).toContain('Guten Tag Erika Mustermann,');
         expect(text).toContain('DE00 0000 0000 0000 0000 00');
+        expect(text).toContain(`Verwendungszweck: Bestellung ${id}`);
         expect(text).toContain('Runde Sticker');
         expect(text).toContain('Kraftpapier');
         expect(text).toContain('Lieferzeit: 3–5 Werktage (Beispiel)');
@@ -603,6 +615,11 @@ test.describe('the account', () => {
 
         expect(await accessibilityViolations(page)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+        // WooCommerce prints the box to stay logged in and the button into one paragraph: they keep apart.
+        const [box, button] = await Promise.all([page.locator('.woocommerce-form-login__rememberme'), page.getByRole('button', { name: 'Anmelden', exact: true })].map((part) => part.boundingBox()));
+
+        expect(button.y - (box.y + box.height)).toBeGreaterThanOrEqual(12);
 
         // The password's end stays clear of the eye, and the eye says whether it shows the password.
         const password = page.locator('#password');

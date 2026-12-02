@@ -25,6 +25,9 @@ export default function register(Alpine) {
             this.sync = this.sync.bind(this);
             window.addEventListener('popstate', this.sync);
             window.addEventListener('pageshow', this.sync);
+
+            // Opened with a filter in the address: its pill may lie beyond the edge of its row.
+            this.$root.querySelectorAll('[data-filter][aria-current="true"]').forEach((chip) => this.reveal(chip));
         },
 
         destroy() {
@@ -44,10 +47,23 @@ export default function register(Alpine) {
             const chosen = { ...this.chosen(), [chip.dataset.filter]: chip.dataset.value };
 
             this.apply(chosen);
+            this.reveal(chip);
             window.history.replaceState(window.history.state, '', this.address(chosen));
 
             // The filters are part of this page's own address, not another page (see app.js).
             window.dispatchEvent(new Event('stiqon:address'));
+        },
+
+        /**
+         * On a phone the pills of a filter stand in a row that scrolls sideways. The
+         * chosen one moves to the middle of its row, so its neighbours can be seen –
+         * and reached. Only the row moves, never the page; where the pills wrap,
+         * nothing does.
+         */
+        reveal(chip) {
+            const row = chip.parentElement;
+
+            row.scrollLeft += chip.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - chip.offsetWidth) / 2;
         },
 
         /** What is chosen now, per filter; an empty value means "all". */

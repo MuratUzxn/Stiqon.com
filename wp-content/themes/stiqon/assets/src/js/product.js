@@ -32,6 +32,7 @@ export default function register(Alpine) {
             });
 
             this.listen();
+            this.mirror();
 
             // A page restored from the browser's memory may come back with other pills
             // checked than the page was sent with.
@@ -60,6 +61,34 @@ export default function register(Alpine) {
             window.jQuery(this.form)
                 .on('found_variation.stiqon', (event, variation) => show(variation?.stiqon_net_price))
                 .on('reset_data.stiqon', () => show(''));
+        },
+
+        /**
+         * The price beside the button repeats the one under the title. That one is
+         * rewritten when the choice changes – by WooCommerce's script or by
+         * Germanized's, as a new text or as a new element. Whichever it is, this
+         * follows what stands there: of a reduced price, the one that is paid.
+         */
+        mirror() {
+            const summary = this.$root.querySelector('.summary');
+            const copy = this.$root.querySelector('[data-choice-price]');
+
+            if (!summary || !copy) {
+                return;
+            }
+
+            const follow = () => {
+                const price = summary.querySelector('p.price:not(.wc-gzd-additional-info)');
+                const amount = (price?.querySelector('ins') ?? price)?.querySelector('.amount');
+
+                // Written only when it differs: this element is inside what is being watched.
+                if (amount && copy.innerHTML !== amount.outerHTML) {
+                    copy.innerHTML = amount.outerHTML;
+                }
+            };
+
+            new MutationObserver(follow).observe(summary, { childList: true, characterData: true, subtree: true });
+            follow();
         },
 
         /** The pills of all options. */

@@ -64,8 +64,15 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
     <section class="wrap pb-16 lg:pb-28" aria-labelledby="galerie" x-data="galleryFilter" data-page="<?php echo esc_url($page); ?>" data-option-parameter="<?php echo esc_attr((string) $parameter); ?>">
         <h2 id="galerie" class="sr-only">Alle Ausführungen</h2>
 
+        <?php
+        // On a phone each group of filters is one row that scrolls sideways, out to both edges
+        // of the screen: wrapped, the pills of two groups filled the first screen before a single product.
+        // A finger swipes a row; from 40rem on, where a mouse may be at work, the pills wrap.
+        // The padding keeps a pill's focus ring – and the room around it a finger may tap – inside the row.
+        $row = 'flex items-center gap-2 max-sm:bleed-row max-sm:fade-edges max-sm:-mx-[clamp(1.25rem,4vw,2rem)] max-sm:-my-1.5 max-sm:self-stretch max-sm:py-1.5 sm:flex-wrap sm:justify-center';
+        ?>
         <div class="flex flex-col items-center gap-3">
-            <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Nach Produkt filtern">
+            <div class="<?php echo esc_attr($row); ?>" role="group" aria-label="Nach Produkt filtern">
                 <?php echo stiqon_chip('Alle', ['href' => $with('produkt', ''), 'active' => $selection['produkt'] === null, 'attributes' => ['data-filter' => 'produkt', 'data-value' => '', 'x-on:click' => 'choose']]); ?>
                 <?php foreach ($gallery['products'] as $product) : ?>
                     <?php echo stiqon_chip($product['name'], ['href' => $with('produkt', $product['slug']), 'active' => $selection['produkt'] === $product['slug'], 'attributes' => ['data-filter' => 'produkt', 'data-value' => $product['slug'], 'x-on:click' => 'choose']]); ?>
@@ -73,7 +80,7 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
             </div>
 
             <?php if ($axis !== null) : ?>
-                <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="<?php echo esc_attr('Nach '.$axis['label'].' filtern'); ?>">
+                <div class="<?php echo esc_attr($row); ?>" role="group" aria-label="<?php echo esc_attr('Nach '.$axis['label'].' filtern'); ?>">
                     <?php // "Jedes Material" was right for neuter labels only: "Jedes Farbe", "Jedes Größe". ?>
                     <?php echo stiqon_chip($axis['label'].': alle', ['href' => $with('option', ''), 'active' => $selection['option'] === null, 'attributes' => ['data-filter' => 'option', 'data-value' => '', 'x-on:click' => 'choose']]); ?>
                     <?php foreach ($axis['options'] as $option) : ?>

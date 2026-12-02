@@ -221,6 +221,30 @@ add_filter('woocommerce_account_menu_items', static function (mixed $items): mix
 add_filter('woocommerce_return_to_shop_redirect', static fn (): string => home_url('/#werbemittel'));
 add_filter('woocommerce_return_to_shop_text', static fn (): string => 'Sortiment ansehen');
 
+/**
+ * An empty cart is a dead end unless it shows the ways on. Between WooCommerce's
+ * sentence and its button the shop names its areas, as the search does where it
+ * finds nothing. Printed inside WooCommerce's own block, so it is also there
+ * when its script empties the cart without loading the page.
+ */
+add_action('woocommerce_cart_is_empty', static function (): void {
+    $areas = stiqon_areas();
+
+    if ($areas === []) {
+        return;
+    }
+
+    echo '<div class="mx-auto max-w-2xl text-center">';
+    echo '<p class="text-label text-muted">Sehen Sie sich in einem Bereich um:</p>';
+    echo '<ul class="mt-3 flex flex-wrap items-center justify-center gap-2">';
+
+    foreach ($areas as $area) {
+        echo '<li>'.stiqon_button(esc_html($area['label']), ['variant' => 'secondary', 'href' => $area['url']]).'</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- finished markup
+    }
+
+    echo '</ul></div>';
+}, 20);
+
 add_action('init', function (): void {
     // The drawing takes the place of product photos.
     remove_action('woocommerce_before_single_product_summary', 'woocommerce_show_product_sale_flash', 10);
@@ -234,11 +258,15 @@ add_action('init', function (): void {
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_meta', 40);
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_sharing', 50);
 
-    // Below: the description as plain text instead of tabs, and the area's other products.
+    // The description as plain text instead of tabs: below the button, in the column that
+    // says what the product is. Under the drawing it stood alone in half a page. After
+    // everything WooCommerce and its extensions hook into the summary.
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_upsell_display', 15);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_related_products', 20);
-    add_action('woocommerce_after_single_product_summary', 'stiqon_product_description', 10);
+    add_action('woocommerce_single_product_summary', 'stiqon_product_description', 70);
+
+    // Below both columns: the area's other products.
     add_action('woocommerce_after_single_product_summary', 'stiqon_product_siblings', 20);
 
     // In the cart WooCommerce lists the "cross-sells" of what is in it: its own cards with
@@ -437,7 +465,8 @@ function stiqon_product_description(): void
         return;
     }
 
-    echo '<section class="mt-16 max-w-2xl lg:mt-24" aria-labelledby="beschreibung">';
+    // A hairline sets it off from the button above, as the rows of the cart are set off from each other.
+    echo '<section class="mt-10 border-t border-line pt-8" aria-labelledby="beschreibung">';
     echo '<h2 id="beschreibung" class="text-heading">Beschreibung</h2>';
     echo '<div class="prose mt-3 text-muted">';
     the_content();
@@ -693,6 +722,40 @@ add_filter('woocommerce_ship_to_different_address_checked', static function (mix
 
     return $checked;
 });
+
+/**
+ * Whoever pays in advance types a transfer into a banking app: to whom, the
+ * account, how much, and what it is for. WooCommerce lists the account; the
+ * amount and the order's number stand elsewhere on the page. Both join the
+ * list – on the confirmation, in the account and in the e-mail, which all
+ * print it – so that everything a transfer asks for is in one place.
+ */
+add_filter('woocommerce_bacs_account_fields', static function (mixed $fields, mixed $order_id = 0): mixed {
+    $order = function_exists('wc_get_order') ? wc_get_order($order_id) : null;
+
+    if (! is_array($fields) || ! $order instanceof WC_Order) {
+        return $fields;
+    }
+
+    // An account without a single entry is not printed at all: a shop may name its bank in the
+    // sentence above the list instead. The two lines alone would bring the heading back, over
+    // an account that is not there.
+    if (array_filter(array_column($fields, 'value')) === []) {
+        return $fields;
+    }
+
+    // As plain text: the list also goes into e-mails that carry no markup.
+    $amount = html_entity_decode(wp_strip_all_tags(wc_price((float) $order->get_total(), ['currency' => $order->get_currency()])), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    // The number as it is, to be typed or copied: WooCommerce sets every entry as running text,
+    // which makes "2026x0042" a "2026×0042" and "A - 12" an "A – 12". What stands in <code> it leaves alone.
+    $number = '<code>'.esc_html((string) $order->get_order_number()).'</code>';
+
+    $fields['amount'] = ['label' => 'Betrag', 'value' => $amount];
+    $fields['reference'] = ['label' => 'Verwendungszweck', 'value' => 'Bestellung '.$number];
+
+    return $fields;
+}, 10, 2);
 
 /**
  * An order paid in advance that still waits for the money shows the bank
