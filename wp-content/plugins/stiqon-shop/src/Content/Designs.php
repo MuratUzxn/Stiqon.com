@@ -422,8 +422,10 @@ final class Designs
      * library counts as published wherever it is used.
      *
      * Remembered for the request (forgetShown()); anonymous requests of the
-     * interface, embeds and the pages of pictures ask. One query names the
-     * designs with the pictures uploaded for them, one reads their previews.
+     * interface, embeds, the pages of pictures, requests that name a picture
+     * by number and lists of designs among other posts ask. One query names
+     * the designs with the pictures uploaded for them, one reads their
+     * previews.
      *
      * @return array{designs: list<int>, images: list<int>}
      */
@@ -837,12 +839,12 @@ final class Designs
      * by itself. Asked for by its number, it is not even looked for
      * (byNumber()); where WordPress would forward, noWayToHidden() decides.
      *
-     * The query names such a post in two more places, which go as well where
-     * the visitor must not learn of it: asked for a page by its path
-     * (/<name>/, ?pagename=…), WordPress looks it up before the query – and
-     * may find a picture of the media library instead –, names it in the
-     * headers of robots.txt or a sitemap (shortlink, interface), and keeps the
-     * number it found it by, to forward to its file.
+     * Where the visitor must not learn of such a post, it goes from two more
+     * places of the query. One is the post a page's path names (/<name>/,
+     * ?pagename=…), which WordPress looks up before the query – a picture of
+     * the media library, too – and names in the headers of robots.txt and the
+     * sitemaps (shortlink, interface). The other is the number WordPress found
+     * it by, from which it forwards to the file of a picture.
      *
      * @param  array<int, mixed>  $posts
      * @return array<int, mixed>
