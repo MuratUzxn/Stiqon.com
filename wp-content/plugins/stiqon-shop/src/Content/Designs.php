@@ -133,6 +133,7 @@ final class Designs
         add_filter('rest_'.self::TYPE.'_query', [self::class, 'restQuery']);
         add_filter('rest_post_search_query', [self::class, 'restSearch']);
         add_filter('rest_attachment_query', [self::class, 'restMedia']);
+        add_filter('rest_prepare_attachment', [self::class, 'restPicture'], 10, 2);
         add_filter('rest_comment_query', [self::class, 'restComments']);
         add_filter('rest_request_before_callbacks', [self::class, 'restUnknown'], 10, 3);
         // After WordPress' own answer to OPTIONS (rest_handle_options_request(), priority 10).
@@ -1155,14 +1156,62 @@ final class Designs
     /**
      * The media library (/wp/v2/media) shows a picture to anybody whose post is
      * published – a design waiting for its release included – and any picture
-     * of the library that no post was uploaded for.
+     * of the library that no post was uploaded for. It also lists the pictures
+     * of a post by its number (?parent=…, ?parent_exclude=…): a design that is
+     * not shown is asked about there as the number that does not exist – a
+     * picture a shown design took from it is listed under its number no more.
      *
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
      */
     public static function restMedia(array $arguments): array
     {
-        return self::seesAll() ? $arguments : self::without($arguments, self::hidden()['images']);
+        if (self::seesAll()) {
+            return $arguments;
+        }
+
+        foreach (['post_parent__in', 'post_parent__not_in'] as $key) {
+            if (! empty($arguments[$key])) {
+                $arguments[$key] = array_map(static fn (mixed $id): int => self::unknown((int) $id) ? self::NOWHERE : (int) $id, (array) $arguments[$key]);
+            }
+        }
+
+        return self::without($arguments, self::hidden()['images']);
+    }
+
+    /**
+     * A picture a shown design took from one that is not shown – uploaded for
+     * it – names that one in the interface: its number as the picture's post,
+     * and a link to it. To whoever may not learn of that design, the picture
+     * has no post, as WordPress tells of one uploaded for none, and no link
+     * leads there; its address is its own (pictureAddress()).
+     *
+     * @param  mixed  $response
+     * @param  mixed  $post  the picture
+     * @return mixed
+     */
+    public static function restPicture($response, $post)
+    {
+        if (! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent <= 0 || self::seesAll() || ! self::unknown($post->post_parent)) {
+            return $response;
+        }
+
+        $data = $response->get_data();
+
+        if (is_array($data) && array_key_exists('post', $data)) {
+            $data['post'] = null;
+            $response->set_data($data);
+        }
+
+        $up = rest_url(rest_get_route_for_post($post->post_parent));
+
+        foreach ($response->get_links() as $relation => $links) {
+            if (in_array($up, array_column($links, 'href'), true)) {
+                $response->remove_link($relation, $up);
+            }
+        }
+
+        return $response;
     }
 
     /**

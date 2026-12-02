@@ -398,19 +398,34 @@ if ($unreleased !== null) {
     add_filter('get_post_metadata', $took, 10, 4);
     Designs::forgetShown();
 
+    // In the interface such a picture has no post, as WordPress tells of one uploaded for none, no link of
+    // it leads to that design, and the list of that design's pictures is one of a number that does not exist.
+    $up = '/wp/v2/'.Designs::TYPE.'/'.$unreleased->ID;
+    $hrefs = static fn (WP_REST_Response $response): array => array_merge([], ...array_map(static fn (array $links): array => array_column($links, 'href'), array_values($response->get_links())));
+    $leads = static fn (WP_REST_Response $response): bool => array_filter($hrefs($response), static fn (string $href): bool => str_contains($href, $up)) !== [];
+    $listed = static fn (int $parent): array => array_column((array) $guest('/wp/v2/media', ['parent' => [$parent]])->get_data(), 'id');
+
     try {
         $own = home_url('/?attachment_id='.$waiting);
         $embed = get_oembed_response_data($waiting, 600);
-        $media = $guest('/wp/v2/media/'.$waiting)->get_data();
+        $response = $guest('/wp/v2/media/'.$waiting);
+        $media = $response->get_data();
 
         $expect(in_array($taker, Designs::shownIds(), true) && ! in_array($waiting, Designs::hidden()['images'], true), 'A design that took the picture of one that is not shown is not shown with it.');
         $expect(get_permalink($waiting) === $own, 'A picture a shown design took from one that is not shown leads visitors through that one: '.get_permalink($waiting).'.');
         $expect(is_array($embed) && ! str_contains((string) $embed['html'], $away), 'The embed of a picture a shown design took from one that is not shown names that one.');
         $expect(($media['link'] ?? null) === $own, 'The interface gives visitors the address of a picture a shown design took from one that is not shown through that one: '.wp_json_encode($media['link'] ?? null).'.');
+        $expect(array_key_exists('post', $media) && $media['post'] === null, 'The interface tells visitors the post of a picture a shown design took from one that is not shown: '.wp_json_encode($media['post'] ?? 'none').'.');
+        $expect(! $leads($response), 'A link of a picture a shown design took from one that is not shown leads visitors to that one: '.implode(', ', $hrefs($response)).'.');
+        $expect($listed($unreleased->ID) === [] && $listed($unreleased->ID) === $listed(999999999), 'The interface lists visitors the pictures of a design that is not shown: '.implode(', ', $listed($unreleased->ID)).'.');
 
         if ($administrator instanceof WP_User) {
             wp_set_current_user($administrator->ID);
+            // The same requests, made by staff.
+            $staff = $guest('/wp/v2/media/'.$waiting);
+
             $expect(str_contains((string) get_permalink($waiting), $away), 'Staff are no longer given the real address of a picture.');
+            $expect(($staff->get_data()['post'] ?? null) === $unreleased->ID && $leads($staff) && in_array($waiting, $listed($unreleased->ID), true), 'Staff are no longer told the post of a picture in the interface.');
         }
     } finally {
         wp_set_current_user(0);

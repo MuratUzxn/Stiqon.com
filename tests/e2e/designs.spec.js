@@ -1650,8 +1650,9 @@ test.describe('designs the shop does not show', () => {
     test('a picture a shown design took from one that is not shown does not lead to that one', async ({ request, baseURL }) => {
         // Uploaded for "Herbstmarkt", its address would lead through that design's: /design/beispiel-herbstmarkt/<picture>/.
         const konfetti = designId('beispiel-konfetti');
+        const herbstmarkt = designId('beispiel-herbstmarkt');
         const checked = cli('post', 'meta', 'get', konfetti, '_thumbnail_id');
-        const picture = cli('post', 'meta', 'get', designId('beispiel-herbstmarkt'), '_thumbnail_id');
+        const picture = cli('post', 'meta', 'get', herbstmarkt, '_thumbnail_id');
         const slug = cli('post', 'get', picture, '--field=post_name');
         const own = `${baseURL}/?attachment_id=${picture}`;
         const away = '/design/beispiel-herbstmarkt/';
@@ -1660,8 +1661,28 @@ test.describe('designs the shop does not show', () => {
         release(konfetti);
 
         try {
-            // Shown now, by an address of its own: in the interface, and in its embed.
-            expect((await (await request.get(`/wp-json/wp/v2/media/${picture}`)).json()).link).toBe(own);
+            // Shown now, by an address of its own: in the interface, and in its embed. There it has no post,
+            // as WordPress tells of a picture uploaded for none, and nothing leads on to that design.
+            const media = await (await request.get(`/wp-json/wp/v2/media/${picture}?_embed=1`)).json();
+
+            expect(media.link).toBe(own);
+            expect(media.post).toBeNull();
+            expect(JSON.stringify(media._links)).not.toContain(`/stiqon_design/${herbstmarkt}`);
+            expect(media._embedded).toBeUndefined();
+
+            // The list of that design's pictures is one of a number that does not exist.
+            const listed = (number) => [
+                ['GET', `/wp-json/wp/v2/media?parent=${number}`],
+                ['GET', `/wp-json/wp/v2/media?parent=${number}&page=2`],
+                ['GET', `/wp-json/wp/v2/media?parent=${number}&per_page=1&_envelope=1`],
+                ['HEAD', `/wp-json/wp/v2/media?parent=${number}`],
+                ['GET', `/wp-json/wp/v2/media?parent[]=${number}&parent[]=${missing - 1}`],
+                ['GET', `/wp-json/wp/v2/media?parent_exclude=${number}&per_page=100`],
+            ];
+
+            for (const [index, [method, path]] of listed(herbstmarkt).entries()) {
+                expect(await answer(request, method, path, herbstmarkt), `${method} ${path}`).toEqual(await answer(request, ...listed(missing)[index], missing));
+            }
 
             const embed = await request.get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(own)}`);
 
