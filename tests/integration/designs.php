@@ -281,6 +281,18 @@ if ($unreleased !== null) {
         wp_set_current_user(0);
     }
 
+    // A redirect to the design's address is none, also where uploads live at the root of a host of
+    // their own (a CDN), so that every path begins like the address of a file.
+    $root = static fn (array $dir): array => ['baseurl' => 'https://cdn.example.test'] + $dir;
+
+    add_filter('upload_dir', $root);
+
+    try {
+        $expect(Designs::noWayToHidden(get_permalink($unreleased), home_url('/?p=1')) === false, 'With uploads at the root of a host of their own, WordPress forwards to a design that is not shown.');
+    } finally {
+        remove_filter('upload_dir', $root);
+    }
+
     // A picture a shown design took from one that is not shown – uploaded for it – would lead through
     // that design's address (/design/<design>/<picture>/). Visitors are given the picture's own, in its
     // embed and the interface as well; staff the real one. Here the first shown design takes it.

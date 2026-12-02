@@ -910,12 +910,15 @@ final class Designs
             }
         }
 
+        // A file only where the media library has one: uploads on a host of their own may have no
+        // path, which every address begins with.
         $path = (string) wp_parse_url($redirect, PHP_URL_PATH);
         $uploads = wp_get_upload_dir()['baseurl'];
         $files = untrailingslashit((string) wp_parse_url($uploads, PHP_URL_PATH)).'/';
+        $file = str_starts_with($path, $files) ? attachment_url_to_postid($uploads.'/'.substr($path, strlen($files))) : 0;
 
-        if (str_starts_with($path, $files)) {
-            return self::unknown(attachment_url_to_postid($uploads.'/'.substr($path, strlen($files)))) ? false : $redirect;
+        if ($file > 0) {
+            return self::unknown($file) ? false : $redirect;
         }
 
         $id = self::pageAt($redirect);
