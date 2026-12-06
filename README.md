@@ -517,18 +517,46 @@ das für die Startseite fest).
 
 ## Gestaltung
 
-- Der Look folgt [mobbin.com](https://mobbin.com) (Stand 24.11.2026): weiße Seiten, zentrierte
-  große Überschriften, eine einzige serifenlose Schrift, hellgraue Flächen mit großen Rundungen,
-  schwarze und graue Pill-Buttons, schwarzer Fuß – ohne Rahmen und ohne Schatten an der
-  Oberfläche. Größen, Stärken und Farben sind dort gemessen. Abweichungen: Instrument Sans statt
-  der kostenpflichtigen Schrift des Vorbilds, und ein etwas dunkleres Grau für Nebentexte, damit
-  der Kontrast auch auf grauen Flächen reicht.
-- Wo eine Seite etwas anders löst als das Vorbild selbst, folgt sie Mustern aus Mobbins Sammlung
-  von Shop-Oberflächen (gesichtet am 30.11.2026): ein leerer Warenkorb als Aussage mit Wegen
-  weiter; die Bankverbindung als eine Liste aus Bezeichnung und Wert, Betrag und Verwendungszweck
-  eingeschlossen; der Preis der Auswahl direkt am Kaufknopf, der die Spalte füllt; die
-  Beschreibung in der Spalte neben der Zeichnung; Filter am Handy als Zeile zum Wischen. Übernommen
-  ist jeweils das Muster, nicht das Aussehen eines anderen Shops.
+- Der Shop hat einen eigenen Look, den eines Druckshops – nach Websites aus Mobbins Sammlung, die
+  Papier und Gedrucktes verkaufen (gesichtet im Dezember 2026): warmes Papier statt Weiß, Produkte
+  auf Farbfeldern und ein gelber Hauptbutton wie bei Kalstore
+  ([1](https://mobbin.com/sites/sections/ebd881f0-19d0-4472-902b-368227ecfb81?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp),
+  [2](https://mobbin.com/sites/sections/099df36a-7747-4b0f-8fbe-b92ecaee1603?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)),
+  Creme mit kräftigen Farben wie bei
+  [Maxima Therapy](https://mobbin.com/sites/sections/1d564838-eb9e-4628-af28-f9593fd3f68b?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp),
+  eine Bühne in Pfirsich wie bei
+  [Faire](https://mobbin.com/sites/sections/bb9d6f0e-3c16-49fd-b872-332a0e46261a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp),
+  Überschriften mit Gewicht wie bei
+  [Yellowbird](https://mobbin.com/sites/sections/52ad00dc-133b-4d95-8b9a-c3c7bde88887?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)
+  und [Mailchimp](https://mobbin.com/sites/sections/406a32a0-f61e-4f4c-b976-63e4a99fccdd?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
+  Übernommen sind Muster, nicht das Aussehen eines anderen Shops. Geblieben sind die großen
+  Rundungen, die Pill-Buttons, der dunkle Fuß und die Oberfläche ohne Rahmen und ohne Schatten.
+  Bis Dezember 2026 trug der Shop den Look von mobbin.com selbst: Weiß, eine Grotesk, Grau, Schwarz.
+- Die Tokens tragen den Look, sodass jede Seite ihm folgt, auch die, die WooCommerce zeichnet:
+  - Papier (`#fcf9f3`), Tinte (`#1a1613`) und die Grautöne sind warm. Jedes Paar aus Text und
+    Grund ist gegen WCAG AA gemessen; die Werte stehen bei den Tokens in `app.css`. Gedämpfter
+    Text gehört nicht auf einen durchscheinenden grauen Button, der auf einem Farbfeld liegt.
+  - Die drei größten Typo-Stile (`text-display`, `text-cta`, `text-title`) stehen in Fraunces, in
+    einer fetten Stärke; alles darunter in Instrument Sans. Beide Schriften werden vor dem
+    Stylesheet geholt (`inc/site.php`). Instrument Serif erscheint nur in Beispielmotiven.
+  - Gelb (`sun`, das Gold der Linie im Logo, aufgehellt) gehört dem einen Button, um den es auf
+    einer Seite geht: der Variante `primary` von `stiqon_button()`, den Kauf- und Kassenbuttons,
+    die WooCommerce druckt (`shop.css`), dem Button einer Meldung. Wo der Grund selbst gelb ist,
+    steht `strong` (Tinte) dafür. Eine getroffene Wahl – ein Filter, eine Option – bleibt dunkel.
+  - Jeder Bereich hat eine von sechs Flächen (Butter, Pfirsich, Himmel, Rosé, Minze, Flieder),
+    und was zu ihm gehört, liegt darauf: seine Karten in Galerie und Suche, sein Produkt groß
+    gezeichnet, die Karte der Schnellansicht. Die Zuordnung steht an einer Stelle,
+    `stiqon_area_tint()` in `inc/look.php`; die Bühne des Plugins (`Mockup\Stage`) kennt die sechs
+    Namen. Der Musterbogen zeigt, welcher Bereich welche Fläche trägt.
+  - Die Startseite stellt ihren Titel auf eine Bühne in Himmelblau, aus deren Unterkante drei
+    Produktarten ragen; die drei Schritte stehen auf Butter, Pfirsich und Minze, der Abschluss auf
+    Pfirsich. Die Fotos der Bereiche werden auf ihre Kachel multipliziert (`mix-blend-multiply`):
+    Ihr kühles Studiograu nimmt so die Wärme der Seite an.
+- Einzelne Seiten folgen außerdem Mustern aus Mobbins Sammlung von Shop-Oberflächen (gesichtet am
+  30.11.2026): ein leerer Warenkorb als Aussage mit Wegen weiter; die Bankverbindung als eine Liste
+  aus Bezeichnung und Wert, Betrag und Verwendungszweck eingeschlossen; der Preis der Auswahl
+  direkt am Kaufknopf, der die Spalte füllt; die Beschreibung in der Spalte neben der Zeichnung;
+  Filter am Handy als Zeile zum Wischen.
 - Auf der Produktseite steht der Preis der Auswahl ein zweites Mal direkt über dem Knopf
   (`data-choice-price`): Am Handy ist der Preis unter dem Titel längst aus dem Bild, wenn die
   letzte Option gewählt wird. `product.js` hält ihn mit dem Preis unter dem Titel gleich, wer
