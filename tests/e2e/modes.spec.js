@@ -257,7 +257,7 @@ test.describe('store notice', () => {
                 return { position: style.position, background: style.backgroundColor, align: style.textAlign, top: element.getBoundingClientRect().top + window.scrollY };
             });
 
-            expect(look).toEqual({ position: 'static', background: 'rgb(20, 20, 20)', align: 'center', top: 0 });
+            expect(look).toEqual({ position: 'static', background: 'rgb(26, 22, 19)', align: 'center', top: 0 });
             await expect(notice.getByRole('button', { name: 'Verwerfen' })).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
         });

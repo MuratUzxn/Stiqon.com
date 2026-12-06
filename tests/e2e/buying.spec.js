@@ -319,7 +319,7 @@ test.describe('checkout', () => {
         await expect(field).toHaveAttribute('aria-invalid', 'true');
         // Its red edge leaves the focus ring free to show where the cursor is.
         await field.focus();
-        expect(await field.evaluate((input) => ['outlineStyle', 'outlineColor', 'borderTopColor'].map((property) => getComputedStyle(input)[property]))).toEqual(['solid', 'rgb(20, 20, 20)', 'rgb(179, 38, 30)']);
+        expect(await field.evaluate((input) => ['outlineStyle', 'outlineColor', 'borderTopColor'].map((property) => getComputedStyle(input)[property]))).toEqual(['solid', 'rgb(26, 22, 19)', 'rgb(179, 38, 30)']);
         await expect(field).toHaveAccessibleDescription('Rechnung: Vorname ist ein Pflichtfeld.');
         await expect(page.locator('#billing_first_name_field .checkout-inline-error-message')).toBeVisible();
         await expect(page.locator('.checkout-inline-error-message')).toHaveCount(7);
@@ -361,7 +361,7 @@ test.describe('what WooCommerce writes on its own', () => {
         const failure = page.locator('.woocommerce-NoticeGroup-checkout .woocommerce-error');
 
         await expect(failure).toBeVisible();
-        expect(await failure.evaluate((notice) => getComputedStyle(notice).backgroundColor)).toBe('rgb(243, 243, 243)');
+        expect(await failure.evaluate((notice) => getComputedStyle(notice).backgroundColor)).toBe('rgb(243, 236, 223)');
     });
 
     test('on a narrow phone a message keeps its sentence readable next to its button', async ({ page }) => {
@@ -525,7 +525,7 @@ test.describe('an order by payment in advance', () => {
         // The form for an address is laid out like the account's other forms.
         await page.locator('.woocommerce-Address').first().getByRole('link').click();
         await expect(page.locator('button[name="save_address"]')).toBeVisible();
-        expect(await page.locator('button[name="save_address"]').evaluate((button) => getComputedStyle(button).backgroundColor)).toBe('rgb(20, 20, 20)');
+        expect(await page.locator('button[name="save_address"]').evaluate((button) => getComputedStyle(button).backgroundColor)).toBe('rgb(255, 207, 58)');
         expect(await page.locator('.woocommerce-address-fields').evaluate((form) => form.getBoundingClientRect().width)).toBeLessThanOrEqual(512);
 
         // The shop shows no reviews, and the account does not speak of them.
@@ -606,11 +606,11 @@ test.describe('the account', () => {
         await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Neues Kundenkonto anlegen' })).toBeVisible();
 
-        // The one button of each form looks the part.
+        // The one button of each form looks the part: the yellow of the shop's one strong action.
         for (const name of ['Anmelden', 'Neues Kundenkonto anlegen']) {
             const colour = await page.getByRole('button', { name, exact: true }).evaluate((button) => getComputedStyle(button).backgroundColor);
 
-            expect(colour, name).toBe('rgb(20, 20, 20)');
+            expect(colour, name).toBe('rgb(255, 207, 58)');
         }
 
         expect(await accessibilityViolations(page)).toEqual([]);
