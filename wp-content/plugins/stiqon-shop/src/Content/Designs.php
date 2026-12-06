@@ -498,7 +498,11 @@ final class Designs
         return $post instanceof WP_Post && self::isHidden($post) && ! current_user_can('edit_post', $post->ID);
     }
 
-    /** Whether the visitor may see what the shop keeps back in WordPress' interface and the administration's requests: those who write. */
+    /**
+     * Whether the visitor may see what the shop keeps back in WordPress'
+     * interface, in the administration's requests, and in the comment a reply
+     * through the comment form answers (comment_parent): those who write.
+     */
     public static function seesAll(): bool
     {
         return current_user_can('edit_posts');
