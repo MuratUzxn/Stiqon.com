@@ -16,10 +16,10 @@ export default defineConfig({
     fullyParallel: false,
     workers: 1,
     retries: 0,
-    // A run takes 15 to 24 minutes on CI, as runners differ by more than a third
-    // (14.9 and 21.2 minutes for the same commit; 24.1 the slowest so far). One
-    // that takes 40 – two-thirds longer than the slowest – is stuck: it ends, and
-    // says how far it got, instead of running for hours.
+    // A run takes 15 to 25 minutes on CI, as runners differ by more than half
+    // (15.5 and 25.1 minutes for the same tests; 25.1 the slowest so far). One
+    // that takes 40 – about 1.6 times the slowest – is stuck: it ends, and says
+    // how far it got, instead of running for hours.
     globalTimeout: process.env.CI ? 40 * 60_000 : 0,
     // Where the site itself is broken, every test fails, many of them by waiting
     // half a minute. Ten failures say as much as three hundred, and say it sooner.
