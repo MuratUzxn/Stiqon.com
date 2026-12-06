@@ -1043,14 +1043,13 @@ final class Designs
                 $end = $at;
             }
 
-            if (! $throughIndex) {
-                if ($indexInside) {
-                    $path = str_replace('/'.$index.'/', '/', substr($path, 0, $end));
-                    $end = strlen($path);
-                    [$feedsInside, $indexInside, $doubleSlashes] = self::untidy($path, $index);
-                } elseif (self::endsIn($path, $end, '/'.$index.'/')) {
-                    $end -= strlen($index.'/');
-                }
+            // WordPress takes "/index.php/" out wherever it stands. At the end, the tidy-up of the front above
+            // has taken it off already; anywhere else – also where an end was cut off it since –,
+            // untidy() has seen it.
+            if (! $throughIndex && $indexInside) {
+                $path = str_replace('/'.$index.'/', '/', substr($path, 0, $end));
+                $end = strlen($path);
+                [$feedsInside, $indexInside, $doubleSlashes] = self::untidy($path, $index);
             }
 
             if ($doubleSlashes) {

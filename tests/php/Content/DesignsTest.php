@@ -155,6 +155,9 @@ final class DesignsTest extends TestCase
         $this->assertSame('/design/beispiel-herbstmarkt', $tidied('/design/feed/feed/beispiel-herbstmarkt/page/2/page/3/'));
         // WordPress strips the feed before it folds the slashes.
         $this->assertSame('/design/comments', $tidied('/design/comments//feed'));
+        // /index.php/ inside the path goes from what is left once an end is cut off it, not from the whole.
+        $this->assertSame('/x/comments', $tidied('/x/comments/index.php/rss'));
+        $this->assertSame('/design/beispiel-herbstmarkt/comments', $tidied('/design/beispiel-herbstmarkt/comments/index.php/rss2/'));
         // The names of further pages are WordPress' own, translated or not.
         $this->assertSame('/sticker', Designs::tidiedPath('/sticker/seite/2/', 'index.php', false, 'seite', 'kommentar-seite'));
         $this->assertSame('/sticker', Designs::tidiedPath('/sticker/kommentar-seite-2/', 'index.php', false, 'seite', 'kommentar-seite'));
@@ -188,15 +191,21 @@ final class DesignsTest extends TestCase
 
     public function test_a_path_of_thousands_of_layers_takes_time_in_proportion_to_its_length(): void
     {
-        // A crafted address of 16 KB, as anyone may ask for: WordPress forwards it a layer shorter, and the
-        // gate tidies up both. Round by round over the whole path, this took seconds.
+        // Crafted addresses of 16 KB, as anyone may ask for: WordPress forwards each a layer shorter, and the
+        // gate tidies up both. Round by round over the whole path, this took seconds. Two of them keep a tidy-up
+        // of the middle busy – repeated slashes, a feed's name – which goes over the whole path only while the
+        // path still needs it; the feed's at 128 KB, where a round too many over the whole would show.
         $started = hrtime(true);
         $punctuation = Designs::tidiedPath('/design/beispiel-nichtda/'.str_repeat('!/', 8000).'!', 'index.php', false, 'page', 'comment-page');
         $pages = Designs::tidiedPath('/sticker'.str_repeat('/page/2!', 2000), 'index.php', false, 'page', 'comment-page');
+        $slashes = Designs::tidiedPath('//x'.str_repeat('!/', 8000), 'index.php', false, 'page', 'comment-page');
+        $feed = Designs::tidiedPath('/design/feed/x'.str_repeat('/page/2!', 16000), 'index.php', false, 'page', 'comment-page');
         $seconds = (hrtime(true) - $started) / 1e9;
 
         $this->assertSame('/design/beispiel-nichtda', $punctuation);
         $this->assertSame('/sticker', $pages);
+        $this->assertSame('/x', $slashes);
+        $this->assertSame('/design/x', $feed);
         $this->assertLessThan(0.3, $seconds);
     }
 
