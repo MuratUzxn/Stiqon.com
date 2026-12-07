@@ -375,6 +375,8 @@ test.describe('what WooCommerce writes on its own', () => {
         expect(sentence.width).toBeGreaterThan(200);
         // The button stands below the sentence, not on it.
         expect(button.y).toBeGreaterThanOrEqual(sentence.y + sentence.height - 1);
+        // On the product page the message reports what was just done there: the dark card.
+        expect(await notice.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(26, 22, 19)');
     });
 });
 

@@ -102,6 +102,7 @@
         outline-offset: 3px;
     }
 
+    .on-night:focus-visible,
     .on-night :focus-visible {
         outline-color: var(--color-gold);
     }
@@ -606,5 +607,32 @@
 
     :is(.shop-notice, .woocommerce-error, .woocommerce-message, .woocommerce-info) .button:hover {
         background-color: var(--color-sun-deep);
+    }
+
+    /* On a product page the message is a dark card (woocommerce/notices/success.php):
+       the check stands at its start, and the button is paper, as on the footer –
+       one yellow in the card is enough. */
+    .shop-notice.on-night {
+        padding-left: 4.25rem;
+    }
+
+    /* WooCommerce passes the whole message through its filter, which keeps an
+       svg's drawing but drops its attributes: the check gets its line here. */
+    .shop-notice.on-night > span > svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .shop-notice.on-night .button {
+        background-color: var(--color-paper);
+    }
+
+    .shop-notice.on-night .button:hover {
+        background-color: var(--color-mist-deep);
     }
 }
