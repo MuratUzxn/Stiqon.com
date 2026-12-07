@@ -402,6 +402,8 @@ test.describe('an order by payment in advance', () => {
         await expect(page.locator('.woocommerce-bacs-bank-details li.reference')).toHaveText(`Verwendungszweck: Bestellung ${id}`);
         await expect(page.locator('.woocommerce-order-details')).toContainText('Runde Sticker');
         await expect(page.locator('.woocommerce-order-details')).toContainText('Kraftpapier');
+        // The sticker is drawn as it was ordered, in kraft paper, beside its name.
+        await expect(page.locator('.woocommerce-order-details .stiqon-order-drawing').getByRole('img', { name: 'Runde Sticker, Kraftpapier', includeHidden: true })).toBeVisible();
         await expect(page.locator('.woocommerce-customer-details')).toContainText('Musterstraße 1');
 
         expect(await accessibilityViolations(page)).toEqual([]);
@@ -492,6 +494,16 @@ test.describe('an order by payment in advance', () => {
         const menu = page.locator('.woocommerce-MyAccount-navigation');
 
         await expect(menu.getByRole('link')).toHaveText(['Übersicht', 'Bestellungen', 'Adressen', 'Kontodetails', 'Abmelden']);
+        // The open page is the choice that was made: ink.
+        expect(await menu.locator('.is-active a').evaluate((link) => getComputedStyle(link).backgroundColor)).toBe('rgb(26, 22, 19)');
+
+        // The overview shows the order just placed: its number and state, the flyer drawn, the way to it.
+        const last = page.getByRole('region', { name: 'Ihre letzte Bestellung' });
+
+        await expect(last).toContainText(`Bestellung Nr. ${id}`);
+        await expect(last).toContainText('In Wartestellung');
+        await expect(last.getByRole('img', { name: 'Flyer DIN A5, 250 g Bilderdruck' })).toBeVisible();
+        await expect(last.getByRole('link', { name: 'Bestellung ansehen' })).toHaveAttribute('href', new RegExp(`/view-order/${id}/$`));
 
         await menu.getByRole('link', { name: 'Bestellungen' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellungen');
@@ -515,6 +527,8 @@ test.describe('an order by payment in advance', () => {
 
         await order.locator('a.view').click();
         await expect(page.locator('.woocommerce-order-details')).toContainText('Flyer DIN A5');
+        // Drawn beside its name, as in the cart: on the tint of its area, peach for flyers.
+        expect(await page.locator('.woocommerce-order-details .stiqon-order-drawing').evaluate((tile) => getComputedStyle(tile).backgroundColor)).toBe('rgb(255, 214, 191)');
         await expect(page.locator('.woocommerce-order-details')).toContainText('250 g Bilderdruck');
         // Paid in advance and not yet paid: the account names the bank details, too.
         await expect(page.locator('.woocommerce-bacs-bank-details')).toContainText('DE00 0000 0000 0000 0000 00');

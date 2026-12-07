@@ -236,10 +236,12 @@
     left: 0;
 }
 
+/* Links in running text. A link the theme sets as a button there (inc/orders.php)
+   says so with no-underline: the utility alone would lose to this sheet. */
 .woocommerce label.checkbox a,
 .woocommerce .woocommerce-privacy-policy-text a,
 .woocommerce .woocommerce-shipping-destination a,
-.woocommerce-MyAccount-content a:not(.button) {
+.woocommerce-MyAccount-content a:not(.button, .no-underline) {
     text-decoration: underline;
     text-underline-offset: 3px;
 }
@@ -1078,6 +1080,18 @@
 
 .woocommerce table.woocommerce-table--order-details .product-name a {
     font-weight: 600;
+}
+
+/* The ordered product drawn in front of its name (inc/orders.php), in the
+   checkout's tile, level with the first line. */
+.woocommerce-table--order-details td.product-name:has(.stiqon-order-drawing) {
+    position: relative;
+    height: 5rem;
+    padding-left: 4.25rem;
+}
+
+.woocommerce-table--order-details .stiqon-order-drawing {
+    top: 0.75rem;
 }
 
 .woocommerce .wc-item-meta {
