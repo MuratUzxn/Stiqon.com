@@ -210,7 +210,8 @@ Theme; gemeinsame Fälle in `tests/fixtures/choice-cases.json`).
 
 Ein Bereich ist eine Produktkategorie der obersten Ebene, für die das Theme eine Seite hat; ein
 Produkt gehört zum Bereich über seinen Kategorien. Welche Seite das ist, sagt das Theme dem Plugin
-über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite). Ein Produkt mit Passwort
+über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite), auf welcher Fläche die
+Suche seine Treffer zeigt, über `stiqon_shop_area_tone` (leer: neutral). Ein Produkt mit Passwort
 erscheint weder in der Galerie noch in der Suche – es ist für die gedacht, die seine Adresse
 bekommen haben.
 
@@ -556,6 +557,21 @@ das für die Startseite fest).
     Plakate) ist „Motiv wählen“ dunkel (`strong`), weil Gelb auf Gelb nicht trägt. Filter, Zählzeile
     und Karten folgen auf dem Papier darunter, und am Ende steht der verwandte Bereich auf seiner
     eigenen Fläche („Passend dazu: Flyer“). In den Karten hat der Preis eine eigene Zeile, in Tinte.
+  - Auf der Produktseite meldet „… wurde Ihrem Warenkorb hinzugefügt“ sich auf einer dunklen Karte
+    mit gelbem Haken, wie die Leiste, die ein Motiv meldet; anderswo sind Meldungen grau. Der Preis
+    steht unter dem Titel in Fraunces (`text-price`, eine Stufe unter `text-title`), die Angaben zu
+    MwSt., Versand und der Nettopreis in einer Zeile darunter; Zahlen im Konfigurator bleiben in
+    Instrument Sans. Die Schnellansicht füllt ihre linke Hälfte bis an die Ränder mit der Fläche.
+  - Warenkorb, Kasse, Bestätigung, eine Bestellung im Konto und die Kontoübersicht („Ihre letzte
+    Bestellung“, `inc/orders.php`) zeigen die Produkte auf der Fläche ihres Bereichs; Formulare,
+    Summen und Zahlung bleiben auf Papier und Nebel. Der leere Warenkorb ist eine Bühne, die
+    Bereiche darauf sind Pillen in ihren Flächen (`stiqon_area_pill()`). Im Kontomenü ist die
+    offene Seite dunkel, wie eine gewählte Option.
+  - Die Suche legt jede Zeile auf die Fläche ihres Bereichs: Die Liste des Plugins trägt sie im
+    Feld `c`, das Theme nennt sie über den Filter `stiqon_shop_area_tone`. Findet die Suche nichts,
+    zeigt sie darunter die Vorschläge des leeren Felds. Die Seite für eine unbekannte Adresse steht
+    auf Pfirsich, mit einem Sticker als 0 und den Bereichen darunter. Rechtstexte stehen in den
+    warmen Tinten des Looks statt im kühlen Grau des Typografie-Plugins.
 - Einzelne Seiten folgen außerdem Mustern aus Mobbins Sammlung von Shop-Oberflächen (gesichtet am
   30.11.2026): ein leerer Warenkorb als Aussage mit Wegen weiter; die Bankverbindung als eine Liste
   aus Bezeichnung und Wert, Betrag und Verwendungszweck eingeschlossen; der Preis der Auswahl
