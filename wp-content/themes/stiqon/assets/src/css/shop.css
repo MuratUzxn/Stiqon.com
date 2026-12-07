@@ -640,12 +640,15 @@
     background-color: var(--color-paper);
 }
 
-/* An empty cart is the whole page, so its sentence stands as a statement – the
-   way the page for an unknown address has it – and not as a line in a grey bar.
-   Below it the shop's areas (inc/shop.php), then WooCommerce's button. */
+/* An empty cart is the whole page, so it gets a stage of its own, and its
+   sentence stands on it as a statement in the headline face, a step below the
+   page's title – not as a line in a grey bar. Below it the shop's areas on
+   their tints (inc/shop.php), then WooCommerce's button, the one yellow. */
 .woocommerce-cart .woocommerce:has(.wc-empty-cart-message) {
     gap: 1.5rem;
-    padding-block: 1.5rem 2rem;
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 3rem);
 }
 
 .woocommerce .wc-empty-cart-message .shop-notice,
@@ -653,11 +656,13 @@
     justify-content: center;
     background-color: transparent;
     padding: 0;
-    font-size: clamp(1.375rem, 1.2rem + 0.9vw, 1.75rem);
-    font-weight: 650;
-    letter-spacing: -0.005em;
-    line-height: 1.2;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 1.25rem + 1.1vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
     text-align: center;
+    text-wrap: balance;
 }
 
 .woocommerce .return-to-shop {

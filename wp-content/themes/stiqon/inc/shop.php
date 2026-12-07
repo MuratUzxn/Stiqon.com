@@ -223,9 +223,9 @@ add_filter('woocommerce_return_to_shop_text', static fn (): string => 'Sortiment
 
 /**
  * An empty cart is a dead end unless it shows the ways on. Between WooCommerce's
- * sentence and its button the shop names its areas, as the search does where it
- * finds nothing. Printed inside WooCommerce's own block, so it is also there
- * when its script empties the cart without loading the page.
+ * sentence and its button the shop names its areas, each on its tint, as the
+ * search does where it finds nothing. Printed inside WooCommerce's own block, so
+ * it is also there when its script empties the cart without loading the page.
  */
 add_action('woocommerce_cart_is_empty', static function (): void {
     $areas = stiqon_areas();
@@ -239,7 +239,7 @@ add_action('woocommerce_cart_is_empty', static function (): void {
     echo '<ul class="mt-3 flex flex-wrap items-center justify-center gap-2">';
 
     foreach ($areas as $area) {
-        echo '<li>'.stiqon_button(esc_html($area['label']), ['variant' => 'secondary', 'href' => $area['url']]).'</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- finished markup
+        echo '<li>'.stiqon_area_pill($area['slug'], $area['url'], esc_html($area['label'])).'</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- finished markup
     }
 
     echo '</ul></div>';

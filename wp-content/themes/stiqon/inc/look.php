@@ -52,6 +52,16 @@ function stiqon_product_tint(mixed $product): string
 }
 
 /**
+ * A link to an area as a pill on the area's tint: the ways on where a page has
+ * nothing to show – an empty cart, a search without results, an unknown
+ * address. $content is finished markup (escaped text, an icon).
+ */
+function stiqon_area_pill(string $slug, string $url, string $content): string
+{
+    return '<a href="'.esc_url($url).'" class="'.esc_attr('text-action inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-ink transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_area_tint($slug))).'">'.$content.'</a>';
+}
+
+/**
  * The class that paints a surface in a tint, for markup the theme writes
  * itself. Written out in full: the stylesheet is built from the class names
  * found in these files, and a name put together at run time is not found.
