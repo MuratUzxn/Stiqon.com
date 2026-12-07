@@ -34,12 +34,18 @@ function stiqon_area_tint(?string $slug): string
 }
 
 /**
- * The tint of the area a product belongs to; sand for a product of no area.
+ * The tint of the area a product belongs to; mist for a product of no area.
  */
 function stiqon_product_tint(mixed $product): string
 {
     if (! $product instanceof WC_Product || ! function_exists('wc_get_product_cat_ids')) {
         return 'mist';
+    }
+
+    // A variation (a row of the cart) has no categories of its own; they are its product's.
+    if ($product instanceof WC_Product_Variation) {
+        $parent = wc_get_product($product->get_parent_id());
+        $product = $parent instanceof WC_Product ? $parent : $product;
     }
 
     return stiqon_area_tint(stiqon_product_area($product)['slug'] ?? null);

@@ -611,7 +611,10 @@ add_filter('woocommerce_cart_item_thumbnail', static function (mixed $thumbnail,
         return '<span class="stiqon-drawing-follows"></span>';
     }
 
-    return '<span class="block w-20 rounded-control bg-mist p-2">'.$view.'</span>';
+    // The product lies on its area's tint, as in the galleries. The tile sits
+    // inside WooCommerce's link to the product, so it answers the pointer as a
+    // gallery card does.
+    return '<span class="'.esc_attr('block w-20 rounded-control p-2 transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_product_tint($item['data'] ?? null))).'">'.$view.'</span>';
 }, 10, 2);
 
 /**
@@ -622,7 +625,14 @@ add_filter('woocommerce_cart_item_thumbnail', static function (mixed $thumbnail,
 add_filter('woocommerce_checkout_cart_item_quantity', static function (mixed $html, mixed $item): mixed {
     $view = stiqon_cart_item_view($item);
 
-    return $view === '' || ! is_string($html) ? $html : $html.'<span class="stiqon-order-drawing" aria-hidden="true">'.$view.'</span>';
+    if ($view === '' || ! is_string($html)) {
+        return $html;
+    }
+
+    // On its area's tint; a product of no area on paper, since the summary lies on mist.
+    $tint = stiqon_product_tint($item['data'] ?? null);
+
+    return $html.'<span class="'.esc_attr('stiqon-order-drawing '.($tint === 'mist' ? 'bg-paper' : stiqon_tint_class($tint))).'" aria-hidden="true">'.$view.'</span>';
 }, 0, 2);
 
 /**

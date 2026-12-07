@@ -892,13 +892,14 @@
     font-weight: 600;
 }
 
+/* Its ground is the product's tint (inc/shop.php): this sheet is unlayered, a
+   colour set here would cover the class. */
 .woocommerce .stiqon-order-drawing {
     position: absolute;
     top: 0;
     left: 0;
     width: 3.5rem;
     border-radius: var(--radius-control);
-    background-color: var(--color-paper);
     padding: 0.375rem;
 }
 
