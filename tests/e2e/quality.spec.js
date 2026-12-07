@@ -89,7 +89,8 @@ test.describe('sample sheet published by mistake', () => {
 
         expect(response.status()).toBe(404);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Diese Seite gibt es nicht.');
-        await expect(page.locator('[data-mockup]')).toHaveCount(0);
+        // The error page's own sticker, the 0 of "404", is no sample from the sheet.
+        await expect(page.locator('[data-mockup]:not(.inline-mockup *)')).toHaveCount(0);
     });
 
     test('the administrator still sees it', async ({ page }) => {
