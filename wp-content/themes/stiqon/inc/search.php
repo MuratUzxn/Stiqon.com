@@ -81,10 +81,12 @@ add_action('template_redirect', static function (): void {
 /**
  * The areas of the shop are pages of this theme. What search finds leads
  * there directly. A category without such a page is no area: its archive
- * only redirects to the home page (inc/shop.php).
+ * only redirects to the home page (inc/shop.php). Nor is one whose page is
+ * not published yet: visitors cannot open it, and the navigation leaves it
+ * out (stiqon_areas()).
  */
 add_filter('stiqon_shop_area_url', static function (mixed $url, WP_Term $term): string {
-    return isset(stiqon_required_pages()[$term->slug]) ? stiqon_page_url($term->slug) : '';
+    return isset(stiqon_required_pages()[$term->slug]) && stiqon_page_published($term->slug) ? stiqon_page_url($term->slug) : '';
 }, 10, 2);
 
 // Search lays each area and its products on the area's tint, as the galleries do.
@@ -93,7 +95,8 @@ add_filter('stiqon_shop_area_tone', static fn (mixed $tone, WP_Term $term): stri
 /**
  * A product in two areas is listed in search under the area its own page names
  * (stiqon_product_area(): the first in the navigation's order) – not the first
- * by name – so that its row lies on the tint of its card and its page.
+ * by name – so that the small picture of its row has the tint of the product's
+ * page and of its row in the cart.
  */
 add_filter('stiqon_shop_product_area', static function (mixed $area, mixed $belongs, mixed $product): mixed {
     $slug = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;

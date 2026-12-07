@@ -88,12 +88,14 @@ get_header();
 <section class="wrap pt-2 pb-16 lg:pb-24">
     <div class="overflow-hidden rounded-tile bg-sky px-5 pt-12 text-center sm:px-8 lg:pt-20">
         <?php
-        // Two lines on wide screens, three on a phone – with the views between the words either way.
-        // On a phone the square goes with "bleiben.": after "haften" it found no room from 340 to 383 px
-        // and stood on a line of its own.
+        // Two lines on wide screens, three on a phone from 334 px – with the views between the words either
+        // way. On a phone the square goes with "bleiben.": after "haften" it found no room from 321 to 375 px
+        // and stood on a line of its own. Where the first word is wider than the headline – below 334 px, and
+        // with text spaced wider (WCAG 1.4.12) below 438 px – it breaks at its joint. Unbroken, it ran off the
+        // middle, and with the wider spacing past the stage, which cuts off what goes past its edges.
         ?>
         <h1 class="text-display">
-            Werbemittel,<br class="sm:hidden">
+            Werbe&shy;mittel,<br class="sm:hidden">
             <?php echo $inline(['shape' => 'circle', 'motif' => 'sonne']); ?> die<br class="max-sm:hidden">
             haften<br class="sm:hidden">
             <?php echo $inline(['shape' => 'square', 'motif' => 'wellen']); ?>
@@ -158,7 +160,10 @@ get_header();
             // the drawing, it would carry the lettering of the sample motif as link text.
             // A title wider than the tile breaks at the soft hyphen of its label: on a small phone the
             // tile cut "Baumwolltaschen" at both ends, and a browser's own hyphenation made "Baumwollta-schen"
-            // of it. max-w-full holds a title without one to the tile, so that it breaks all the same.
+            // of it. max-w-full and wrap-break-word hold every title to the inside of its tile all the same: one
+            // without a soft hyphen, or a part too wide by itself, breaks inside the word – "Baumwoll-" with text
+            // spaced wider (WCAG 1.4.12) at 320 px, more with larger type. With larger type the tile would
+            // otherwise cut them off: at 150 % "Baumwoll-" by 8 px.
             ?>
             <li class="<?php echo esc_attr('group relative flex aspect-[4/5] flex-col items-center overflow-hidden rounded-tile px-4 pt-6 text-center transition duration-200 ease-soft hover:brightness-[0.97] sm:aspect-square sm:pt-8 '.stiqon_tint_class(stiqon_area_tint($tile['area']))); ?>">
                 <a

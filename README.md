@@ -214,6 +214,10 @@ Produkt gehört zum Bereich über seinen Kategorien. Welche Seite das ist, sagt 
 erscheint weder in der Galerie noch in der Suche – es ist für die gedacht, die seine Adresse
 bekommen haben.
 
+Solange die Seite eines Bereichs nicht veröffentlicht ist, ist er keiner: Wie die Navigation führen
+dann auch die Suche, der Pfad einer Produktseite und „Passend dazu“ nicht dorthin, und seine Produkte
+zählen zu ihrem nächsten Bereich, falls sie einen haben.
+
 Auf welcher Fläche die Suche die Treffer eines Bereichs zeigt, sagt das Theme über den Filter
 `stiqon_shop_area_tone` (leer: neutral). Ein Produkt aus zwei Bereichen führt die Suche unter dem,
 den das Theme über `stiqon_shop_product_area` nennt – demselben, den der Pfad seiner Seite nennt
@@ -616,8 +620,14 @@ das für die Startseite fest).
 - Links in Karten und Kacheln umschließen nur den Titel und sind über die ganze Fläche gespannt.
   Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext. Ein
   zusammengesetzter Titel einer Kachel der Startseite trägt an der Wortfuge ein weiches
-  Trennzeichen (`"Baumwoll\u{AD}taschen"`): Wo die Kachel zu schmal ist, bricht er dort und nur
-  dort. Die Silbentrennung des Browsers machte „Baumwollta-schen“ daraus.
+  Trennzeichen (`"Baumwoll\u{AD}taschen"`): Wo die Kachel zu schmal ist, bricht er dort – die
+  Silbentrennung des Browsers machte „Baumwollta-schen“ daraus. Ist schon ein Teil allein breiter
+  als die Kachel innen – auf 320 px mit den Abständen nach WCAG 1.4.12 „Baumwoll-“, mit größerer
+  Schrift auch andere –, bricht `wrap-break-word` ihn mitten im Wort; mit größerer Schrift schnitte
+  die Kachel ihn sonst ab. Ebenso bricht das erste Wort der Überschrift (`Werbe&shy;mittel,`) an der
+  Fuge, wo es breiter ist als sie. Die Namen der Sortimentsliste trennt der Browser nach Silben, wie
+  die Titel der Produktkarten, wo sie breiter sind als ihre Karte: Mit den Abständen nach WCAG 1.4.12
+  lief auf 320 px „Verpackungen“ über den Rand der Seite.
 - Die Logo-Dateien unter `wp-content/themes/stiqon/assets/brand` entstehen aus
   `tools/brand/logo-original.webp` mit `python3 tools/brand/make-logo-assets.py` (nur nach einem
   Logo-Wechsel nötig). Darunter ist eine Fassung für E-Mails: als PNG und auf Weiß, weil nicht

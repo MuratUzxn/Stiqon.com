@@ -183,6 +183,10 @@ test.describe('search with the keyboard', () => {
         await page.keyboard.press('ArrowDown');
         await expect(rows(page).nth(0)).toHaveAttribute('aria-selected', 'true');
         await expect(field(page)).toHaveAttribute('aria-activedescendant', await rows(page).nth(0).getAttribute('id'));
+        // A ring marks the row, not its mist alone: that stood out from the sheet by 1.12 to 1.
+        await expect(rows(page).nth(0)).toHaveCSS('outline-style', 'solid');
+        await expect(rows(page).nth(0)).toHaveCSS('outline-width', '2px');
+        await expect(rows(page).nth(1)).toHaveCSS('outline-style', 'none');
 
         await page.keyboard.press('ArrowDown');
         await expect(rows(page).nth(1)).toHaveAttribute('aria-selected', 'true');
@@ -217,6 +221,27 @@ test.describe('search with the keyboard', () => {
 
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(/\/\?s=kraftpapier$/);
+    });
+
+    test('typing after the arrow keys shows the new hits from the top', async ({ page }) => {
+        await open(page);
+        await field(page).fill('karten');
+        await expect(rows(page)).toHaveCount(8);
+
+        // The list scrolls on its own, down to the row the arrow keys are on.
+        const list = panel(page).getByRole('listbox');
+
+        for (let step = 0; step < 8; step++) {
+            await page.keyboard.press('ArrowDown');
+        }
+
+        await expect(rows(page).nth(7)).toHaveAttribute('aria-selected', 'true');
+        expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+        await page.keyboard.type('s');
+        await expect(panel(page).locator('[aria-selected="true"]')).toHaveCount(0);
+        await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0);
+        await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
     });
 
     test('the pointer chooses a row the way the arrow keys do, so one row is marked at a time', async ({ page }) => {
@@ -264,6 +289,47 @@ test.describe('search with the keyboard', () => {
         await expect(tab).toHaveURL(/\/\?s=$/);
         await expect(panel(page)).toHaveCount(0);
     });
+});
+
+test.describe('search on a short window', () => {
+    // A phone held sideways, one held upright behind its browser's bars, and a laptop's window
+    // with the wider spacing of text that WCAG 1.4.12 asks a page to hold.
+    const windows = [
+        { width: 844, height: 390 },
+        { width: 375, height: 553 },
+        { width: 1024, height: 680, spacing: true },
+    ];
+
+    for (const { width, height, spacing } of windows) {
+        test(`${width} × ${height}${spacing ? ', text spaced wider' : ''}: the sheet ends in the window, and its last suggestion is in reach`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+
+            if (spacing) {
+                await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }' });
+            }
+
+            // Nothing found: the message, and below it the five suggestions of the empty field.
+            await field(page).fill('regenschirm');
+            await expect(panel(page)).toContainText('Dazu haben wir nichts gefunden.');
+            await expect(rows(page)).toHaveCount(5);
+
+            // The sheet scrolls where it is taller than the window, and ends above the window's edge.
+            await expect(panel(page)).toHaveCSS('overflow-y', 'auto');
+            const sheet = await panel(page).boundingBox();
+
+            expect(sheet.y + sheet.height).toBeLessThanOrEqual(height);
+
+            // Scrolled to, the last suggestion shows whole – but for a fraction of a pixel where the
+            // sheet's margin of 10vh is one (55.3 px at 553). It showed 51 of its 60 px.
+            await rows(page).last().scrollIntoViewIfNeeded();
+            await expect(rows(page).last()).toBeInViewport({ ratio: 0.98 });
+
+            // What is typed is shown from the top, the field with it.
+            await page.keyboard.type('s');
+            await expect.poll(() => panel(page).evaluate((sheet) => sheet.scrollTop)).toBe(0);
+        });
+    }
 });
 
 test.describe('search, what it costs', () => {
@@ -422,6 +488,23 @@ test.describe('results page', () => {
 
         await cards(page).first().getByRole('link').click();
         await expect(page.getByRole('radio', { name: 'Holografische Folie' })).toBeChecked();
+    });
+
+    test('on the narrowest phones an area found keeps its count and arrow together, and the page its width', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.goto('/?s=verpackungen');
+
+        const pill = page.getByRole('main').getByRole('link', { name: /Bereich Verpackungen/ });
+
+        await expect(pill).toHaveAttribute('href', /\/verpackungen\/$/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        // Too wide for one line, the pill breaks between its parts – the arrow stays on the count's line.
+        expect(await pill.evaluate((link) => {
+            const count = [...link.querySelectorAll('span')].find((part) => /Produkt/.test(part.textContent)).getBoundingClientRect();
+            const arrow = link.querySelector('svg').getBoundingClientRect();
+
+            return arrow.top >= count.top && arrow.bottom <= count.bottom;
+        })).toBe(true);
     });
 
     test('a search for products only – WooCommerce\'s own field, an old link – ends at the same page', async ({ page }) => {

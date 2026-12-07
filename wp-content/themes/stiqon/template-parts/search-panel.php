@@ -25,8 +25,9 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
         class="search-panel mx-auto mt-[max(0.75rem,10vh)] mb-auto w-[min(40rem,calc(100vw-1.5rem))] max-w-none overflow-y-auto rounded-card bg-paper p-0 text-ink"
     >
         <?php
-        // The sheet scrolls where it is taller than the window – a phone held sideways: below the
-        // message that nothing was found, the last suggestions lay beyond its edge, out of reach.
+        // The sheet scrolls where it is taller than the window – a phone held sideways, a short window:
+        // below the message that nothing was found, the last suggestions lay beyond its edge, out of
+        // reach. Its height leaves room for the margin above it (app.css).
         ?>
         <form role="search" action="<?php echo esc_url(home_url('/')); ?>" method="get">
             <?php // The line below the field is its focus mark: the field itself has no ring. ?>

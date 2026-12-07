@@ -53,9 +53,10 @@ const pages = {
     // The theme's two stylesheets grew by 0.3 kB with the pass over the buying pages: the empty cart
     // as a statement with the areas below it, the bank details as one card, the two ways into the
     // account as cards, a larger drawing in the cart's rows. 17.7 kB of stylesheets measured here,
-    // 18.45 kB in the shop's own look, with the pages it reworked: the products on their areas'
+    // 18.46 kB in the shop's own look, with the pages it reworked: the products on their areas'
     // tints, the empty cart as a stage – also when WooCommerce's script empties it in place –, the
-    // account's menu and its last order, and a ring on the row of search the arrow keys are on.
+    // account's menu and its last order, a ring on the row of search the arrow keys are on, and
+    // the search's sheet held inside a short window.
     '/warenkorb/': { withCart: true, document: 10.5, total: 233, elements: 330, stylesheet: 18.5, script: 96, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).

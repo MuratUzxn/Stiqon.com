@@ -179,6 +179,46 @@ test.describe('controls a finger can hit', () => {
     });
 });
 
+test.describe('an area whose page is not published', () => {
+    // A shop can file products under an area before it publishes the area's page. Until it does,
+    // WordPress answers that address with its guess of a product, so nothing may lead there.
+    let brochures = '';
+
+    test.beforeAll(() => {
+        brochures = cli('post', 'list', '--post_type=page', '--name=broschueren', '--field=ID');
+        cli('post', 'update', brochures, '--post_status=draft');
+    });
+
+    test.afterAll(() => {
+        cli('post', 'update', brochures, '--post_status=publish');
+    });
+
+    test('is offered nowhere: not as the related area, not in a product\'s path, not by search', async ({ page }) => {
+        // The flyers' page closes on the brochures while their page is published (see above).
+        await page.goto('/flyer/');
+        await expect(page.getByRole('heading', { level: 2, name: /^Passend dazu/ })).toHaveCount(0);
+        await expect(page.getByRole('main').getByRole('link', { name: 'Broschüren ansehen' })).toHaveCount(0);
+
+        // A brochure's own page leads home, and nowhere else.
+        await page.goto('/produkt/broschueren-klebebindung/');
+        await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link')).toHaveText(['Start']);
+
+        // Search still finds the brochures, but offers no area for them: not over the page …
+        await page.locator('header [data-search-open]').click();
+        const sheet = page.getByRole('dialog', { name: 'Suche' });
+
+        await sheet.getByRole('combobox').fill('broschüren');
+        await expect(sheet.getByRole('option').first()).toContainText('Broschüren');
+        await expect(sheet.locator('[role="option"][href$="/broschueren/"]')).toHaveCount(0);
+
+        // … and not on the results page.
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/\?s=brosch/);
+        await expect(page.locator('[data-card]').first()).toBeVisible();
+        await expect(page.getByRole('main').getByRole('link', { name: /Bereich Broschüren/ })).toHaveCount(0);
+    });
+});
+
 test.describe('an area with a single card', () => {
     // The calendars are three products without an option that shows in the drawing:
     // one card each. With two of them taken off the shop, one card is left.

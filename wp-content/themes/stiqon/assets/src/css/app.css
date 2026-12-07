@@ -318,6 +318,14 @@
         background-color: rgb(26 22 19 / 0.55);
     }
 
+    /* The browser holds a modal sheet to the window's height less 2em and 6px and
+       knows nothing of the margin above the search (10vh): on a short window the
+       sheet ended below the window, its last suggestion out of reach – with the
+       wider spacing of WCAG 1.4.12, the suggestion's whole second line. */
+    .search-panel {
+        max-height: calc(100% - max(0.75rem, 10vh) - 0.75rem);
+    }
+
     /* Where scrollbars take up room, that room is kept, or the page would jump
        sideways. The strip shows the colour of the root element – given here the
        colour the dimmed page has, or it would stand out as a white stripe. */

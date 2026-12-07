@@ -122,9 +122,11 @@ const component = () => ({
     },
 
     search() {
-        // On a short window the arrow keys may have scrolled the sheet down to a suggestion: what is
-        // typed brings the field and what it finds back into view.
+        // What is typed is shown from the top. The sheet and its list scroll each on their own: on a
+        // short window the arrow keys may have scrolled the sheet down to a suggestion, and on any
+        // window the list down to its last rows – where the best of the new hits would be out of view.
         this.$root.scrollTop = 0;
+        document.getElementById('suche-treffer').scrollTop = 0;
 
         // Before anything is typed: the areas and the first products, as a way in.
         const suggestions = () => entries.map((entry, position) => (entry.w > 1 ? position : -1)).filter((position) => position >= 0);

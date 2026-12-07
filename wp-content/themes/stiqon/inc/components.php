@@ -206,7 +206,7 @@ function stiqon_product_card(array $card, bool $hidden = false): string
         'data-summary' => $card['summary'] ?? '',
         'hidden' => $hidden,
     ]).'>'
-        // The card lies on the tint of the product's area; under the pointer it darkens a little as a whole.
+        // The card lies on the tint it is given, else on its area's; under the pointer it darkens a little as a whole.
         .stiqon_stage($view, $card['tint'] ?? stiqon_product_tint($card['product']), 'transition duration-200 ease-soft group-hover:brightness-[0.97]')
         .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($card['title']).'</a></h3>'

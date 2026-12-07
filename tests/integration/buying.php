@@ -134,6 +134,11 @@ $bank = static function () use ($gateway, $order): string {
 };
 
 $before = get_current_user_id();
+// The line of the order whose product a check below takes away.
+$gone = 0;
+$without = static function (mixed $product, mixed $item) use (&$gone): mixed {
+    return $item instanceof WC_Order_Item && $item->get_id() === $gone ? false : $product;
+};
 
 try {
     if (! $gateway instanceof WC_Gateway_BACS) {
@@ -182,9 +187,31 @@ try {
     $expect(stiqon_order_item_view($line) === '', 'A line whose product is gone is drawn all the same.');
     $expect(str_contains($card, 'Bestellung Nr. '.$order->get_order_number()), 'The account\'s overview leaves out the last order once a product of it is gone.');
     $expect(! str_contains($card, '<ul class="mt-5'), 'The account\'s overview keeps a place for the drawing of a product that is gone.');
+    remove_filter('woocommerce_order_item_product', '__return_false');
+
+    // Four drawings at most, and what they leave out is counted. A line that cannot be drawn gives
+    // its place to the next one: of six lines with the second gone, four are drawn and two counted.
+    for ($added = 0; $added < 5; $added++) {
+        $order->add_product($vinyl, 1);
+    }
+
+    $order->save();
+    $lines = array_keys($order->get_items());
+    $gone = $lines[1];
+    add_filter('woocommerce_order_item_product', $without, 10, 2);
+    $card = $overview();
+    $expect(substr_count($card, '<li class="w-20 ') === 4, 'Of six lines, one of them gone, the account\'s overview draws '.substr_count($card, '<li class="w-20 ').', not four.');
+    $expect(str_contains($card, 'und 2 weitere Produkte'), 'Of six lines, one of them gone, the account\'s overview does not count the two it does not draw.');
+    remove_filter('woocommerce_order_item_product', $without, 10);
+
+    $order->remove_item($lines[5]);
+    $order->save();
+    $card = $overview();
+    $expect(substr_count($card, '<li class="w-20 ') === 4 && str_contains($card, 'und ein weiteres Produkt'), 'Of five lines the account\'s overview does not draw four and name the fifth.');
 } finally {
     remove_filter('woocommerce_order_number', $numbered);
     remove_filter('woocommerce_order_item_product', '__return_false');
+    remove_filter('woocommerce_order_item_product', $without, 10);
     wp_set_current_user($before);
     $order->delete(true);
 }

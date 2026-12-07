@@ -65,8 +65,12 @@ $enquiry = $email !== '' && is_email($email) ? 'mailto:'.antispambot($email).'?s
                 </div>
                 <?php // The count under the name: beside it, long names pushed it onto a line of its own on phones, short ones did not. ?>
                 <p class="mt-3 flex flex-col px-1">
-                    <?php // The name is the link, stretched over the whole tile. ?>
-                    <a href="<?php echo esc_url($area['url']); ?>" class="text-heading rounded-sm after:absolute after:inset-0"><?php echo esc_html($area['name']); ?></a>
+                    <?php
+                    // The name is the link, stretched over the whole tile. Wider than its card – text spaced wider
+                    // (WCAG 1.4.12) at 320 px –, it breaks at a syllable, as a product card's title does: unbroken,
+                    // "Verpackungen" ran off the page.
+                    ?>
+                    <a href="<?php echo esc_url($area['url']); ?>" class="text-heading hyphens-auto wrap-break-word rounded-sm after:absolute after:inset-0"><?php echo esc_html($area['name']); ?></a>
                     <span class="text-label text-muted"><?php echo esc_html(match ($area['products']) {
                         0 => 'Demnächst',
                         1 => '1 Produkt',

@@ -99,6 +99,16 @@ test.describe('cart', () => {
 
         await rows(page).locator('a.remove').click();
         await expect(page.getByText('Ihr Warenkorb ist derzeit leer.')).toBeVisible();
+        // WooCommerce's script moves the sentence up to the messages; it keeps the look of an empty
+        // cart there – the headline face, no card. The box it came in is left empty and is not drawn:
+        // as a box of no height it counted as hidden all the same, and took a gap of the stage.
+        const sentence = page.locator('.woocommerce .cart-empty');
+
+        await expect(sentence).toHaveText('Ihr Warenkorb ist derzeit leer.');
+        await expect(sentence).toHaveCSS('font-family', /Fraunces/);
+        await expect(sentence).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(page.locator('.wc-empty-cart-message')).toHaveCSS('display', 'none');
+        await expect(page.locator('.woocommerce .shop-notice:not(.cart-empty)').filter({ hasText: 'entfernt' })).toHaveCSS('background-color', 'rgb(252, 249, 243)');
         await expect(cartLink(page)).toHaveAccessibleName('Warenkorb, leer');
         await expect(cartLink(page).locator('span')).toBeHidden();
 
@@ -176,6 +186,9 @@ test.describe('cart', () => {
         // The drawing is the one of this variant, and names the link WooCommerce makes of it.
         await expect(sticker.locator('.product-thumbnail').getByRole('link', { name: 'Runde Sticker, Kraftpapier' })).toHaveAttribute('href', /\/produkt\/runde-sticker\/\?attribute_pa_material=kraftpapier/);
         await expect(sticker.locator('.product-thumbnail svg[data-mockup="sticker"]')).toBeVisible();
+        // The link holds its tile in one piece, so that its focus ring goes round the tile. Around a
+        // block it fell apart in two empty boxes and the tile, and the ring was drawn round nothing.
+        expect(await sticker.locator('.product-thumbnail a').evaluate((link) => [...link.getClientRects()].map((box) => box.width > 0 && box.height > 0))).toEqual([true]);
         await expect(rows(page).filter({ hasText: 'Flyer DIN A5' }).locator('.product-thumbnail svg[data-mockup="flyer"]')).toBeVisible();
 
         // A row is called what its product is called, and lists what was chosen – whether the
@@ -501,6 +514,8 @@ test.describe('an order by payment in advance', () => {
         const last = page.getByRole('region', { name: 'Ihre letzte Bestellung' });
 
         await expect(last).toContainText(`Bestellung Nr. ${id}`);
+        // The card's heading sits right above its line, without the gap of a heading in running text.
+        await expect(last.getByRole('heading', { name: 'Ihre letzte Bestellung' })).toHaveCSS('margin-bottom', '0px');
         await expect(last).toContainText('In Wartestellung');
         await expect(last.getByRole('img', { name: 'Flyer DIN A5, 250 g Bilderdruck' })).toBeVisible();
         await expect(last.getByRole('link', { name: 'Bestellung ansehen' })).toHaveAttribute('href', new RegExp(`/view-order/${id}/$`));
