@@ -31,7 +31,7 @@ $arrow = 'text-action inline-flex size-11 shrink-0 items-center justify-center r
 
             <h2 id="schnellansicht-titel" class="text-title mt-4" x-text="title"></h2>
             <p class="text-lead mt-2 text-muted" x-text="subtitle"></p>
-            <p class="mt-5 text-2xl font-[650]" x-text="price"></p>
+            <p class="text-price mt-5" x-text="price"></p>
             <p class="text-label mt-1 text-muted">inkl. MwSt., zzgl. Versand</p>
             <p class="mt-5 text-muted" x-text="summary"></p>
 

@@ -150,7 +150,8 @@
 
 /* Type styles. Sizes are fluid between phone and desktop. The three largest are
    set in the display face – a serif with weight, as a printer's own headline
-   would be; everything below them stays in the interface face. */
+   would be; everything below them stays in the interface face, except a
+   product's price where it stands with its name (text-price). */
 @utility text-display {
     font-family: var(--font-display);
     font-size: clamp(2.5rem, 1.25rem + 5.6vw, 5rem);
@@ -176,6 +177,18 @@
     letter-spacing: -0.015em;
     line-height: 1.1;
     text-wrap: balance;
+}
+
+/* A product's price where it stands with its name (under the title, in the
+   quick view): the headline face a step below text-title, so name and price
+   read as one label. Figures inside the configurator (the sum, the prices of
+   the quantities) stay in the interface face. */
+@utility text-price {
+    font-family: var(--font-display);
+    font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
 }
 
 @utility text-heading {
@@ -453,17 +466,23 @@
  */
 @layer components {
     /* --- Product page: the price and the notes around it ------------------------ */
-    .summary .price {
-        margin-top: 1.25rem;
-        font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
-        font-weight: 650;
+    /* The product's price in the face of its name (text-price). Germanized's
+       unit price also carries the class "price"; it stays a note. */
+    .summary p.price:not(.wc-gzd-additional-info) {
+        margin-top: 1rem;
+        margin-bottom: 0.375rem;
+        font-family: var(--font-display);
+        font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+        font-weight: 700;
         letter-spacing: -0.01em;
         line-height: 1.1;
     }
 
+    /* A struck-out price keeps the interface face: the serif has no 450. */
     .summary .price del {
         margin-right: 0.5rem;
         color: var(--color-muted);
+        font-family: var(--font-sans);
         font-weight: 450;
     }
 
@@ -496,6 +515,19 @@
 
     .legal-price-info {
         margin-top: 0.5rem;
+    }
+
+    /* The notes German law asks for and the net price on one line. The dot
+       between them is not read out where the browser knows the alternative text. */
+    .summary .legal-price-info,
+    .summary .legal-price-info > p,
+    .summary [data-net-price]:not([hidden]) {
+        display: inline;
+    }
+
+    .summary [data-net-price]:not([hidden])::before {
+        content: ' · ';
+        content: ' · ' / '';
     }
 
     /* How long delivery takes, below the product's short description. */
