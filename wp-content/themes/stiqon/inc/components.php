@@ -190,8 +190,9 @@ function stiqon_product_card(array $card, bool $hidden = false): string
 
     $details = array_filter([
         $card['subtitle'] !== null ? '<span data-subtitle>'.esc_html($card['subtitle']).'</span>' : null,
-        // wc_price() returns finished markup. The price stays on one line.
-        $card['price'] !== null ? '<span class="whitespace-nowrap" data-price>ab '.wc_price($card['price']).'</span>' : null,
+        // wc_price() returns finished markup. The price is a line of its own, in ink: joined to the
+        // option with a "·", it broke at the dot in the narrow cards of a phone.
+        $card['price'] !== null ? '<span class="block whitespace-nowrap text-ink" data-price>ab '.wc_price($card['price']).'</span>' : null,
     ]);
 
     // "data-summary" is for the quick view, which shows the card large with a sentence about the product.
@@ -206,7 +207,7 @@ function stiqon_product_card(array $card, bool $hidden = false): string
         .stiqon_stage($view, stiqon_product_tint($card['product']), 'transition duration-200 ease-soft group-hover:brightness-[0.97]')
         .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($card['title']).'</a></h3>'
-        .($details !== [] ? '<p class="text-label text-muted">'.implode(' · ', $details).'</p>' : '')
+        .($details !== [] ? '<p class="text-label text-muted">'.implode(' ', $details).'</p>' : '')
         .'</li>';
 }
 
