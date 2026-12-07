@@ -122,6 +122,10 @@ const component = () => ({
     },
 
     search() {
+        // On a short window the arrow keys may have scrolled the sheet down to a suggestion: what is
+        // typed brings the field and what it finds back into view.
+        this.$root.scrollTop = 0;
+
         // Before anything is typed: the areas and the first products, as a way in.
         const suggestions = () => entries.map((entry, position) => (entry.w > 1 ? position : -1)).filter((position) => position >= 0);
         const found = this.typed ? rank(entries, this.query) : suggestions();

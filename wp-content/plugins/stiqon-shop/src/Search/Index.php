@@ -63,7 +63,7 @@ final class Index
     private const PUBLISHED = ['n', 's', 'u', 'p', 'g', 'c', 't', 'k', 'w', 'm'];
 
     /** Raised when an entry gains or changes a field, so lists gathered before are not served. */
-    private const FORMAT = 2;
+    private const FORMAT = 3;
 
     private const CACHE = 'stiqon_search_index';
 
@@ -303,6 +303,36 @@ final class Index
     }
 
     /**
+     * The area a product is listed under – named below its name, and the field
+     * of colour of its row – among the areas it belongs to. The first by
+     * default, which is the first by name; a theme that names one area per
+     * product on its own pages (a path, a card's tint) names the same here, so
+     * that a product in two areas does not lie on another tint in search.
+     *
+     * @param  list<WP_Term>  $belongs
+     */
+    private static function area(array $belongs, WC_Product $product): ?WP_Term
+    {
+        /**
+         * Which of its areas a product is listed under in search.
+         *
+         * @param  WP_Term|null  $area  the first of them, null for none
+         * @param  list<WP_Term>  $belongs  all areas of the product
+         * @param  WC_Product  $product
+         */
+        $chosen = apply_filters('stiqon_shop_product_area', $belongs[0] ?? null, $belongs, $product);
+
+        foreach ($belongs as $term) {
+            // Only one of its own areas: anything else keeps the first.
+            if ($chosen instanceof WP_Term && $term->term_id === $chosen->term_id) {
+                return $term;
+            }
+        }
+
+        return $belongs[0] ?? null;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private static function gather(): array
@@ -337,9 +367,9 @@ final class Index
             $cards = Gallery::cards($product, $visible);
             $prices = array_filter(array_column($cards, 'price'), 'is_float');
 
-            // The area's page shows the product in each area it belongs to; a result names the first.
+            // The area's page shows the product in each area it belongs to; a result names one of them.
             $belongs = Areas::of($product);
-            $area = $belongs[0] ?? null;
+            $area = self::area($belongs, $product);
             $keywords = self::keywords([self::ALSO_CALLED[$type] ?? '', $area?->name, $cards[0]['summary']], self::offered($product), $visible);
 
             foreach ($belongs as $term) {

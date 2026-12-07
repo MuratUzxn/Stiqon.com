@@ -653,7 +653,8 @@
     padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 3rem);
 }
 
-.woocommerce .wc-empty-cart-message .shop-notice,
+/* The sentence carries "cart-empty" (inc/shop.php), so its look goes with it when
+   WooCommerce's script empties the cart in place and moves it up to the other messages. */
 .woocommerce .cart-empty {
     justify-content: center;
     background-color: transparent;
@@ -665,6 +666,19 @@
     line-height: 1.15;
     text-align: center;
     text-wrap: balance;
+}
+
+/* Any other message on the stage – the product just removed, with the way to undo it –
+   is a card of paper: a grey card on the grey stage showed no edge. Messages here are
+   all the theme's (woocommerce/notices). */
+.woocommerce-cart .woocommerce:has(.wc-empty-cart-message) .shop-notice:not(.cart-empty) {
+    background-color: var(--color-paper);
+}
+
+/* The sentence's own box, once the script has moved the sentence out of it, holds
+   nothing but spaces – and took a gap of the stage. */
+.wc-empty-cart-message:not(:has(*)) {
+    display: none;
 }
 
 .woocommerce .return-to-shop {
@@ -710,8 +724,10 @@
     gap: 2.5rem;
 }
 
+/* Not the theme's own headings in the account (the card of the last order, inc/orders.php):
+   their style is in their class, which this rule – outside the layers – would override. */
 .woocommerce-checkout h3,
-.woocommerce-account .woocommerce h2,
+.woocommerce-account .woocommerce h2:not(.text-heading),
 .woocommerce-account .woocommerce h3,
 .woocommerce-order h2 {
     margin-bottom: 1rem;

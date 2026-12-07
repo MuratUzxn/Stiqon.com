@@ -222,6 +222,22 @@ add_filter('woocommerce_return_to_shop_redirect', static fn (): string => home_u
 add_filter('woocommerce_return_to_shop_text', static fn (): string => 'Sortiment ansehen');
 
 /**
+ * WooCommerce marks its sentence for an empty cart as "cart-empty" by replacing
+ * class="woocommerce-info" – which the theme's message (woocommerce/notices/notice.php)
+ * does not print as such, so the mark went missing. The theme sets it instead: the
+ * sentence keeps its look when WooCommerce's script empties the cart in place and
+ * moves it up to the other messages (shop.css). Only the sentence (priority 10) is
+ * caught; the messages before it (5) and the areas after it (20) stay outside.
+ */
+add_action('woocommerce_cart_is_empty', static function (): void {
+    ob_start();
+}, 9);
+
+add_action('woocommerce_cart_is_empty', static function (): void {
+    echo str_replace('class="woocommerce-info shop-notice"', 'class="cart-empty woocommerce-info shop-notice"', (string) ob_get_clean()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WooCommerce's finished markup
+}, 11);
+
+/**
  * An empty cart is a dead end unless it shows the ways on. Between WooCommerce's
  * sentence and its button the shop names its areas, each on its tint, as the
  * search does where it finds nothing. Printed inside WooCommerce's own block, so
@@ -613,8 +629,9 @@ add_filter('woocommerce_cart_item_thumbnail', static function (mixed $thumbnail,
 
     // The product lies on its area's tint, as in the galleries. The tile sits
     // inside WooCommerce's link to the product, so it answers the pointer as a
-    // gallery card does.
-    return '<span class="'.esc_attr('block w-20 rounded-control p-2 transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_product_tint($item['data'] ?? null))).'">'.$view.'</span>';
+    // gallery card does. It is an inline block: WooCommerce's link is inline, and
+    // around a block inside it the browser drew the focus ring on nothing.
+    return '<span class="'.esc_attr('inline-block w-20 rounded-control p-2 transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_product_tint($item['data'] ?? null))).'">'.$view.'</span>';
 }, 10, 2);
 
 /**

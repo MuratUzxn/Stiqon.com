@@ -29,7 +29,8 @@ const pages = {
     // with the page – without a known connection type Chromium loads lazy pictures up to about
     // 5000 px ahead – where a phone on 4G waits until they are about 1250 px away.
     // Its document shows the whole range drawn inline: a shirt, a tote, a calendar, a roll-up
-    // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all.
+    // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all
+    // before the shop's own look, 20.8 kB with it.
     '/': { document: 21, total: 200, elements: 1500, image: 80, requests: 18 },
     // Twenty cards, each an inline drawing: about 800 elements. On top of what the
     // home page loads come the gallery's own script and the serif face of the samples.
@@ -52,8 +53,9 @@ const pages = {
     // The theme's two stylesheets grew by 0.3 kB with the pass over the buying pages: the empty cart
     // as a statement with the areas below it, the bank details as one card, the two ways into the
     // account as cards, a larger drawing in the cart's rows. 17.7 kB of stylesheets measured here,
-    // 18.4 kB in the shop's own look, with the pages it reworked: the products on their areas'
-    // tints, the empty cart as a stage, the account's menu and its last order.
+    // 18.45 kB in the shop's own look, with the pages it reworked: the products on their areas'
+    // tints, the empty cart as a stage – also when WooCommerce's script empties it in place –, the
+    // account's menu and its last order, and a ring on the row of search the arrow keys are on.
     '/warenkorb/': { withCart: true, document: 10.5, total: 233, elements: 330, stylesheet: 18.5, script: 96, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).

@@ -46,14 +46,15 @@ $row = [
 ];
 
 // A few products from different areas; each tile leads to its area, if its page is there.
+// A compound's label carries a soft hyphen where its parts meet (the tiles below say why).
 $tiles = [
     ['label' => 'Runde Sticker', 'area' => 'sticker', 'type' => 'sticker', 'spec' => ['shape' => 'circle', 'motif' => 'aktion'], 'width' => 'w-[92%]'],
-    ['label' => 'Visitenkarten', 'area' => 'visitenkarten', 'type' => 'card', 'spec' => ['format' => 'visitenkarte', 'finish' => 'gold', 'motif' => 'kanzlei'], 'width' => 'w-[88%]'],
+    ['label' => "Visiten\u{AD}karten", 'area' => 'visitenkarten', 'type' => 'card', 'spec' => ['format' => 'visitenkarte', 'finish' => 'gold', 'motif' => 'kanzlei'], 'width' => 'w-[88%]'],
     // The course plan keeps its title in the narrow DIN lang crop; the sale motif is the roll-up's.
     ['label' => 'Flyer DIN lang', 'area' => 'flyer', 'type' => 'flyer', 'spec' => ['format' => 'lang', 'motif' => 'kursplan', 'gloss' => true], 'width' => 'w-[74%]'],
     ['label' => 'Plakate', 'area' => 'plakate', 'type' => 'poster', 'spec' => ['format' => 'a2', 'motif' => 'fest'], 'width' => 'w-[86%]'],
     ['label' => 'Roll-ups', 'area' => 'werbetechnik', 'type' => 'rollup', 'spec' => ['format' => '85x200', 'motif' => 'prozent'], 'width' => 'w-[86%]'],
-    ['label' => 'Baumwolltaschen', 'area' => 'textilien', 'type' => 'tote', 'spec' => ['handles' => 'long', 'motif' => 'raster'], 'width' => 'w-[88%]'],
+    ['label' => "Baumwoll\u{AD}taschen", 'area' => 'textilien', 'type' => 'tote', 'spec' => ['handles' => 'long', 'motif' => 'raster'], 'width' => 'w-[88%]'],
 ];
 $tiles = array_values(array_map(
     static fn (array $tile): array => $tile + ['url' => stiqon_page_url($tile['area'])],
@@ -86,11 +87,16 @@ get_header();
 <?php // The stage: the headline and one action on a field of colour, products rising from its lower edge ?>
 <section class="wrap pt-2 pb-16 lg:pb-24">
     <div class="overflow-hidden rounded-tile bg-sky px-5 pt-12 text-center sm:px-8 lg:pt-20">
-        <?php // Two lines on wide screens, three on a phone – with the views between the words either way. ?>
+        <?php
+        // Two lines on wide screens, three on a phone – with the views between the words either way.
+        // On a phone the square goes with "bleiben.": after "haften" it found no room from 340 to 383 px
+        // and stood on a line of its own.
+        ?>
         <h1 class="text-display">
             Werbemittel,<br class="sm:hidden">
             <?php echo $inline(['shape' => 'circle', 'motif' => 'sonne']); ?> die<br class="max-sm:hidden">
-            haften <?php echo $inline(['shape' => 'square', 'motif' => 'wellen']); ?><br class="sm:hidden">
+            haften<br class="sm:hidden">
+            <?php echo $inline(['shape' => 'square', 'motif' => 'wellen']); ?>
             bleiben.
         </h1>
         <p class="text-lead mx-auto mt-7 max-w-md text-ink-soft lg:mt-9">
@@ -150,11 +156,14 @@ get_header();
             <?php
             // The link is the title alone, stretched over the whole tile. Wrapped around
             // the drawing, it would carry the lettering of the sample motif as link text.
+            // A title wider than the tile breaks at the soft hyphen of its label: on a small phone the
+            // tile cut "Baumwolltaschen" at both ends, and a browser's own hyphenation made "Baumwollta-schen"
+            // of it. max-w-full holds a title without one to the tile, so that it breaks all the same.
             ?>
             <li class="<?php echo esc_attr('group relative flex aspect-[4/5] flex-col items-center overflow-hidden rounded-tile px-4 pt-6 text-center transition duration-200 ease-soft hover:brightness-[0.97] sm:aspect-square sm:pt-8 '.stiqon_tint_class(stiqon_area_tint($tile['area']))); ?>">
                 <a
                     href="<?php echo esc_url($tile['url']); ?>"
-                    class="text-heading outline-none after:absolute after:inset-0 after:z-10 after:rounded-tile focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ink"
+                    class="text-heading max-w-full wrap-break-word outline-none after:absolute after:inset-0 after:z-10 after:rounded-tile focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ink"
                 ><?php echo esc_html($tile['label']); ?></a>
                 <span class="<?php echo esc_attr($tile['width']); ?> mt-auto translate-y-[14%] transition-transform duration-300 ease-soft group-hover:translate-y-[9%]" aria-hidden="true">
                     <?php echo $mockup($tile); ?>

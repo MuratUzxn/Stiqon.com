@@ -89,3 +89,20 @@ add_filter('stiqon_shop_area_url', static function (mixed $url, WP_Term $term): 
 
 // Search lays each area and its products on the area's tint, as the galleries do.
 add_filter('stiqon_shop_area_tone', static fn (mixed $tone, WP_Term $term): string => stiqon_area_tint($term->slug), 10, 2);
+
+/**
+ * A product in two areas is listed in search under the area its own page names
+ * (stiqon_product_area(): the first in the navigation's order) – not the first
+ * by name – so that its row lies on the tint of its card and its page.
+ */
+add_filter('stiqon_shop_product_area', static function (mixed $area, mixed $belongs, mixed $product): mixed {
+    $slug = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;
+
+    foreach (is_array($belongs) ? $belongs : [] as $term) {
+        if ($term instanceof WP_Term && $term->slug === $slug) {
+            return $term;
+        }
+    }
+
+    return $area;
+}, 10, 3);

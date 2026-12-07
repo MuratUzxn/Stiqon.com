@@ -12,6 +12,8 @@ $type = [
     ['name' => 'Titelzeile', 'note' => 'bis 80 px, Fraunces fett', 'class' => 'text-display', 'sample' => 'Werbemittel, die haften bleiben.'],
     ['name' => 'Abschluss', 'note' => 'bis 60 px, Fraunces fett', 'class' => 'text-cta', 'sample' => 'Zeigen Sie uns Ihr Motiv.'],
     ['name' => 'Abschnitt', 'note' => 'bis 44 px, Fraunces fett', 'class' => 'text-title', 'sample' => 'Formen, Materialien und Formate'],
+    // The price of the round sticker as its page shows it under its name.
+    ['name' => 'Preis', 'note' => 'bis 28 px, Fraunces fett', 'class' => 'text-price', 'sample' => '24,90 €'],
     ['name' => 'Überschrift', 'note' => 'bis 21 px, Stärke 650', 'class' => 'text-heading', 'sample' => 'Runde Sticker'],
     ['name' => 'Einleitung', 'note' => 'bis 20 px, gedämpft', 'class' => 'text-lead text-muted', 'sample' => 'Wählen Sie Ihr Motiv und sehen Sie es sofort auf Ihren Werbemitteln.'],
     ['name' => 'Fließtext', 'note' => '16 px', 'class' => '', 'sample' => 'Zahlen wie 1.250 Stück oder 105 × 148 mm bleiben gut lesbar.'],
@@ -165,7 +167,7 @@ get_header();
         <?php echo stiqon_section_heading([
             'id' => 'schrift',
             'title' => 'Schrift',
-            'lead' => 'Zwei Schriften, beide frei lizenziert und vom eigenen Server geladen: Fraunces in einer fetten Stärke für die drei größten Stufen, Instrument Sans für alles andere.',
+            'lead' => 'Zwei Schriften, beide frei lizenziert und vom eigenen Server geladen: Fraunces in einer fetten Stärke für die drei größten Stufen, den Preis unter dem Namen eines Produkts und den Satz des leeren Warenkorbs, Instrument Sans für alles andere.',
         ]); ?>
         <dl class="mt-10 grid gap-3 sm:gap-4 lg:mt-14">
             <?php foreach ($type as $style) : ?>

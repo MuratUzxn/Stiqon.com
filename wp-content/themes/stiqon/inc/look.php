@@ -54,11 +54,16 @@ function stiqon_product_tint(mixed $product): string
 /**
  * A link to an area as a pill on the area's tint: the ways on where a page has
  * nothing to show – an empty cart, a search without results, an unknown
- * address. $content is finished markup (escaped text, an icon).
+ * address – and the areas a search found. $content is finished markup (escaped
+ * text, an icon).
+ *
+ * Its parts never break inside, but a pill wider than its row breaks between
+ * them: "Bereich Verpackungen" over "2 Produkte →" on the narrowest phones,
+ * where one line was wider than the screen and moved the page sideways.
  */
 function stiqon_area_pill(string $slug, string $url, string $content): string
 {
-    return '<a href="'.esc_url($url).'" class="'.esc_attr('text-action inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-ink transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_area_tint($slug))).'">'.$content.'</a>';
+    return '<a href="'.esc_url($url).'" class="'.esc_attr('text-action inline-flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 leading-none text-ink transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_area_tint($slug))).'">'.$content.'</a>';
 }
 
 /**

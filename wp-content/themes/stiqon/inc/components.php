@@ -180,7 +180,10 @@ function stiqon_chip(string $label, array $options = []): string
  * The link is the title alone, stretched over the whole card: wrapped around
  * the drawing it would carry the lettering of the sample motif as its text.
  *
- * @param  array{key: string, product: WC_Product, slug: string, title: string, option: ?string, subtitle: ?string, chosen: array<string, string>, url: string, price: ?float}  $card
+ * The card lies on the tint of the product's area, or on the one given as
+ * "tint" – an area page gives its own.
+ *
+ * @param  array{key: string, product: WC_Product, slug: string, title: string, option: ?string, subtitle: ?string, chosen: array<string, string>, url: string, price: ?float, tint?: string}  $card
  */
 function stiqon_product_card(array $card, bool $hidden = false): string
 {
@@ -204,7 +207,7 @@ function stiqon_product_card(array $card, bool $hidden = false): string
         'hidden' => $hidden,
     ]).'>'
         // The card lies on the tint of the product's area; under the pointer it darkens a little as a whole.
-        .stiqon_stage($view, stiqon_product_tint($card['product']), 'transition duration-200 ease-soft group-hover:brightness-[0.97]')
+        .stiqon_stage($view, $card['tint'] ?? stiqon_product_tint($card['product']), 'transition duration-200 ease-soft group-hover:brightness-[0.97]')
         .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($card['title']).'</a></h3>'
         .($details !== [] ? '<p class="text-label text-muted">'.implode(' ', $details).'</p>' : '')

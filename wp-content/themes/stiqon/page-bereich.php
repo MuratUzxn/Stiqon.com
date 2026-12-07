@@ -16,7 +16,9 @@ if ($area === null) {
     return;
 }
 
-$related = stiqon_area_definitions()[$area['related']] ?? null;
+// The way on to the related area, as the navigation leads only to areas whose page is published
+// (stiqon_areas()): an address without its page would answer with WordPress' guess of a product.
+$related = stiqon_page_published($area['related']) ? (stiqon_area_definitions()[$area['related']] ?? null) : null;
 
 stiqon_declare_lean_page();
 get_header();

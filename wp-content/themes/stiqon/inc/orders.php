@@ -80,32 +80,47 @@ add_action('woocommerce_account_dashboard', static function (): void {
         return;
     }
 
+    // Four drawings at most. A line the shop cannot draw – its product was deleted
+    // since – gives its place to the next one instead of taking one of the four.
+    $items = $order->get_items();
     $drawings = '';
+    $drawn = 0;
 
-    foreach (array_slice($order->get_items(), 0, 4) as $item) {
+    foreach ($items as $item) {
+        if ($drawn === 4) {
+            break;
+        }
+
         $view = stiqon_order_item_view($item);
 
-        if ($view !== '') {
-            // The card lies on mist: a product of no area on paper.
-            $tint = $item instanceof WC_Order_Item_Product ? stiqon_product_tint($item->get_product()) : 'mist';
-            $drawings .= '<li class="'.esc_attr('w-20 rounded-control p-2 '.($tint === 'mist' ? 'bg-paper' : stiqon_tint_class($tint))).'">'.$view.'</li>';
+        if ($view === '') {
+            continue;
         }
+
+        // The card lies on mist: a product of no area on paper.
+        $tint = $item instanceof WC_Order_Item_Product ? stiqon_product_tint($item->get_product()) : 'mist';
+        $drawings .= '<li class="'.esc_attr('w-20 rounded-control p-2 '.($tint === 'mist' ? 'bg-paper' : stiqon_tint_class($tint))).'">'.$view.'</li>';
+        $drawn++;
+    }
+
+    // What the drawings leave out is counted, so that they do not pass for the whole order.
+    $rest = count($items) - $drawn;
+
+    if ($drawings !== '' && $rest > 0) {
+        $drawings .= '<li class="text-label flex items-center text-muted">'.esc_html($rest === 1 ? 'und ein weiteres Produkt' : sprintf('und %d weitere Produkte', $rest)).'</li>';
     }
 
     $created = $order->get_date_created();
     ?>
     <section class="mt-10 rounded-tile bg-mist p-6 lg:p-8" aria-labelledby="letzte-bestellung">
         <h2 id="letzte-bestellung" class="text-heading">Ihre letzte Bestellung</h2>
-        <p class="text-label mt-1 text-muted">
-            <?php
-            echo esc_html(sprintf('Bestellung Nr. %s', $order->get_order_number()));
-
-            if ($created !== null) {
-                echo ' '.esc_html(sprintf('vom %s', wc_format_datetime($created)));
-            }
-
-            echo ' · <span class="whitespace-nowrap">'.esc_html(wc_get_order_status_name($order->get_status())).'</span>';
-            ?>
+        <?php
+        // Two parts that wrap as wholes, as on the area pages: joined by a "·", a phone broke
+        // the line after the dot, or inside the date.
+        ?>
+        <p class="text-label mt-1 flex flex-wrap gap-x-3 text-muted">
+            <span><?php echo esc_html(sprintf('Bestellung Nr. %s', $order->get_order_number())); ?><?php if ($created !== null) : ?> <span class="whitespace-nowrap"><?php echo esc_html(sprintf('vom %s', wc_format_datetime($created))); ?></span><?php endif; ?></span>
+            <span class="whitespace-nowrap"><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?></span>
         </p>
 
         <?php if ($drawings !== '') : ?>

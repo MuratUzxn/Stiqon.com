@@ -22,8 +22,12 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
         id="suche" aria-label="Suche" x-data="searchPanel" x-on:click="backdrop"
         data-index="<?php echo esc_url(stiqon_search_index_url()); ?>"<?php echo stiqon_attributes(['data-nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : null]); ?>
 
-        class="search-panel mx-auto mt-[max(0.75rem,10vh)] mb-auto w-[min(40rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-card bg-paper p-0 text-ink"
+        class="search-panel mx-auto mt-[max(0.75rem,10vh)] mb-auto w-[min(40rem,calc(100vw-1.5rem))] max-w-none overflow-y-auto rounded-card bg-paper p-0 text-ink"
     >
+        <?php
+        // The sheet scrolls where it is taller than the window – a phone held sideways: below the
+        // message that nothing was found, the last suggestions lay beyond its edge, out of reach.
+        ?>
         <form role="search" action="<?php echo esc_url(home_url('/')); ?>" method="get">
             <?php // The line below the field is its focus mark: the field itself has no ring. ?>
             <div class="flex items-center gap-3 py-2 pr-2 pl-5 shadow-[inset_0_-1px_0_var(--color-line)] has-[input:focus-visible]:shadow-[inset_0_-2px_0_var(--color-ink)]">

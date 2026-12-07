@@ -38,7 +38,10 @@ get_header();
         </p>
 
         <?php if ($found['areas'] !== []) : ?>
-            <?php // Each area on its tint, as its cards below; its slug is looked up by its page's address. ?>
+            <?php
+            // Each area on its tint, as its cards below; its slug is looked up by its page's address.
+            // The count goes with the arrow: where the pill breaks, the arrow does not stand alone.
+            ?>
             <?php $slugs = array_column(stiqon_areas(), 'slug', 'url'); ?>
             <ul class="mt-6 flex flex-wrap items-center justify-center gap-2">
                 <?php foreach ($found['areas'] as $area) : ?>
@@ -46,7 +49,7 @@ get_header();
                         <?php echo stiqon_area_pill(
                             $slugs[$area['url']] ?? '',
                             $area['url'],
-                            esc_html('Bereich '.$area['name']).' <span class="font-normal">'.esc_html($area['note']).'</span>'.stiqon_icon('arrow-right'),
+                            esc_html('Bereich '.$area['name']).' <span class="inline-flex items-center gap-2 font-normal">'.esc_html($area['note']).stiqon_icon('arrow-right').'</span>',
                         ); ?>
                     </li>
                 <?php endforeach; ?>

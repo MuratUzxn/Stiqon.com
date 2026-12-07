@@ -30,7 +30,7 @@
  |   muted  #665c50 – 6.2:1 on paper, 5.6:1 on mist, 4.8:1 or more on every tint
  |   control #8c8273 – 3.6:1 on paper, 3.2:1 on mist, for the edges of form fields
  | Muted text does not go on a translucent grey button that lies on a tint:
- | there it falls to 4.2:1.
+ | there it falls to about 4.1:1, and to 3.6:1 under the pointer.
  */
 /* "static": every token becomes a variable, used in this file or not – shop.css
    is built on its own and relies on them. */
@@ -151,7 +151,8 @@
 /* Type styles. Sizes are fluid between phone and desktop. The three largest are
    set in the display face – a serif with weight, as a printer's own headline
    would be; everything below them stays in the interface face, except a
-   product's price where it stands with its name (text-price). */
+   product's price where it stands with its name (text-price) and the sentence
+   of an empty cart (shop.css). */
 @utility text-display {
     font-family: var(--font-display);
     font-size: clamp(2.5rem, 1.25rem + 5.6vw, 5rem);
@@ -457,6 +458,17 @@
         height: 1.375rem;
         border-radius: 0;
         clip-path: polygon(32% 0, 68% 0, 100% 22%, 86% 44%, 78% 38%, 78% 100%, 22% 100%, 22% 38%, 14% 44%, 0 22%);
+    }
+}
+
+/* The row of the search the arrow keys are on, where Enter leads: the focus stays
+   in the field, so the row's mist (1.12:1 on the sheet) was the only mark of it.
+   A ring, not a shadow, so that it stays in forced colours. In the utilities layer,
+   where it beats the row's outline-none; among the components it would lose. */
+@layer utilities {
+    #suche-treffer [aria-selected='true'] {
+        outline: 2px solid var(--color-ink);
+        outline-offset: -2px;
     }
 }
 

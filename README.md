@@ -210,10 +210,15 @@ Theme; gemeinsame Fälle in `tests/fixtures/choice-cases.json`).
 
 Ein Bereich ist eine Produktkategorie der obersten Ebene, für die das Theme eine Seite hat; ein
 Produkt gehört zum Bereich über seinen Kategorien. Welche Seite das ist, sagt das Theme dem Plugin
-über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite), auf welcher Fläche die
-Suche seine Treffer zeigt, über `stiqon_shop_area_tone` (leer: neutral). Ein Produkt mit Passwort
+über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite). Ein Produkt mit Passwort
 erscheint weder in der Galerie noch in der Suche – es ist für die gedacht, die seine Adresse
 bekommen haben.
+
+Auf welcher Fläche die Suche die Treffer eines Bereichs zeigt, sagt das Theme über den Filter
+`stiqon_shop_area_tone` (leer: neutral). Ein Produkt aus zwei Bereichen führt die Suche unter dem,
+den das Theme über `stiqon_shop_product_area` nennt – demselben, den der Pfad seiner Seite nennt
+und dessen Fläche es im Warenkorb trägt; ohne Antwort unter dem ersten nach Namen. Auf einer
+Bereichsseite liegen alle Karten auf der Fläche dieser Seite.
 
 Beim ersten Aktivieren setzt das Plugin Datenschutz-Voreinstellungen (`src/Setup/Defaults.php`):
 keine Profilbilder von Gravatar, neue Inhalte ohne Kommentare, keine Herkunftsmessung von
@@ -538,12 +543,15 @@ das für die Startseite fest).
     Grund ist gegen WCAG AA gemessen; die Werte stehen bei den Tokens in `app.css`. Gedämpfter
     Text gehört nicht auf einen durchscheinenden grauen Button, der auf einem Farbfeld liegt.
   - Die drei größten Typo-Stile (`text-display`, `text-cta`, `text-title`) stehen in Fraunces, in
-    einer fetten Stärke; alles darunter in Instrument Sans. Beide Schriften werden vor dem
+    einer fetten Stärke, dazu der Preis eines Produkts unter seinem Namen (`text-price`) und der
+    Satz des leeren Warenkorbs; alles andere in Instrument Sans. Beide Schriften werden vor dem
     Stylesheet geholt (`inc/site.php`). Instrument Serif erscheint nur in Beispielmotiven.
   - Gelb (`sun`, das Gold der Linie im Logo, aufgehellt) gehört dem einen Button, um den es auf
     einer Seite geht: der Variante `primary` von `stiqon_button()`, den Kauf- und Kassenbuttons,
-    die WooCommerce druckt (`shop.css`), dem Button einer Meldung. Wo der Grund selbst gelb ist,
-    steht `strong` (Tinte) dafür. Eine getroffene Wahl – ein Filter, eine Option – bleibt dunkel.
+    die WooCommerce druckt (`shop.css`), dem Button einer grauen Meldung. In der dunklen Karte der
+    Produktseite ist der Haken gelb und ihr Button Papier: ein Gelb in der Karte genügt. Wo der
+    Grund selbst gelb ist, steht `strong` (Tinte) dafür. Eine getroffene Wahl – ein Filter, eine
+    Option – bleibt dunkel.
   - Jeder Bereich hat eine von sechs Flächen (Butter, Pfirsich, Himmel, Rosé, Minze, Flieder),
     und was zu ihm gehört, liegt darauf: seine Karten in Galerie und Suche, sein Produkt groß
     gezeichnet, die Karte der Schnellansicht. Die Zuordnung steht an einer Stelle,
@@ -567,9 +575,10 @@ das für die Startseite fest).
     Summen und Zahlung bleiben auf Papier und Nebel. Der leere Warenkorb ist eine Bühne, die
     Bereiche darauf sind Pillen in ihren Flächen (`stiqon_area_pill()`). Im Kontomenü ist die
     offene Seite dunkel, wie eine gewählte Option.
-  - Die Suche legt jede Zeile auf die Fläche ihres Bereichs: Die Liste des Plugins trägt sie im
-    Feld `c`, das Theme nennt sie über den Filter `stiqon_shop_area_tone`. Findet die Suche nichts,
-    zeigt sie darunter die Vorschläge des leeren Felds. Die Seite für eine unbekannte Adresse steht
+  - Die Suche legt das kleine Bild jeder Zeile auf die Fläche ihres Bereichs: Die Liste des Plugins
+    trägt sie im Feld `c`, das Theme nennt sie über den Filter `stiqon_shop_area_tone`. Die Zeile,
+    auf der die Pfeiltasten stehen, ist Nebel mit einem Ring in Tinte. Findet die Suche nichts,
+    zeigt sie darunter die Vorschläge des leeren Felds; auf einem niedrigen Fenster rollt das Blatt. Die Seite für eine unbekannte Adresse steht
     auf Pfirsich, mit einem Sticker als 0 und den Bereichen darunter. Rechtstexte stehen in den
     warmen Tinten des Looks statt im kühlen Grau des Typografie-Plugins.
 - Einzelne Seiten folgen außerdem Mustern aus Mobbins Sammlung von Shop-Oberflächen (gesichtet am
@@ -605,7 +614,10 @@ das für die Startseite fest).
   Adressen seine Ankündigung. Die Seiten, die WooCommerce zeichnet, erklären sich mit
   `stiqon_declare_shop_page()` (siehe „Kaufen“).
 - Links in Karten und Kacheln umschließen nur den Titel und sind über die ganze Fläche gespannt.
-  Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext.
+  Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext. Ein
+  zusammengesetzter Titel einer Kachel der Startseite trägt an der Wortfuge ein weiches
+  Trennzeichen (`"Baumwoll\u{AD}taschen"`): Wo die Kachel zu schmal ist, bricht er dort und nur
+  dort. Die Silbentrennung des Browsers machte „Baumwollta-schen“ daraus.
 - Die Logo-Dateien unter `wp-content/themes/stiqon/assets/brand` entstehen aus
   `tools/brand/logo-original.webp` mit `python3 tools/brand/make-logo-assets.py` (nur nach einem
   Logo-Wechsel nötig). Darunter ist eine Fassung für E-Mails: als PNG und auf Weiß, weil nicht

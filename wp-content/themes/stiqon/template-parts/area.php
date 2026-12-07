@@ -98,8 +98,9 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
         </p>
 
         <ul class="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-4 md:grid-cols-3 lg:mt-10 lg:grid-cols-4" data-cards x-on:click="open">
+            <?php // On the page's tint, as the stage above and the quick view – also a product that lies on another area's tint elsewhere, being in two. ?>
             <?php foreach ($gallery['cards'] as $card) : ?>
-                <?php echo stiqon_product_card($card, ! $matches($card)); ?>
+                <?php echo stiqon_product_card($card + ['tint' => $tint], ! $matches($card)); ?>
             <?php endforeach; ?>
         </ul>
 
