@@ -224,6 +224,23 @@ test.describe('"coming soon" for the shop pages only', () => {
         await expect(banner).toBeVisible();
         expect(await banner.evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
     });
+
+    test.describe('an unknown address', () => {
+        test.use({ expectedStatuses: [404] });
+
+        test('offers no way into the shop that is not open yet', async ({ page }) => {
+            // WooCommerce leaves a 404 to the theme. The header keeps its areas while the shop is
+            // announced, so this looks at the page's own ways on.
+            expect((await page.goto('/gibt-es-nicht/')).status()).toBe(404);
+
+            const main = page.getByRole('main');
+
+            await expect(main.getByRole('link', { name: 'Zur Startseite' })).toBeVisible();
+            await expect(main.getByRole('link', { name: 'Im Shop suchen' })).toHaveCount(0);
+            await expect(main.getByRole('link', { name: 'Sticker', exact: true })).toHaveCount(0);
+            await expect(main).not.toContainText('Oder sehen Sie sich in einem Bereich um:');
+        });
+    });
 });
 
 test.describe('store notice', () => {

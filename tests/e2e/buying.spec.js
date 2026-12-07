@@ -681,6 +681,9 @@ test.describe('a returning customer', () => {
         await page.locator('#password').fill(password);
         await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
         await expect(page.locator('.woocommerce-MyAccount-navigation')).toBeVisible();
+        // The overview shows a customer's own last order, and this one has none – while the shop
+        // has the orders of the tests before.
+        await expect(page.getByRole('region', { name: 'Ihre letzte Bestellung' })).toHaveCount(0);
         await add(page, '/produkt/ovale-sticker/');
         await page.context().clearCookies();
 

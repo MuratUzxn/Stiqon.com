@@ -133,6 +133,8 @@ $bank = static function () use ($gateway, $order): string {
     return (string) ob_get_clean();
 };
 
+$before = get_current_user_id();
+
 try {
     if (! $gateway instanceof WC_Gateway_BACS) {
         $problems[] = 'The shop has no payment in advance to check the bank details of.';
@@ -155,8 +157,35 @@ try {
         $expect(! str_contains($bank(), 'woocommerce-bacs-bank-details'), 'An account without a single entry is printed with amount and purpose alone.');
         remove_filter('woocommerce_bacs_accounts', $empty);
     }
+
+    // A line of the order is drawn as the cart drew it, in the account's overview too. Once its
+    // product is deleted the overview still shows the order, without a place for the drawing
+    // (inc/orders.php). A deleted product is what the line then hands out: none.
+    $customer = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 0);
+    $line = current($order->get_items());
+    $overview = static function (): string {
+        ob_start();
+        do_action('woocommerce_account_dashboard');
+
+        return (string) ob_get_clean();
+    };
+
+    $order->set_customer_id($customer);
+    $order->save();
+    wp_set_current_user($customer);
+
+    $expect(str_contains(stiqon_order_item_view($line), 'Runde Sticker'), 'A line of an order is not drawn as the cart drew it.');
+    $expect(str_contains($overview(), '<ul class="mt-5'), 'The account\'s overview does not draw the products of the last order.');
+
+    add_filter('woocommerce_order_item_product', '__return_false');
+    $card = $overview();
+    $expect(stiqon_order_item_view($line) === '', 'A line whose product is gone is drawn all the same.');
+    $expect(str_contains($card, 'Bestellung Nr. '.$order->get_order_number()), 'The account\'s overview leaves out the last order once a product of it is gone.');
+    $expect(! str_contains($card, '<ul class="mt-5'), 'The account\'s overview keeps a place for the drawing of a product that is gone.');
 } finally {
     remove_filter('woocommerce_order_number', $numbered);
+    remove_filter('woocommerce_order_item_product', '__return_false');
+    wp_set_current_user($before);
     $order->delete(true);
 }
 

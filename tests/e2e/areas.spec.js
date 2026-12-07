@@ -7,27 +7,27 @@ import { test, expect, accessibilityViolations, cli } from './fixtures.js';
  * (tools/dev/example-assortment.php).
  */
 
-// slug => [heading, a product, the kind of drawing it is]
+// slug => [heading, a product, the kind of drawing it is, the area the page leads on to (inc/site.php)]
 const areas = {
-    sticker: ['Sticker', 'Runde Sticker', 'sticker'],
-    flyer: ['Flyer', 'Faltblatt mit Wickelfalz', 'leaflet'],
-    visitenkarten: ['Visitenkarten', 'Visitenkarten', 'card'],
-    karten: ['Karten', 'Klappkarten', 'card'],
-    briefpapier: ['Briefpapier', 'Briefumschläge DIN lang', 'envelope'],
-    broschueren: ['Broschüren', 'Broschüren mit Klebebindung', 'brochure'],
-    plakate: ['Plakate', 'Plakate', 'poster'],
-    kalender: ['Kalender', 'Wandkalender', 'calendar'],
-    werbetechnik: ['Werbetechnik', 'Roll-ups', 'rollup'],
-    verpackungen: ['Verpackungen', 'Versandkartons', 'box'],
-    textilien: ['Textilien', 'T-Shirts', 'shirt'],
-    werbeartikel: ['Werbeartikel', 'Tassen', 'mug'],
+    sticker: ['Sticker', 'Runde Sticker', 'sticker', 'flyer'],
+    flyer: ['Flyer', 'Faltblatt mit Wickelfalz', 'leaflet', 'broschueren'],
+    visitenkarten: ['Visitenkarten', 'Visitenkarten', 'card', 'briefpapier'],
+    karten: ['Karten', 'Klappkarten', 'card', 'visitenkarten'],
+    briefpapier: ['Briefpapier', 'Briefumschläge DIN lang', 'envelope', 'visitenkarten'],
+    broschueren: ['Broschüren', 'Broschüren mit Klebebindung', 'brochure', 'flyer'],
+    plakate: ['Plakate', 'Plakate', 'poster', 'werbetechnik'],
+    kalender: ['Kalender', 'Wandkalender', 'calendar', 'karten'],
+    werbetechnik: ['Werbetechnik', 'Roll-ups', 'rollup', 'plakate'],
+    verpackungen: ['Verpackungen', 'Versandkartons', 'box', 'sticker'],
+    textilien: ['Textilien', 'T-Shirts', 'shirt', 'werbeartikel'],
+    werbeartikel: ['Werbeartikel', 'Tassen', 'mug', 'textilien'],
 };
 
 const cards = (page) => page.locator('[data-cards] [data-card]');
 const shownView = (page) => page.locator('[data-product-stage] [data-view]:not([hidden])');
 
 test.describe('every area of the shop', () => {
-    for (const [slug, [heading, product, kind]] of Object.entries(areas)) {
+    for (const [slug, [heading, product, kind, related]] of Object.entries(areas)) {
         test(`/${slug}/ shows its products, every card drawn`, async ({ page }) => {
             await page.goto(`/${slug}/`);
 
@@ -39,6 +39,11 @@ test.describe('every area of the shop', () => {
             await expect(cards(page).filter({ hasText: product }).first().locator(`svg[data-mockup="${kind}"]`)).toBeVisible();
             // Prices are examples until the supplier's arrive, and the page says so.
             await expect(page.getByText('Beispielsortiment mit Beispielpreisen.')).toBeVisible();
+            // The page closes on its related area.
+            const other = areas[related][0];
+
+            await expect(page.getByRole('heading', { level: 2, name: `Passend dazu: ${other}` })).toBeVisible();
+            await expect(page.getByRole('main').getByRole('link', { name: `${other} ansehen` })).toHaveAttribute('href', new RegExp(`/${related}/$`));
         });
     }
 
@@ -47,6 +52,31 @@ test.describe('every area of the shop', () => {
         for (const slug of Object.keys(areas).filter((slug) => !['sticker', 'flyer'].includes(slug))) {
             await page.goto(`/${slug}/`);
             expect(await accessibilityViolations(page), slug).toEqual([]);
+        }
+    });
+
+    test('a product in two areas lies on the tint of the page that shows it', async ({ page }) => {
+        // The example assortment files each product under one area; WooCommerce lets a product be in more.
+        const id = Number(cli('eval', `
+            $id = wc_get_product_id_by_sku('beispiel-flyer-din-a6');
+            $brochures = get_term_by('slug', 'broschueren', 'product_cat');
+            if (! $id || ! $brochures) { WP_CLI::error('The example assortment has no Flyer DIN A6 or no area Broschüren.'); }
+            wp_set_object_terms($id, [$brochures->term_id], 'product_cat', true);
+            echo $id;
+        `));
+
+        try {
+            for (const slug of ['broschueren', 'flyer']) {
+                await page.goto(`/${slug}/`);
+
+                const tint = await page.locator('main section .rounded-tile').first().evaluate((stage) => getComputedStyle(stage).backgroundColor);
+                const card = cards(page).filter({ hasText: 'Flyer DIN A6' }).first();
+
+                await expect(card, slug).toBeVisible();
+                expect(await card.evaluate((item) => getComputedStyle(item.firstElementChild).backgroundColor), slug).toBe(tint);
+            }
+        } finally {
+            cli('eval', `wp_remove_object_terms(${id}, ['broschueren'], 'product_cat');`);
         }
     });
 });
