@@ -552,6 +552,10 @@ das für die Startseite fest).
     Produktarten ragen; die drei Schritte stehen auf Butter, Pfirsich und Minze, der Abschluss auf
     Pfirsich. Die Fotos der Bereiche werden auf ihre Kachel multipliziert (`mix-blend-multiply`):
     Ihr kühles Studiograu nimmt so die Wärme der Seite an.
+  - Die Bereiche stellen Pfad, Titel und Satz auf eine Bühne in ihrer Fläche; auf Butter (Sticker,
+    Plakate) ist „Motiv wählen“ dunkel (`strong`), weil Gelb auf Gelb nicht trägt. Filter, Zählzeile
+    und Karten folgen auf dem Papier darunter, und am Ende steht der verwandte Bereich auf seiner
+    eigenen Fläche („Passend dazu: Flyer“). In den Karten hat der Preis eine eigene Zeile, in Tinte.
 - Einzelne Seiten folgen außerdem Mustern aus Mobbins Sammlung von Shop-Oberflächen (gesichtet am
   30.11.2026): ein leerer Warenkorb als Aussage mit Wegen weiter; die Bankverbindung als eine Liste
   aus Bezeichnung und Wert, Betrag und Verwendungszweck eingeschlossen; der Preis der Auswahl
