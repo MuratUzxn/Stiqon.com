@@ -52,15 +52,16 @@ const pages = {
     // The theme's two stylesheets grew by 0.3 kB with the pass over the buying pages: the empty cart
     // as a statement with the areas below it, the bank details as one card, the two ways into the
     // account as cards, a larger drawing in the cart's rows. 17.7 kB of stylesheets measured here,
-    // 18.1 kB in the shop's own look.
+    // 18.4 kB in the shop's own look, with the pages it reworked: the products on their areas'
+    // tints, the empty cart as a stage, the account's menu and its last order.
     '/warenkorb/': { withCart: true, document: 10.5, total: 233, elements: 330, stylesheet: 18.5, script: 96, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
     // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results:
     // 18.6 kB of stylesheets measured here – 18.9 kB after the pass over the buying pages (see the
     // cart). The note on personal data above the terms – WooCommerce's sentence, put back where
-    // Germanized takes it out – adds 0.2 kB to the document: 13.23 kB measured. 19.4 kB of
-    // stylesheets in the shop's own look.
+    // Germanized takes it out – adds 0.2 kB to the document: 13.23 kB measured. 19.7 kB of
+    // stylesheets in the shop's own look (see the cart).
     '/kasse/': { withCart: true, document: 13.5, total: 254, elements: 520, stylesheet: 19.8, script: 105, requests: 29 },
 };
 
