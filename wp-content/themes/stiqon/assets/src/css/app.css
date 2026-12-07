@@ -560,6 +560,13 @@
         opacity: 0.5;
     }
 
+    /* A product sold one at a time has no number to choose: WooCommerce prints a hidden field in
+       an empty box and hides the box with its script. Until then – and without script for good –
+       the box took a gap in the button's row, and the button began 12 px in from the column. */
+    .quantity:has(> .qty[type='hidden']) {
+        display: none;
+    }
+
     .quantity .qty {
         width: 5rem;
         height: 3rem;

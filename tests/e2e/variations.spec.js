@@ -102,6 +102,12 @@ test.describe('a product whose options do not all go together', () => {
         await expect(net(page)).toHaveText('21,76 € netto');
         await expect(shownView(page)).toHaveAttribute('data-view', 'transparent');
 
+        // The button spans its row from the first pixel: the empty box of the hidden number takes
+        // no gap, as it takes none once WooCommerce's script has hidden it.
+        const [row, button] = await Promise.all([page.locator('.variations_button').boundingBox(), page.getByRole('button', { name: 'In den Warenkorb' }).boundingBox()]);
+        expect(button.x).toBeCloseTo(row.x, 0);
+        expect(button.width).toBeCloseTo(row.width, 0);
+
         await page.getByRole('button', { name: 'In den Warenkorb' }).click();
         await expect(page.getByText('wurde Ihrem Warenkorb hinzugefügt')).toBeVisible();
         expect(await cart(page)).toEqual([{ name: 'Teststicker mit Lücken', options: 'Transparente Folie, 7,5 cm, 100 Stück', quantity: 1, price: 25.9 }]);
