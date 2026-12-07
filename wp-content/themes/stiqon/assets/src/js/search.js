@@ -75,7 +75,7 @@ const component = () => ({
     },
 
     get nothing() {
-        return this.state === 'ready' && this.typed && this.hits.length === 0;
+        return this.state === 'ready' && this.typed && this.total === 0;
     },
 
     get unavailable() {
@@ -88,7 +88,7 @@ const component = () => ({
     },
 
     get heading() {
-        return this.typed ? 'Treffer' : 'Vorschläge';
+        return this.typed && this.total > 0 ? 'Treffer' : 'Vorschläge';
     },
 
     /** The id of the row the keyboard is on, for aria-activedescendant. */
@@ -123,10 +123,10 @@ const component = () => ({
 
     search() {
         // Before anything is typed: the areas and the first products, as a way in.
-        const found = this.typed
-            ? rank(entries, this.query)
-            : entries.map((entry, position) => (entry.w > 1 ? position : -1)).filter((position) => position >= 0);
-        const shown = found.slice(0, this.typed ? HITS : SUGGESTIONS);
+        const suggestions = () => entries.map((entry, position) => (entry.w > 1 ? position : -1)).filter((position) => position >= 0);
+        const found = this.typed ? rank(entries, this.query) : suggestions();
+        // Nothing fits what was typed: below the message, the way in that the empty field offers.
+        const shown = this.typed && found.length === 0 ? suggestions().slice(0, SUGGESTIONS) : found.slice(0, this.typed ? HITS : SUGGESTIONS);
 
         this.total = found.length;
         this.cursor = -1;

@@ -45,6 +45,18 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                 </button>
             </div>
 
+            <div class="px-5 pt-6 text-center" x-show="nothing" x-bind:class="listed ? 'pb-1' : 'pb-6'">
+                <?php if (stiqon_shop_is_concealed()) : ?>
+                    <p class="font-semibold">Der Shop öffnet bald.</p>
+                    <p class="text-label mx-auto mt-1 max-w-sm text-muted">Bis dahin finden Sie hier noch keine Produkte.</p>
+                <?php else : ?>
+                    <p class="font-semibold">Dazu haben wir nichts gefunden.</p>
+                    <?php // What the results page suggests (search.php), so that both give the same advice. ?>
+                    <p class="text-label mx-auto mt-1 max-w-sm text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
+                <?php endif; ?>
+            </div>
+
+            <?php // After the message that nothing was found: there the list offers what the empty field does. ?>
             <p id="suche-titel" class="text-label px-5 pt-4 pb-1 text-muted" x-show="listed" x-text="heading"></p>
             <div id="suche-treffer" role="listbox" aria-labelledby="suche-titel" class="max-h-[min(25rem,50vh)] overflow-y-auto overscroll-contain px-2 pb-2" x-show="listed">
                 <template x-for="hit in hits" x-bind:key="hit.id">
@@ -61,17 +73,6 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                         <span class="text-label shrink-0 whitespace-nowrap text-muted" x-text="hit.p"></span>
                     </a>
                 </template>
-            </div>
-
-            <div class="px-5 py-7 text-center" x-show="nothing">
-                <?php if (stiqon_shop_is_concealed()) : ?>
-                    <p class="font-semibold">Der Shop öffnet bald.</p>
-                    <p class="text-label mx-auto mt-1 max-w-sm text-muted">Bis dahin finden Sie hier noch keine Produkte.</p>
-                <?php else : ?>
-                    <p class="font-semibold">Dazu haben wir nichts gefunden.</p>
-                    <?php // What the results page suggests (search.php), so that both give the same advice. ?>
-                    <p class="text-label mx-auto mt-1 max-w-sm text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
-                <?php endif; ?>
             </div>
 
             <p class="text-label px-5 py-5 text-muted" x-show="unavailable">

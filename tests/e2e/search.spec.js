@@ -87,17 +87,20 @@ test.describe('search over the page', () => {
         await expect(panel(page).getByRole('button', { name: 'Alle Treffer anzeigen' })).toBeVisible();
     });
 
-    test('a query that finds nothing says so and offers no results page', async ({ page }) => {
+    test('a query that finds nothing says so, offers no results page, and offers the way in instead', async ({ page }) => {
         await open(page);
         await field(page).fill('regenschirm');
 
-        await expect(rows(page)).toHaveCount(0);
         await expect(panel(page)).toContainText('Dazu haben wir nichts gefunden.');
         // What the results page suggests as well.
         await expect(panel(page)).toContainText('etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.');
         await expect(panel(page).getByRole('status')).toHaveText('Keine Treffer');
-        await expect(field(page)).toHaveAttribute('aria-expanded', 'false');
         await expect(panel(page).getByRole('button', { name: 'Alle Treffer anzeigen' })).toBeHidden();
+        // Below the message, what the empty field offers: no dead end.
+        await expect(panel(page).getByRole('listbox', { name: 'Vorschläge' })).toBeVisible();
+        await expect(rows(page)).toHaveCount(5);
+        await expect(rows(page).first()).toContainText('Sticker');
+        await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
     });
 
     test('Enter without a chosen row leads to the results page', async ({ page }) => {
