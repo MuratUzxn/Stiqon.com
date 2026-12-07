@@ -1,9 +1,10 @@
 <?php
 /**
  * The quick view of a gallery: a card opened large over the page, with arrows
- * to the cards before and after it – the way mobbin.com opens a screen. The
- * page's script fills it from the card that was clicked; without script, and
- * on small screens, a card simply leads to its product.
+ * to the cards before and after it. The drawing's field fills the sheet's left
+ * half to its edges, as the home page's stage fills its tile. The page's script
+ * fills it from the card that was clicked; without script, and on small
+ * screens, a card simply leads to its product.
  */
 
 defined('ABSPATH') || exit;
@@ -18,10 +19,15 @@ $arrow = 'text-action inline-flex size-11 shrink-0 items-center justify-center r
     x-on:close="closed" x-on:click="backdrop"
     x-on:keydown.arrow-left.prevent="previous" x-on:keydown.arrow-right.prevent="next"
 >
-    <div class="grid gap-6 p-4 sm:p-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-10 md:p-8">
-        <div class="<?php echo esc_attr('relative flex aspect-square items-center justify-center overflow-hidden rounded-card p-[9%] '.$tint); ?>" x-ref="stage"></div>
+    <div class="grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <?php
+        // The dialog's rounded corners clip the field. From 48rem the grid
+        // stretches it to the height of the text beside it, where that is
+        // taller; the drawing is square by itself and stays in the middle.
+        ?>
+        <div class="<?php echo esc_attr('relative flex aspect-square items-center justify-center overflow-hidden p-[9%] md:aspect-auto '.$tint); ?>" x-ref="stage"></div>
 
-        <div class="flex flex-col md:py-2">
+        <div class="flex flex-col p-6 md:p-8">
             <div class="flex items-start justify-between gap-4">
                 <p class="text-label pt-3 text-muted" x-text="position" role="status"></p>
                 <button type="button" x-on:click="dismiss" aria-label="Schnellansicht schließen" class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink/8 transition-colors duration-200 ease-soft hover:bg-ink/14">
