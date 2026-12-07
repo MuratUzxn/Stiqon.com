@@ -333,7 +333,8 @@
     }
 
     /* A search result's small picture: the outline of what was found – a round
-       sticker unless the entry says otherwise – as a paper shape on a grey tile. */
+       sticker unless the entry says otherwise – as a paper shape on the tint of
+       its area (search.js), grey where the entry names none. */
     .search-glyph {
         display: grid;
         flex: none;

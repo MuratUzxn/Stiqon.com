@@ -34,6 +34,10 @@ test.describe('search over the page', () => {
         await expect(rows(page).nth(0)).toContainText('5 Produkte');
         await expect(rows(page).nth(0)).toHaveAttribute('href', /\/sticker\/$/);
         await expect(rows(page).nth(1)).toHaveAttribute('href', /\/flyer\/$/);
+        // Each on its area's tint, as in the galleries; an area of several kinds shows its first one's shape.
+        await expect(rows(page).nth(0).locator('.search-glyph')).toHaveClass(/\bbg-butter\b/);
+        await expect(rows(page).nth(1).locator('.search-glyph')).toHaveClass(/\bbg-peach\b/);
+        await expect(rows(page).nth(1).locator('.search-glyph')).toHaveAttribute('data-glyph', 'flyer');
         await expect(rows(page).nth(2)).toContainText('Visitenkarten');
         await expect(rows(page).nth(2)).toHaveAttribute('href', /\/visitenkarten\/$/);
         await expect(rows(page).nth(4)).toHaveAttribute('href', /\/briefpapier\/$/);
@@ -290,10 +294,10 @@ test.describe('search, what it costs', () => {
         // Twelve areas, the 43 products of the example assortment, and a variant for each value of
         // the option a product's drawing shows (a sticker's material, a flyer's paper, a shirt's colour): 96.
         expect(entries).toHaveLength(12 + 43 + 96);
-        expect([...new Set(entries.flatMap((entry) => Object.keys(entry)))].sort()).toEqual(['g', 'k', 'm', 'n', 'p', 's', 't', 'u', 'w']);
-        expect(entries[0]).toEqual({ n: 'Sticker', s: '5 Produkte', u: expect.stringMatching(/\/sticker\/$/), g: 'sticker', t: 'sticker', k: expect.stringContaining('aufkleber'), w: 3 });
+        expect([...new Set(entries.flatMap((entry) => Object.keys(entry)))].sort()).toEqual(['c', 'g', 'k', 'm', 'n', 'p', 's', 't', 'u', 'w']);
+        expect(entries[0]).toEqual({ n: 'Sticker', s: '5 Produkte', u: expect.stringMatching(/\/sticker\/$/), g: 'sticker', c: 'butter', t: 'sticker', k: expect.stringContaining('aufkleber'), w: 3 });
         // It grows with the assortment, but compresses well: names, keywords and addresses repeat.
-        // About 54 kB as sent by the test server, the names of every option a product is sold in
+        // About 56 kB as sent by the test server, the names of every option a product is sold in
         // among them; about 6 kB as a server that compresses sends it.
         const body = await response.body();
 

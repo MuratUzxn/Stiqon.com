@@ -86,3 +86,6 @@ add_action('template_redirect', static function (): void {
 add_filter('stiqon_shop_area_url', static function (mixed $url, WP_Term $term): string {
     return isset(stiqon_required_pages()[$term->slug]) ? stiqon_page_url($term->slug) : '';
 }, 10, 2);
+
+// Search lays each area and its products on the area's tint, as the galleries do.
+add_filter('stiqon_shop_area_tone', static fn (mixed $tone, WP_Term $term): string => stiqon_area_tint($term->slug), 10, 2);

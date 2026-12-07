@@ -13,6 +13,12 @@ import { rank } from './search-match.js';
 const HITS = 8;
 const SUGGESTIONS = 5;
 
+/**
+ * The tint a row's picture lies on, by the area's tint in the list ("c"). Written
+ * out in full so the stylesheet's scan finds them, as in stiqon_tint_class().
+ */
+const TINTS = { butter: 'bg-butter', peach: 'bg-peach', sky: 'bg-sky', mint: 'bg-mint', lilac: 'bg-lilac', rose: 'bg-rose', mist: 'bg-mist' };
+
 /** What there is to find. Kept out of the component: a list this size need not be watched for changes. */
 let entries = [];
 
@@ -88,6 +94,11 @@ const component = () => ({
     /** The id of the row the keyboard is on, for aria-activedescendant. */
     get active() {
         return this.hits[this.cursor]?.id ?? null;
+    },
+
+    /** The class that lays a row's picture on its area's tint; none keeps the grey. */
+    tint(hit) {
+        return TINTS[hit.c] ?? '';
     },
 
     show() {

@@ -53,7 +53,7 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                         x-bind:data-index="hit.index" x-on:mousemove="point"
                         class="flex items-center gap-3 rounded-control px-3 py-2 outline-none aria-selected:bg-mist"
                     >
-                        <span class="search-glyph" x-bind:data-glyph="hit.g" aria-hidden="true"></span>
+                        <span class="search-glyph" x-bind:data-glyph="hit.g" x-bind:class="tint(hit)" aria-hidden="true"></span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate font-semibold" x-text="hit.n"></span>
                             <span class="text-label block truncate text-muted" x-text="hit.s"></span>
