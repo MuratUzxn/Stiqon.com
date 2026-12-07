@@ -32,7 +32,7 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                     <?php echo stiqon_icon('search', 'size-6'); ?>
                 </label>
                 <input
-                    id="suche-feld" type="search" name="s" maxlength="<?php echo esc_attr((string) STIQON_SEARCH_MAX_LENGTH); ?>" placeholder="Visitenkarten, Plakate, Material …"
+                    id="suche-feld" type="search" name="s" maxlength="<?php echo esc_attr((string) STIQON_SEARCH_MAX_LENGTH); ?>" placeholder="Visitenkarten, DIN A5 …"
                     autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
                     role="combobox" aria-autocomplete="list" aria-controls="suche-treffer" aria-expanded="false"
                     class="h-12 min-w-0 flex-1 bg-transparent text-xl font-medium outline-none placeholder:font-normal placeholder:text-muted"
