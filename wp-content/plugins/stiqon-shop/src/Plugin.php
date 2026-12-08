@@ -15,6 +15,10 @@ final class Plugin
     {
         self::$file = $file;
 
+        // Before Two Factor, Germanized and WooCommerce are loaded: the settings
+        // they and Mollie would otherwise read one query at a time.
+        Performance\Options::prime();
+
         register_activation_hook($file, [Setup\Defaults::class, 'apply']);
         register_deactivation_hook($file, [Content\References::class, 'forgetAddresses']);
 

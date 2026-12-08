@@ -31,5 +31,38 @@ if (! function_exists('wp_get_environment_type')) {
     }
 }
 
+/*
+ * What Performance\Options asks WordPress before it reads settings ahead: an
+ * ordinary single site unless a test sets one of the globals. The names it
+ * hands on are kept in $GLOBALS['stiqon_test_primed'], one list per call.
+ */
+if (! function_exists('wp_installing')) {
+    function wp_installing(): bool
+    {
+        return $GLOBALS['stiqon_test_installing'] ?? false;
+    }
+}
+
+if (! function_exists('is_multisite')) {
+    function is_multisite(): bool
+    {
+        return $GLOBALS['stiqon_test_multisite'] ?? false;
+    }
+}
+
+if (! function_exists('wp_using_ext_object_cache')) {
+    function wp_using_ext_object_cache(): bool
+    {
+        return $GLOBALS['stiqon_test_object_cache'] ?? false;
+    }
+}
+
+if (! function_exists('wp_prime_option_caches')) {
+    function wp_prime_option_caches(array $options): void
+    {
+        $GLOBALS['stiqon_test_primed'][] = $options;
+    }
+}
+
 require dirname(__DIR__, 2).'/wp-content/plugins/stiqon-shop/src/autoload.php';
 require dirname(__DIR__, 2).'/wp-content/plugins/stiqon-shop/src/helpers.php';
