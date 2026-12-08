@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, accountTitle } from './fixtures.js';
 
 test.describe('smoke', () => {
     test('the front page renders in the theme, in German', async ({ page }) => {
@@ -39,7 +39,7 @@ test.describe('smoke', () => {
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
     });
 
-    for (const [path, title] of [['/warenkorb/', 'Warenkorb'], ['/kasse/', 'Warenkorb'], ['/mein-konto/', 'Ihr Konto']]) {
+    for (const [path, title] of [['/warenkorb/', 'Warenkorb'], ['/kasse/', 'Warenkorb'], ['/mein-konto/', accountTitle]]) {
         // WooCommerce draws these pages inside the theme. Its scripts stay – they
         // make cart and checkout work, and the theme's own pages leaving them out
         // must never reach here. Its stylesheets go: the theme gives the markup
