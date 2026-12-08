@@ -46,6 +46,11 @@ function stiqon_declare_lean_page(): void
     // WordPress, so they are unhooked before either happens.
     remove_action('wp_enqueue_scripts', 'wp_enqueue_global_styles');
     remove_action('wp_footer', 'wp_enqueue_global_styles', 1);
+
+    // The fonts WordPress prints belong to the global styles, which these pages
+    // leave out, and nothing else on them uses them: the theme brings its own.
+    // Working them out still took some six milliseconds.
+    remove_action('wp_head', 'wp_print_font_faces', 50);
 }
 
 function stiqon_is_lean_page(): bool
@@ -66,6 +71,7 @@ function stiqon_declare_shop_page(): void
 
     remove_action('wp_enqueue_scripts', 'wp_enqueue_global_styles');
     remove_action('wp_footer', 'wp_enqueue_global_styles', 1);
+    remove_action('wp_head', 'wp_print_font_faces', 50);
 }
 
 function stiqon_is_shop_page(): bool

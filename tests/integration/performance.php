@@ -320,6 +320,29 @@ if (class_exists($germanized[0])) {
     }
 }
 
+// --- Fonts ------------------------------------------------------------------------------
+
+$fonts = static fn (): int|false => has_action('wp_head', 'wp_print_font_faces');
+
+try {
+    $expect($fonts() === 50, 'WordPress no longer prints its fonts at wp_head 50: check the theme\'s inc/cleanup.php against it.');
+
+    foreach (['stiqon_declare_lean_page', 'stiqon_declare_shop_page'] as $declare) {
+        $declare();
+        $expect($fonts() === false, "After {$declare}() WordPress still works out which fonts to print.");
+        add_action('wp_head', 'wp_print_font_faces', 50);
+    }
+
+    // A page from the editor may use fonts set up in the administration.
+    stiqon_declare_written_page();
+    $expect($fonts() === 50, 'After stiqon_declare_written_page() WordPress no longer prints the fonts set up for the editor.');
+} finally {
+    unset($GLOBALS['stiqon_lean_page'], $GLOBALS['stiqon_shop_page'], $GLOBALS['stiqon_written_page']);
+    add_action('wp_head', 'wp_print_font_faces', 50);
+    add_action('wp_enqueue_scripts', 'wp_enqueue_global_styles');
+    add_action('wp_footer', 'wp_enqueue_global_styles', 1);
+}
+
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
     WP_CLI::halt(1);
