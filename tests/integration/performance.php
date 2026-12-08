@@ -837,6 +837,51 @@ $alone($hits);
 $again = Index::find('sticker', 48);
 $expect($plain($again['cards']) === $plain($found['cards']) && $again['areas'] === $found['areas'] && $again['total'] === $found['total'], 'Read together, the products found for "sticker" are shown differently.');
 
+// The administration's list of products: its main query, then a product a row.
+$screen = $GLOBALS['current_screen'] ?? null;
+$main = $GLOBALS['wp_the_query'] ?? null;
+$list = new WP_Query();
+$shown = [];
+$GLOBALS['current_screen'] = new class () {
+    public function in_admin(?string $admin = null): bool
+    {
+        return true;
+    }
+};
+$GLOBALS['wp_the_query'] = $list;
+// WooCommerce hooks the query of its shop only outside the administration (WC_Query): the list does not go through it.
+$catalogue = has_action('pre_get_posts', [WC()->query, 'pre_get_posts']);
+
+if ($catalogue !== false) {
+    remove_action('pre_get_posts', [WC()->query, 'pre_get_posts'], $catalogue);
+}
+
+try {
+    $fresh();
+    $sent = $queries(static function () use ($list, &$shown): void {
+        foreach ($list->query(['post_type' => 'product', 'post_status' => 'any', 'posts_per_page' => 20, 'orderby' => 'ID']) as $post) {
+            $product = wc_get_product($post);
+            // WooCommerce reads a product's meta data once something asks for it, as the list's columns do.
+            $product?->get_meta_data();
+            $shown[] = $product?->get_id();
+        }
+    });
+} finally {
+    $GLOBALS['wp_the_query'] = $main;
+
+    if ($catalogue !== false) {
+        add_action('pre_get_posts', [WC()->query, 'pre_get_posts'], $catalogue);
+    }
+
+    if ($screen === null) {
+        unset($GLOBALS['current_screen']);
+    } else {
+        $GLOBALS['current_screen'] = $screen;
+    }
+}
+
+$expect(count($shown) > 1 && array_intersect($readAlone($sent), $shown) === [], 'The administration\'s list of products reads its products one by one: '.implode(', ', array_unique(array_intersect($readAlone($sent), $shown))));
+
 // --- The area a product belongs to ----------------------------------------------------
 
 /** The area as it was found before: each area's category looked up by its slug. */

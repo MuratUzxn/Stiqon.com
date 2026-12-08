@@ -5,6 +5,8 @@ namespace Stiqon\Shop\Performance;
 use WC_Data;
 use WC_Product;
 use WC_Product_Variable;
+use WP_Post;
+use WP_Query;
 
 /**
  * Products read together. WooCommerce reads what belongs to a product – its
@@ -37,6 +39,21 @@ final class Products
     {
         // Before WooCommerce writes the product's variations into the page (at 30).
         add_action('woocommerce_variable_add_to_cart', [self::class, 'variations'], 0);
+        add_filter('the_posts', [self::class, 'listed'], 10, 2);
+    }
+
+    /**
+     * The products a page of the administration's list shows, read together
+     * before it shows them a row at a time. Takes whatever the filter is handed:
+     * a plugin may apply it in its own way.
+     */
+    public static function listed(mixed $posts, mixed $query = null): mixed
+    {
+        if (is_array($posts) && $posts !== [] && $query instanceof WP_Query && is_admin() && $query->is_main_query() && $query->get('post_type') === 'product') {
+            self::prime(array_map(static fn (mixed $post): int => $post instanceof WP_Post ? $post->ID : (int) $post, $posts));
+        }
+
+        return $posts;
     }
 
     /**
