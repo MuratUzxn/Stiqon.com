@@ -116,6 +116,77 @@ tests/integration/run.sh
   November 2026 auch mit JIT durch. Für den Betrieb heißt das: den JIT ausgeschaltet lassen
   (PHPs Voreinstellung und die der meisten Hoster) – und PHP 8.3 nehmen, wo es zur Wahl steht.
 
+## Ladezeit
+
+Eine Seite liest Einstellungen, Seiten und Produkte samt Metadaten gesammelt, statt einmal je
+Eintrag. Ohne Objekt-Cache kostet jede Abfrage einen Weg zur Datenbank und zurück; steht die
+Datenbank beim Hoster auf einem anderen Rechner, führt er über das Netz, geschätzt bis zu einer
+Millisekunde – hundert Abfragen zu viel kosten dann bis zu eine Zehntelsekunde.
+
+| Seite (ohne Objekt-Cache) | Abfragen vorher | nachher |
+| --- | ---: | ---: |
+| Startseite | 192 | 26 |
+| Bereich (`/sticker/`) | 187 | 56 |
+| Produkt (`/produkt/runde-sticker/`) | 235 | 78 |
+| Suche (`/?s=sticker`) | 194 | 46 |
+| Warenkorb, leer | 141 | 18 |
+| Warenkorb mit Artikel | 181 | 53 |
+| Kasse mit Artikel | 184 | 49 |
+| Warenkorb über WooCommerces Store-API, leer | 99 | 9 |
+| Warenkorb über WooCommerces Store-API, mit Artikel | 126 | 31 |
+| Impressum | 137 | 17 |
+| Unbekannte Adresse | 137 | 16 |
+| Verwaltung: Übersicht | 244 | 78 |
+| Verwaltung: Produkte | 275 | 92 |
+| Verwaltung: ein Produkt bearbeiten | 271 | 104 |
+| Verwaltung: Bestellungen | 261 | 97 |
+| Verwaltung: WooCommerce-Einstellungen | 233 | 69 |
+| Verwaltung: Go-Live-Prüfung | 200 | 45 |
+| Verwaltung: Plugins | 228 | 63 |
+
+Gemessen im Dezember 2026 mit WordPress 7.1, WooCommerce 11.3, Germanized 4.1 und Mollie 8.2: die
+Seiten des Shops als Besucher ohne Konto, die der Verwaltung als Administrator. Lokal, mit der
+Datenbank auf derselben Maschine und PHP 8.3 mit OPcache, wurden die Seiten des Shops dabei 19 bis 43
+Prozent schneller, die der Verwaltung 18 bis 23 Prozent (Median aus 30 Aufrufen je Seite). Steht
+die Datenbank beim Hoster auf einem anderen Rechner, spart dort jede Abfrage, die wegfällt, mehr.
+
+- **Einstellungen** (`Performance\Options` im Plugin): Gut hundert Einstellungen von WordPress,
+  WooCommerce, Germanized und Mollie, die WordPress nicht mit seinen eigenen lädt, liest das
+  Plugin beim Laden mit einer Abfrage – die meisten gibt es gar nicht, und jede Seite fragte
+  einzeln nach. In der Verwaltung kommen gut fünfzig dazu, die nur sie liest. Liest ein Update
+  oder ein neues Plugin weitere Einstellungen einzeln, gehören ihre Namen in die Listen der
+  Klasse; bis dahin werden sie wie bisher gelesen.
+- **Seiten:** Die Seiten von Shop und Rechtstexten (`Performance\Pages`) und die der Bereiche
+  (`stiqon_page()` im Theme) werden zusammen gelesen. `stiqon_page()` findet dieselbe Seite wie
+  `get_page_by_path()`.
+- **Produkte** (`Performance\Products`): Bereiche, Suche, die weiteren Produkte unter einem
+  Produkt und die Produktliste der Verwaltung lesen ihre Produkte samt Metadaten zusammen,
+  ebenso die Varianten einer Produktseite, solange WooCommerce sie in die Seite schreibt (bis 30
+  Varianten). Die Kacheln der Startseite zählen die Produkte aller Bereiche auf einmal, ohne sie
+  zu laden (`Catalog\Gallery::count()`).
+- **Widerrufsbutton** (`Performance\WithdrawalScript`): Germanized richtete für die Daten seines
+  Skripts auf jeder Seite alle E-Mails von WooCommerce ein; jetzt nur noch dort, wo das Formular
+  steht.
+- **Schriften:** Wo das Theme seine Stile selbst mitbringt, rechnet WordPress nicht mehr aus,
+  welche Schriften aus dem Editor es einbinden müsste.
+- **Mollie** (`Performance\MollieCampaign`): Mollie 8.2 prüft jeden übersetzten Text auf eine
+  Werbeaktion, die am 10. Dezember 2025 endete – zweitausend Texte auf einer Seite, elftausend in
+  einer Anfrage an die Store-API. Das Plugin nimmt diesen Filter wieder heraus: Der Warenkorb
+  antwortet rund 10 ms schneller, die Store-API rund 14 ms.
+
+Manches davon stützt sich auf Stellen in WooCommerce, Germanized und Mollie, die keine
+zugesagte Schnittstelle sind: wo WooCommerce seine Kopie der Metadaten ablegt
+(`WC_Data::generate_meta_cache_key()`), die Namen seiner Zwischenspeicher für Produkte mit
+Varianten, wann es Varianten in die Seite schreibt (`woocommerce_ajax_variation_threshold`), wo
+Germanized die Daten seines Widerrufsbuttons übergibt, und der Code von Mollies Filter.
+`tests/integration/performance.php` hält jeden dieser Wege gegen den, den er ersetzt – gleiche
+Seiten, gleiche Zahlen, gleiche Ausgabe – und zählt die Abfragen; wer die Versionen in
+`tools/dev/versions.env` anhebt, sieht dort, ob das noch gilt.
+
+Ein Objekt-Cache des Hosters (Redis, Memcached) ist nicht nötig; mit ihm liest WordPress noch
+weniger aus der Datenbank. Zwischenspeicher mit Ablaufzeit (Transients) liegen dann dort, das
+Plugin liest sie nicht mit vor.
+
 ## Installationspakete
 
 ```bash
@@ -226,7 +297,12 @@ Bereichsseite liegen alle Karten auf der Fläche dieser Seite.
 
 Beim ersten Aktivieren setzt das Plugin Datenschutz-Voreinstellungen (`src/Setup/Defaults.php`):
 keine Profilbilder von Gravatar, neue Inhalte ohne Kommentare, keine Herkunftsmessung von
-Bestellungen per Cookie, keine Nutzungsdaten an WooCommerce. Jede davon wird genau einmal gesetzt;
+Bestellungen per Cookie, keine Nutzungsdaten an WooCommerce, keine Vorschläge für Erweiterungen in
+der Verwaltung. Solange diese aus sind, unterdrückt das Plugin auch die Werbung von WooCommerces
+Marktplatz (Filter `woocommerce_marketplace_suppress_promotions`), die WooCommerce sonst zweimal am
+Tag mit Adresse und Land des Shops bei woocommerce.com abholt – ohne das Plugin auch dann, wenn die
+Vorschläge aus sind. Jede
+Voreinstellung wird genau einmal gesetzt;
 was die Inhaberin oder der Inhaber später ändert, bleibt auch nach erneutem Aktivieren bestehen –
 und nachdem das Plugin gelöscht und wieder hinzugefügt wurde.
 
