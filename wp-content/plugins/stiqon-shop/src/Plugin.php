@@ -32,6 +32,7 @@ final class Plugin
         Security\Hardening::register();
         Security\TwoFactorRequired::register();
         Performance\Pages::register();
+        Performance\WithdrawalScript::register();
         Legal\PrivacyNotes::register();
         Launch\Page::register();
         Content\References::register();

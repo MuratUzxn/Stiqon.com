@@ -11,6 +11,7 @@
 
 use Stiqon\Shop\Performance\Options;
 use Stiqon\Shop\Performance\Pages;
+use Stiqon\Shop\Performance\WithdrawalScript;
 
 $problems = [];
 
@@ -275,6 +276,49 @@ try {
 
 $same('Back as set up');
 $expect(stiqon_page_url('flyer') === get_permalink($flyer->ID), 'With its page back, the link to the area "flyer" is not the page\'s address.');
+
+// --- The withdrawal button's script ------------------------------------------------------
+
+$germanized = ['Vendidero\\OrderWithdrawalButton\\Package', 'localize_printed_scripts'];
+
+if (class_exists($germanized[0])) {
+    foreach (['wp_print_scripts', 'wp_print_footer_scripts'] as $hook) {
+        $expect(
+            has_action($hook, $germanized) === false && has_action($hook, [WithdrawalScript::class, 'localize']) === 5,
+            "Germanized hands the withdrawal button's script its data another way at {$hook}: check Performance\\WithdrawalScript against it.",
+        );
+    }
+
+    $mailer = new ReflectionProperty(WC_Emails::class, 'instance');
+    $kept = $mailer->getValue();
+
+    try {
+        // A page without the withdrawal form: WooCommerce's mailer is not set up for it.
+        $mailer->setValue(null, null);
+        $set = did_action('woocommerce_email');
+
+        ob_start();
+        do_action('wp_print_scripts');
+        ob_end_clean();
+
+        $expect(did_action('woocommerce_email') === $set && $mailer->getValue() === null, 'A page without the withdrawal form still sets up every e-mail of the shop while its scripts are printed.');
+
+        // The withdrawal form: its script is handed the link to support, as before.
+        call_user_func([$germanized[0], 'register_scripts']);
+        wp_enqueue_script('eu-owb-woocommerce');
+
+        ob_start();
+        do_action('wp_print_scripts');
+        ob_end_clean();
+
+        $data = (string) wp_scripts()->get_data('eu-owb-woocommerce', 'data');
+
+        $expect(str_contains($data, 'eu_owb_woocommerce_order_withdrawal_params') && str_contains($data, 'mailto:'), 'The withdrawal form\'s script is no longer handed its data and the link to support.');
+    } finally {
+        wp_dequeue_script('eu-owb-woocommerce');
+        $mailer->setValue(null, $kept);
+    }
+}
 
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
