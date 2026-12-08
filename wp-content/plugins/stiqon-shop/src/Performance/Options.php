@@ -74,6 +74,13 @@ final class Options
         'woocommerce_gateway_order',
         'woocommerce_analytics_scheduled_import',
         'woocommerce_analytics_immediate_import',
+        // The ways to pay WooCommerce brings: it reads their settings together, with
+        // a query of their own for those that were never stored.
+        'woocommerce_bacs_settings',
+        'woocommerce_bacs_accounts',
+        'woocommerce_cheque_settings',
+        'woocommerce_cod_settings',
+        'woocommerce_paypal_settings',
 
         // Germanized and its button for withdrawing from a contract. Not its legal
         // checkboxes (woocommerce_gzd_legal_checkboxes_settings): Germanized takes them
@@ -156,8 +163,9 @@ final class Options
     ];
 
     /**
-     * Transients read on every request. get_transient() reads a transient's
-     * value and its expiry together; both are asked for here.
+     * Transients read on every request, the last on every page that lists
+     * products. get_transient() reads a transient's value and its expiry
+     * together; both are asked for here.
      */
     public const TRANSIENTS = [
         'woocommerce_gzd_hook_priorities',
@@ -165,6 +173,7 @@ final class Options
         'jetpack_connection_active_plugins_refresh',
         'wc_installing',
         'wc_block_product_filter_attribute_default_attribute',
+        'wc_term_counts',
     ];
 
     public const SITE_TRANSIENTS = [
