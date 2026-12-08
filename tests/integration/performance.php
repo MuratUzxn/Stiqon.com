@@ -11,6 +11,7 @@
 
 use Stiqon\Shop\Catalog\Gallery;
 use Stiqon\Shop\Catalog\ProductView;
+use Stiqon\Shop\Performance\MollieCampaign;
 use Stiqon\Shop\Performance\Options;
 use Stiqon\Shop\Performance\Pages;
 use Stiqon\Shop\Performance\Products;
@@ -354,6 +355,52 @@ if (class_exists($germanized[0])) {
     } finally {
         wp_dequeue_script('eu-owb-woocommerce');
         $mailer->setValue(null, $kept);
+    }
+}
+
+// --- Mollie's ended campaign ------------------------------------------------------------
+
+/** The closures Mollie's settings module hooks to one hook. */
+$fromSettings = static function (string $name): array {
+    $hook = $GLOBALS['wp_filter'][$name] ?? null;
+    $found = [];
+
+    foreach ($hook instanceof WP_Hook ? $hook->callbacks : [] as $callbacks) {
+        foreach ($callbacks as $callback) {
+            if ($callback['function'] instanceof Closure && str_ends_with(wp_normalize_path((string) (new ReflectionFunction($callback['function']))->getFileName()), '/mollie-payments-for-woocommerce/src/Settings/SettingsModule.php')) {
+                $found[] = $callback['function'];
+            }
+        }
+    }
+
+    return $found;
+};
+
+/** Mollie's filters on every translated text. */
+$campaigns = static fn (): array => $fromSettings('gettext');
+
+if (class_exists('Mollie\\WooCommerce\\Settings\\SettingsModule')) {
+    $text = "Don’t have a Mollie account yet? <a href='%s' target='_blank'>Get started with Mollie today.</a>";
+
+    $expect($campaigns() === [], 'Mollie still looks at every translated text for its campaign: read its settings module, then check Performance\\MollieCampaign against it.');
+    $expect(MollieCampaign::campaign(static fn (): string => '') === false, 'Performance\\MollieCampaign takes a closure for Mollie\'s campaign that is not.');
+    // Told apart by its code, not only by its file: the module's other closures (one on init) are not the campaign.
+    $neighbours = $fromSettings('init');
+    $expect($neighbours !== [] && array_filter($neighbours, [MollieCampaign::class, 'campaign']) === [], 'Performance\\MollieCampaign takes another closure of Mollie\'s settings module for its campaign.');
+    // The texts read as Mollie translates them, its own included.
+    $expect(__($text, 'mollie-payments-for-woocommerce') === get_translations_for_domain('mollie-payments-for-woocommerce')->translate($text), 'Mollie\'s text about its sign-up reads differently.');
+
+    // Only that filter goes: one from anywhere else stays, as do all the others.
+    $other = static fn (string $translated): string => $translated;
+    $filters = static fn (): int => array_sum(array_map('count', $GLOBALS['wp_filter']['gettext']->callbacks)) - count($campaigns());
+    add_filter('gettext', $other);
+
+    try {
+        $count = $filters();
+        MollieCampaign::remove();
+        $expect(has_filter('gettext', $other) === 10 && $filters() === $count, 'Performance\\MollieCampaign takes out more than Mollie\'s campaign.');
+    } finally {
+        remove_filter('gettext', $other);
     }
 }
 

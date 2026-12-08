@@ -34,6 +34,7 @@ final class Plugin
         Performance\Pages::register();
         Performance\Products::register();
         Performance\WithdrawalScript::register();
+        Performance\MollieCampaign::register();
         Legal\PrivacyNotes::register();
         Launch\Page::register();
         Content\References::register();
