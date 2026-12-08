@@ -24,6 +24,15 @@ export function siteSettings() {
 }
 
 /**
+ * The account page's heading: its title, which WooCommerce gives the page when it
+ * creates it, in the site's language. The formal German language pack revised on
+ * 8 December 2026 calls it „Mein Konto“, the one before „Ihr Konto“. Language packs
+ * change without a new version number, so both occur: a site keeps the name it was
+ * set up with, and a local download stays as it was first fetched.
+ */
+export const accountTitle = /^(?:Ihr|Mein) Konto$/;
+
+/**
  * The e-mails the test site would have sent, oldest first. A local site sends
  * none: each is written to a file instead (tools/dev/mu-plugins/stiqon-dev-mail.php).
  *

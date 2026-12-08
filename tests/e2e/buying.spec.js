@@ -1,4 +1,4 @@
-import { test, expect, accessibilityViolations, cli, logInAsAdministrator, mails } from './fixtures.js';
+import { test, expect, accessibilityViolations, accountTitle, cli, logInAsAdministrator, mails } from './fixtures.js';
 
 /**
  * Buying: cart, checkout, the confirmation with the bank details, the account
@@ -633,7 +633,7 @@ test.describe('the account', () => {
     test('whoever is not logged in can log in or open an account', async ({ page }, testInfo) => {
         await page.goto('/mein-konto/');
 
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ihr Konto');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(accountTitle);
         await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Neues Kundenkonto anlegen' })).toBeVisible();
 
