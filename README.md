@@ -187,10 +187,13 @@ Auf den Seiten der Designs und auf Seiten ohne Register steht die erste Zeile al
 Bereichsseiten selbst führen mit dem Pfad zurück zur Startseite und mit „<verwandter Bereich>
 ansehen“ weiter, solange dessen Seite veröffentlicht ist. Unter 768 px passen die Register nicht
 mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine eigene Zeile unter
-der Leiste und stehen zusätzlich oben im Menü – darunter die Bereiche in zwei Spalten als Inhalt
-von „Produkte“, danach die Referenzen und das Kundenkonto. Der Fuß nennt auf jeder Seite unter
-„Übersicht“ die Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs,
-und der Kopf nennt nur „Produkte“.
+der Leiste, und nur dort: Das Menü öffnet sich unter dieser Zeile, die sichtbar bleibt, und
+wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten – ohne Überschrift, denn
+„Produkte“ steht direkt darüber, und die Bereiche sind nach ihrer Ware benannt –, danach folgen
+die Referenzen und das Kundenkonto. Markiert ist im Menü nur der Bereich der Seite, grau
+hinterlegt, oder die Referenzen. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
+Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf
+nennt nur „Produkte“.
 
 Fehlt eine der Bereichsseiten oder fehlen dem Theme seine gebauten Dateien, weist die
 Verwaltung darauf hin (`inc/checks.php`).
