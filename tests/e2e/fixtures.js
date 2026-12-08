@@ -63,6 +63,17 @@ export function cli(...args) {
     return execFileSync('bash', [wp, ...args], { env: { ...process.env, STIQON_SITE: 'e2e' }, encoding: 'utf8', timeout: 180_000, killSignal: 'SIGKILL' }).trim();
 }
 
+/**
+ * The title of one of WooCommerce's pages ("cart", "checkout", "myaccount"), as
+ * the site has it. WooCommerce names these pages when the shop is set up, in the
+ * words of that day's language pack – its translators revise them without a new
+ * version ("My account" turned from "Ihr Konto" into "Mein Konto" on 8 December
+ * 2026) – and the owner may rename them.
+ */
+export function shopPageTitle(page) {
+    return cli('post', 'get', cli('option', 'get', `woocommerce_${page}_page_id`), '--field=post_title');
+}
+
 /** What is in the visitor's cart, as WooCommerce's own interface reports it. */
 export async function cart(page) {
     const response = await page.request.get('/wp-json/wc/store/v1/cart');
