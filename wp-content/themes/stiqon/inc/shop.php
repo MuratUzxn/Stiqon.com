@@ -340,12 +340,23 @@ function stiqon_product_area(WC_Product $product): ?array
     // The product's categories and everything above them: an area page also
     // shows what is filed under a sub-category of its category.
     $categories = array_map('intval', wc_get_product_cat_ids($product->get_id()));
+    $terms = [];
+
+    // Those categories by their slugs. They came with the product, so they cost no query –
+    // looking up each area's category by its slug cost two per area, up to two dozen.
+    foreach ($categories as $id) {
+        $term = get_term($id, 'product_cat');
+
+        if ($term instanceof WP_Term) {
+            $terms[$term->slug] = $term;
+        }
+    }
 
     // Only a published page makes an area. One that is not published yet leads nowhere – the
     // navigation leaves it out (stiqon_areas()) –, so the product's path, its tint, the products
     // shown beside it and search all name the next area it is in.
     foreach (stiqon_required_pages() as $slug => $label) {
-        $category = get_term_by('slug', $slug, 'product_cat');
+        $category = $terms[$slug] ?? false;
 
         if ($category instanceof WP_Term && in_array($category->term_id, $categories, true) && stiqon_page_published($slug)) {
             return ['slug' => $slug, 'label' => $label, 'url' => stiqon_page_url($slug)];

@@ -750,6 +750,41 @@ $alone($hits);
 $again = Index::find('sticker', 48);
 $expect($plain($again['cards']) === $plain($found['cards']) && $again['areas'] === $found['areas'] && $again['total'] === $found['total'], 'Read together, the products found for "sticker" are shown differently.');
 
+// --- The area a product belongs to ----------------------------------------------------
+
+/** The area as it was found before: each area's category looked up by its slug. */
+$area = static function (WC_Product $product): ?array {
+    $categories = array_map('intval', wc_get_product_cat_ids($product->get_id()));
+
+    foreach (stiqon_required_pages() as $slug => $label) {
+        $category = get_term_by('slug', $slug, 'product_cat');
+
+        if ($category instanceof WP_Term && in_array($category->term_id, $categories, true) && stiqon_page_published($slug)) {
+            return ['slug' => $slug, 'label' => $label, 'url' => stiqon_page_url($slug)];
+        }
+    }
+
+    return null;
+};
+
+foreach (wc_get_products(['status' => 'publish', 'limit' => -1]) as $product) {
+    // What the product's page has read by the time it asks: the areas of its navigation,
+    // the product's categories and those above them.
+    stiqon_areas();
+    wc_get_product_cat_ids($product->get_id());
+
+    // What looking categories up by their slugs found out before is forgotten: a way back to it would be counted.
+    wp_cache_set_terms_last_changed();
+
+    $placed = null;
+    $sent = count($queries(static function () use ($product, &$placed): void {
+        $placed = stiqon_product_area($product);
+    }));
+
+    $expect($placed === $area($product), "The product {$product->get_slug()} is placed in another area than before.");
+    $expect($sent === 0, "Placing the product {$product->get_slug()} in its area takes {$sent} queries; what it needs came with it.");
+}
+
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
     WP_CLI::halt(1);
