@@ -9,6 +9,7 @@
  *   tools/dev/wp.sh eval-file tests/integration/performance.php
  */
 
+use Stiqon\Shop\Catalog\Gallery;
 use Stiqon\Shop\Performance\Options;
 use Stiqon\Shop\Performance\Pages;
 use Stiqon\Shop\Performance\WithdrawalScript;
@@ -342,6 +343,164 @@ try {
     add_action('wp_enqueue_scripts', 'wp_enqueue_global_styles');
     add_action('wp_footer', 'wp_enqueue_global_styles', 1);
 }
+
+// --- How many products each area lists ------------------------------------------------
+
+/** What an area's page lists, asked for the area alone – as the home page asked, for every area. */
+$listed = static fn (string $slug): int => count(wc_get_products(['category' => [$slug], 'status' => 'publish', 'visibility' => 'catalog', 'has_password' => false, 'limit' => -1, 'return' => 'ids']));
+
+$counted = static function (string $when) use ($expect, $listed): void {
+    $slugs = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false, 'fields' => 'slugs']);
+
+    foreach ([...(is_array($slugs) ? $slugs : []), 'gibt-es-nicht'] as $slug) {
+        $expect(Gallery::count($slug) === $listed($slug), "{$when}: the home page counts ".Gallery::count($slug)." products in {$slug}, its page lists {$listed($slug)}.");
+    }
+};
+
+/** As after a product was saved: what was counted is no longer valid. */
+$saved = static function (): void {
+    wp_cache_set_posts_last_changed();
+    wp_cache_set_terms_last_changed();
+};
+
+/**
+ * As on a request after that: no category of products read yet, and WooCommerce's own
+ * counts of them thrown away, as it does when a product changes (_wc_term_recount()).
+ */
+$cold = static function () use ($saved): void {
+    global $wpdb;
+
+    $saved();
+
+    foreach ($wpdb->get_col("SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'product_cat'") as $term) {
+        wp_cache_delete((int) $term, 'terms');
+    }
+
+    delete_transient('wc_term_counts');
+};
+
+// Once before counting, so that both counts find the same done: what a request sets up for its first product query.
+Gallery::count('sticker');
+
+$cold();
+$one = count($queries(static fn () => Gallery::count('sticker')));
+
+$cold();
+$all = count($queries(static function (): void {
+    foreach (array_keys(stiqon_required_pages()) as $slug) {
+        Gallery::count($slug);
+    }
+}));
+
+// All of them at once: the products, their categories, and the categories above them.
+$expect($all === $one, "Counting the products of all areas takes {$all} queries, of one area {$one}: the areas are counted one by one.");
+// The products and their categories, the categories' own rows, and what a product query looks up first (2 here).
+$expect($all <= 6, "Counting the products of all areas takes {$all} queries instead of a handful.");
+$counted('As set up');
+
+$sticker = get_term_by('slug', 'sticker', 'product_cat');
+$round = wc_get_product(get_page_by_path('runde-sticker', OBJECT, 'product'));
+$hiding = get_option('woocommerce_hide_out_of_stock_items');
+$below = null;
+
+if ($sticker instanceof WP_Term && $round instanceof WC_Product) {
+    $id = $round->get_id();
+    $filed = wp_get_object_terms($id, 'product_cat', ['fields' => 'ids']);
+
+    try {
+        // Filed under a new category below "Sticker" alone: counted there and under "Sticker".
+        $below = wp_insert_term('Prüfung Unterkategorie', 'product_cat', ['parent' => $sticker->term_id, 'slug' => 'pruefung-unterkategorie']);
+        wp_set_object_terms($id, [(int) $below['term_id']], 'product_cat');
+        $counted('Filed under a category below its area');
+
+        wp_set_object_terms($id, array_map('intval', (array) $filed), 'product_cat');
+
+        // Shown in search only, behind a password, a draft: in no area.
+        $round->set_catalog_visibility('search');
+        $round->save();
+        $counted('Shown in search only');
+        $round->set_catalog_visibility('visible');
+        $round->save();
+
+        wp_update_post(['ID' => $id, 'post_password' => 'geheim']);
+        $counted('Behind a password');
+        wp_update_post(['ID' => $id, 'post_password' => '']);
+
+        wp_update_post(['ID' => $id, 'post_status' => 'draft']);
+        $counted('As a draft');
+        wp_update_post(['ID' => $id, 'post_status' => 'publish']);
+
+        // Sold out, where the shop hides that in WooCommerce's own lists: an area's page lists it all the same.
+        update_option('woocommerce_hide_out_of_stock_items', 'yes');
+        wp_set_object_terms($id, 'outofstock', 'product_visibility', true);
+        $counted('Sold out, where the shop hides that');
+    } finally {
+        wp_remove_object_terms($id, 'outofstock', 'product_visibility');
+        update_option('woocommerce_hide_out_of_stock_items', $hiding);
+        wp_update_post(['ID' => $id, 'post_password' => '', 'post_status' => 'publish']);
+        wp_set_object_terms($id, array_map('intval', (array) $filed), 'product_cat');
+
+        if (is_array($below)) {
+            wp_delete_term((int) $below['term_id'], 'product_cat');
+        }
+
+        $round = wc_get_product($id);
+
+        if ($round instanceof WC_Product && $round->get_catalog_visibility() !== 'visible') {
+            $round->set_catalog_visibility('visible');
+            $round->save();
+        }
+    }
+}
+
+// Areas whose products are all filed below them: those areas are read for the count a level at a time,
+// together – one by one, each would cost a query.
+$below = [];
+$moved = [];
+
+try {
+    foreach (array_keys(stiqon_required_pages()) as $slug) {
+        $area = get_term_by('slug', $slug, 'product_cat');
+
+        if (count($below) === 2 || ! $area instanceof WP_Term || $listed($slug) === 0) {
+            continue;
+        }
+
+        $sub = wp_insert_term("Prüfung unter {$slug}", 'product_cat', ['parent' => $area->term_id, 'slug' => "pruefung-unter-{$slug}"]);
+
+        if (! is_array($sub)) {
+            continue;
+        }
+
+        $below[] = (int) $sub['term_id'];
+
+        foreach (wc_get_products(['category' => [$slug], 'status' => 'any', 'limit' => -1, 'return' => 'ids']) as $id) {
+            $categories = array_map('intval', (array) wp_get_object_terms((int) $id, 'product_cat', ['fields' => 'ids']));
+            $moved[(int) $id] ??= $categories;
+            wp_set_object_terms((int) $id, [...array_diff($categories, [$area->term_id]), (int) $sub['term_id']], 'product_cat');
+        }
+    }
+
+    $cold();
+    $deep = count($queries(static function (): void {
+        foreach (array_keys(stiqon_required_pages()) as $slug) {
+            Gallery::count($slug);
+        }
+    }));
+
+    $expect(count($below) === 2 && $deep <= $all + 1, "With the products of two areas filed below them alone, counting takes {$deep} queries instead of {$all} and one for the level above: the areas are read one by one.");
+    $counted('Filed below their areas alone');
+} finally {
+    foreach ($moved as $id => $categories) {
+        wp_set_object_terms($id, $categories, 'product_cat');
+    }
+
+    foreach ($below as $term) {
+        wp_delete_term($term, 'product_cat');
+    }
+}
+
+$counted('Back as set up');
 
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
