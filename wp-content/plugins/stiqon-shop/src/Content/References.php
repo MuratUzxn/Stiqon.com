@@ -128,7 +128,8 @@ final class References
      */
     public static function any(): bool
     {
-        // WordPress remembers the answer until a post changes, so asking on every page costs little.
+        // One short query a page: WordPress remembers the answer for the rest of the request,
+        // and with an object cache that outlives it, until a post changes.
         return get_posts([
             'post_type' => self::TYPE,
             'post_status' => 'publish',
