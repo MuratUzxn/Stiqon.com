@@ -5,7 +5,8 @@
  * "Sites" – the search, the motif button, account, cart and the menu for small
  * screens. Below it, on wide screens and on the pages of "Produkte", the row of
  * the shop's areas. On phones the registers have a row of their own below the
- * bar, and the menu lists the areas under "Produkte".
+ * bar, which stays in sight above the open menu; the menu does not repeat them
+ * and begins with the areas.
  */
 
 defined('ABSPATH') || exit;
@@ -98,27 +99,22 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
                 <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
                     <?php // Named after the control that opens it; "Hauptnavigation" is the registers' row, at every width. ?>
                     <nav aria-label="Menü" class="wrap flex flex-col gap-1 pt-1 pb-4">
-                        <?php // The registers first, large, as in the header – both in ink here, the current one marked by a dot; ?>
-                        <?php // a grey "Produkte" above its own areas would look as if it were out of use. ?>
-                        <?php // The areas follow in two columns below "Produkte", to which they belong; then what lies beside. ?>
-                        <?php foreach ($registers as $item) : ?>
-                            <a
-                                href="<?php echo esc_url($item['url']); ?>"<?php echo $item['current'] !== null ? ' aria-current="'.esc_attr($item['current']).'"' : ''; ?>
-                                class="text-heading relative flex h-13 items-center rounded-control px-4 text-[1.625rem] text-ink hover:bg-mist"
-                            ><?php if ($item['current'] !== null) : ?><span class="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-ink" aria-hidden="true"></span><?php endif; ?><?php echo esc_html($item['label']); ?></a>
-                            <?php if ($item['slug'] === 'produkte' && $areas !== []) : ?>
-                                <ul class="mb-2 grid grid-cols-2 gap-1 pl-4">
-                                    <?php foreach ($areas as $area) : ?>
-                                        <li>
-                                            <a
-                                                href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] !== null ? ' aria-current="'.esc_attr($area['current']).'"' : ''; ?>
-                                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'] !== null, 'hover:bg-mist' => $area['current'] === null])); ?>"
-                                            ><?php echo esc_html($area['label']); ?></a>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
+                        <?php // Not the registers: their row stays in sight right above the open panel, and the menu would only repeat it. ?>
+                        <?php // It begins with the areas, two to a line as in the footer, under no label of their own: "Produkte" stands ?>
+                        <?php // just above in that row, and each area is named after what it sells. Then what lies beside them, one to a line. ?>
+                        <?php // No list without a published area page: an empty one would still be announced. ?>
+                        <?php if ($areas !== []) : ?>
+                            <ul class="mb-2 grid grid-cols-2 gap-1">
+                                <?php foreach ($areas as $area) : ?>
+                                    <li>
+                                        <a
+                                            href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] !== null ? ' aria-current="'.esc_attr($area['current']).'"' : ''; ?>
+                                            class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'] !== null, 'hover:bg-mist' => $area['current'] === null])); ?>"
+                                        ><?php echo esc_html($area['label']); ?></a>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
                         <?php if ($references !== null) : ?>
                             <a
                                 href="<?php echo esc_url($references['url']); ?>"<?php echo $references['current'] ? ' aria-current="page"' : ''; ?>
@@ -136,6 +132,7 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
     </div>
 
     <?php // Below 768 px the registers do not fit beside search, cart and menu with room to tap: a row of their own, so every page names them. ?>
+    <?php // It is the only place they stand on a phone: the menu, which opens below this row, does not repeat them. ?>
     <?php // Its height is part of --phone-header on the header: the menu's panel ends at the window's edge only while the two agree. ?>
     <?php // The same navigation as the bar's, by the same name: only one of the two is shown at a width. ?>
     <nav aria-label="Hauptnavigation" class="wrap -mt-2 flex h-12 items-start md:hidden">

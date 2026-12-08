@@ -20,8 +20,8 @@ const titles = (page) => cards(page).locator('h3');
 /**
  * The registers as the header has them: [label, aria-current]. The bar's and
  * the phones' row below it – both "Hauptnavigation", only one exposed at a
- * width – and the menu's are read all, and must agree. In the menu the areas
- * follow "Produkte".
+ * width – are read both, and must agree. The phone's menu leaves them to that
+ * row: none of its links is named after a register or leads where one does.
  */
 async function registers(page) {
     const navigations = page.locator('header nav[aria-label="Hauptnavigation"]');
@@ -32,7 +32,12 @@ async function registers(page) {
     const bar = await read(navigations.nth(0).locator('a'));
 
     expect(await read(navigations.nth(1).locator('a'))).toEqual(bar);
-    expect(await read(page.locator('header nav[aria-label="Menü"] a.text-heading'))).toEqual(bar);
+
+    const targets = await navigations.nth(0).locator('a').evaluateAll((links) => links.map((link) => link.href));
+    const menu = await page.locator('header nav[aria-label="Menü"] a').evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
+
+    expect(menu.length).toBeGreaterThan(0);
+    expect(menu.filter(([label, href]) => bar.some(([register]) => register === label) || targets.includes(href))).toEqual([]);
 
     return bar;
 }
@@ -141,6 +146,14 @@ const areas = ['Sticker', 'Flyer', 'Visitenkarten', 'Karten', 'Briefpapier', 'Br
 
 const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** Whether what lies at the middle of an element is the element itself, and not something over it. */
+const uncovered = (locator) => locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+    return top === element || element.contains(top);
+});
+
 /** How many of the media chips stand on each line, from the top. */
 const chipLines = (page) => page.getByRole('group', { name: 'Werbemittel' }).getByRole('link').evaluateAll((links) => {
     const lines = new Map();
@@ -211,10 +224,10 @@ test.describe('the registers in the header', () => {
         await page.goto('/produkt/runde-sticker/');
         await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link')).toHaveText(['Start', 'Sticker']);
 
-        // In the row of areas – underlined like the area's own page – and in the menu, on grey.
-        // "true", not "page": the page is the product's, inside its area.
+        // In the row of areas – underlined like the area's own page – and in the menu, on grey, the one link
+        // the menu marks. "true", not "page": the page is the product's, inside its area.
         const row = page.locator('header nav[aria-label="Bereiche"] a[aria-current]');
-        const menu = page.locator('header details nav li a[aria-current]');
+        const menu = page.locator('header details nav a[aria-current]');
 
         await expect(row).toHaveText(['Sticker']);
         await expect(row).toHaveAttribute('aria-current', 'true');
@@ -247,10 +260,11 @@ test.describe('the registers in the header', () => {
     test('lead to the start of each register, and the areas are a click away', async ({ page, isMobile }) => {
         await page.goto('/sticker/');
 
-        // The registers: in the bar, and on a phone in the menu, which holds them on top of the areas.
-        const navigation = page.getByRole('navigation', { name: isMobile ? 'Menü' : 'Hauptnavigation' });
-        // On wide screens the areas are the second row of "Produkte"; on a phone they are in the menu, below it.
-        const areaLinks = isMobile ? navigation.getByRole('link').filter({ hasText: new RegExp(`^(${areas.join('|')})$`) }) : page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link');
+        // The registers: in the bar, and on a phone in the row of their own below it, which the menu does not repeat.
+        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+        const menu = page.getByRole('navigation', { name: 'Menü' });
+        // On wide screens the areas are the second row of "Produkte"; on a phone they are in the menu, which begins with them.
+        const areaLinks = isMobile ? menu.getByRole('link').filter({ hasText: new RegExp(`^(${areas.join('|')})$`) }) : page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link');
         const open = async () => {
             if (isMobile) {
                 await page.locator('header summary').click();
@@ -259,12 +273,12 @@ test.describe('the registers in the header', () => {
 
         await open();
 
+        // The registers' navigation names them and nothing else.
+        await expect(navigation.getByRole('link')).toHaveText(['Design', 'Produkte']);
+
         if (isMobile) {
-            // In the menu the registers come first, then the areas, then the account.
-            await expect(navigation.getByRole('link')).toHaveText(['Design', 'Produkte', ...areas, 'Kundenkonto']);
-        } else {
-            // The bar names the registers and nothing else.
-            await expect(navigation.getByRole('link')).toHaveText(['Design', 'Produkte']);
+            // In the menu the areas come first, then the account.
+            await expect(menu.getByRole('link')).toHaveText([...areas, 'Kundenkonto']);
         }
 
         await expect(areaLinks).toHaveText(areas);
@@ -276,11 +290,12 @@ test.describe('the registers in the header', () => {
         await expect(areaLinks.filter({ hasText: 'Plakate' })).toHaveAttribute('aria-current', 'page');
         await expect(areaLinks.filter({ hasText: 'Sticker' })).not.toHaveAttribute('aria-current');
 
+        // On a phone the menu is open here: the row above it still leads to the registers.
         await navigation.getByRole('link', { name: 'Design' }).click();
         await expect(page).toHaveURL(/\/design\/$/);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Designs');
 
-        await open();
+        // And without opening anything.
         await navigation.getByRole('link', { name: 'Produkte' }).click();
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
     });
@@ -376,10 +391,14 @@ test.describe('the registers in the header', () => {
 
                 await page.locator('header summary').click();
 
+                // Open, the menu does not repeat them: they stay in their row, in sight above it.
                 const menu = page.getByRole('navigation', { name: 'Menü' });
 
+                await expect(menu, path).toBeVisible();
+                await expect(menu.getByRole('link', { name: /^(Design|Produkte)$/ }), path).toHaveCount(0);
+
                 for (const name of ['Design', 'Produkte']) {
-                    expect((await menu.getByRole('link', { name, exact: true }).boundingBox()).height, `${path} menu ${name}`).toBeGreaterThanOrEqual(44);
+                    expect(await uncovered(row.getByRole('link', { name })), `${path} open, ${name}`).toBe(true);
                 }
 
                 expect(await noScroll(page), path).toBe(0);
@@ -387,25 +406,43 @@ test.describe('the registers in the header', () => {
         });
     }
 
-    test('are both set in ink in the menu, and the areas below "Produkte"', async ({ page, isMobile }) => {
+    test('are left out of the menu, which begins with the areas, two to a line', async ({ page, isMobile }) => {
         test.skip(!isMobile, 'The menu only exists on small screens.');
 
         await page.goto('/design/');
         await page.locator('header summary').click();
 
         const menu = page.getByRole('navigation', { name: 'Menü' });
-        const ink = await page.evaluate(() => getComputedStyle(document.body).color);
-        const products = await menu.getByRole('link', { name: 'Produkte' }).boundingBox();
-        const sticker = await menu.getByRole('link', { name: 'Sticker' }).boundingBox();
 
-        await expect(menu.getByRole('link', { name: 'Design', exact: true })).toHaveCSS('color', ink);
-        await expect(menu.getByRole('link', { name: 'Produkte' })).toHaveCSS('color', ink);
+        // The registers stand in their row only, both of them, above the open menu. The menu names neither,
+        // and on a page that is no area's it marks nothing.
+        await expect(menu).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link')).toHaveText(['Design', 'Produkte']);
+        await expect(menu.getByRole('link', { name: /^(Design|Produkte)$/ })).toHaveCount(0);
+        await expect(menu.locator('a[aria-current]')).toHaveCount(0);
+
+        // The areas first, in their order.
+        expect((await menu.getByRole('link').allTextContents()).map((text) => text.trim()).slice(0, areas.length)).toEqual(areas);
+
+        // Two to a line, in two columns: the left one where the account's line begins – not set in, as they
+        // were below "Produkte" –, each line below the one before.
+        const boxes = await Promise.all(areas.map((name) => menu.getByRole('link', { name, exact: true }).boundingBox()));
         const account = await menu.getByRole('link', { name: 'Kundenkonto' }).boundingBox();
 
-        expect(sticker.y).toBeGreaterThan(products.y);
-        // Set in below the register they belong to, in two columns that stay inside the window.
-        expect(sticker.x).toBeGreaterThan(account.x);
+        for (let line = 0; line < areas.length / 2; line++) {
+            const [left, right] = [boxes[2 * line], boxes[2 * line + 1]];
 
+            expect(left.x, areas[2 * line]).toBe(account.x);
+            expect(right.x, areas[2 * line + 1]).toBe(boxes[1].x);
+            expect(right.x, areas[2 * line + 1]).toBeGreaterThanOrEqual(left.x + left.width);
+            expect(right.y, areas[2 * line + 1]).toBe(left.y);
+
+            if (line > 0) {
+                expect(left.y, areas[2 * line]).toBeGreaterThanOrEqual(boxes[2 * line - 2].y + boxes[2 * line - 2].height);
+            }
+        }
+
+        // Inside the window, each with room for a finger.
         for (const name of areas) {
             const area = menu.getByRole('link', { name, exact: true });
 
@@ -1182,8 +1219,8 @@ test.describe('areas whose page is not published', () => {
     test('a product leads to the first of its areas whose page is published, or to none', async ({ page, isMobile }) => {
         const poster = cli('post', 'list', '--post_type=product', '--name=plakate', '--field=ID');
         const path = page.getByRole('navigation', { name: 'Pfad' });
-        // The row on a wide screen, the menu on a phone: both mark the area the path names.
-        const marked = () => page.locator(isMobile ? 'header details nav li a[aria-current]' : 'header nav[aria-label="Bereiche"] a[aria-current]');
+        // The row on a wide screen, the menu on a phone: both mark the area the path names, and nothing else.
+        const marked = () => page.locator(isMobile ? 'header details nav a[aria-current]' : 'header nav[aria-label="Bereiche"] a[aria-current]');
         // The product's own address ends in /plakate/ too: only a link to the area's page counts.
         const toArea = () => page.locator('a').evaluateAll((links) => links.filter((link) => new URL(link.href).pathname === '/plakate/').length);
 

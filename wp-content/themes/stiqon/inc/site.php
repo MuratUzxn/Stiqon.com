@@ -227,7 +227,7 @@ function stiqon_areas(): array
 }
 
 /**
- * What the footer and the menu for small screens link to below the registers:
+ * What the footer and the menu for small screens link to besides the registers:
  * the areas and, once there is one to show, the references.
  *
  * @return list<array{slug: string, label: string, url: string, current: string|bool|null}>

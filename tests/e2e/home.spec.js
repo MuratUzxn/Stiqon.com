@@ -60,12 +60,12 @@ test.describe('home page', () => {
         await expect(navigation.getByRole('link', { name: 'Design' })).not.toHaveAttribute('aria-current');
 
         if (isMobile) {
-            // The menu lists the areas below the registers, and marks this one.
+            // The menu lists the areas – the registers keep to their row above it – and marks this one, and only this one.
             const menu = page.getByRole('navigation', { name: 'Menü' });
 
-            await expect(menu.getByRole('link', { name: 'Produkte' })).toHaveAttribute('aria-current', 'true');
             await expect(menu.getByRole('link', { name: 'Sticker' })).toHaveAttribute('aria-current', 'page');
             await expect(menu.getByRole('link', { name: 'Flyer' })).not.toHaveAttribute('aria-current');
+            await expect(menu.locator('a[aria-current]')).toHaveText(['Sticker']);
         }
     });
 
@@ -235,9 +235,9 @@ test.describe('mobile navigation', () => {
 
         await toggle.click();
         await expect(menu).toHaveAttribute('open');
-        // The registers first, then the areas.
-        await expect(navigation.getByRole('link').first()).toHaveText('Design');
-        await expect(navigation.getByRole('link').nth(1)).toHaveText('Produkte');
+        // The areas first, in their order: the registers keep to their row above the menu.
+        await expect(navigation.getByRole('link').first()).toHaveText(areas[0]);
+        await expect(navigation.getByRole('link').nth(1)).toHaveText(areas[1]);
         await expect(navigation.getByRole('link', { name: 'Flyer' })).toBeVisible();
         await expect(navigation.getByRole('button', { name: 'Eigenes Motiv ausprobieren' })).toBeVisible();
 
@@ -262,7 +262,8 @@ test.describe('mobile navigation', () => {
 
         const entries = await menu.locator('nav a:visible, nav button:visible').count();
 
-        expect(entries).toBeGreaterThan(14);
+        // Every area, and the account and the motif button after them.
+        expect(entries).toBeGreaterThan(areas.length);
 
         let left = false;
 
@@ -318,10 +319,11 @@ test.describe('mobile navigation', () => {
         await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
     });
 
-    // A small phone, and a phone held sideways: the menu is taller than the window below the header,
-    // and scrolls inside. Its end must be inside the window, or the last entries cannot be reached.
-    // Logged in, WordPress' bar stands above the header and takes another 46 px of the window.
-    for (const [width, height, loggedIn] of [[360, 640, false], [740, 360, false], [360, 640, true]]) {
+    // A small phone, and a phone held sideways: the panel opens right below the header and ends inside the
+    // window. Where the menu is taller than the window below the header – held sideways it is –, it scrolls
+    // inside, and its end must still be in the window, or the last entries cannot be reached. Logged in,
+    // WordPress' bar stands above the header and takes another 46 px of the window.
+    for (const [width, height, loggedIn] of [[360, 640, false], [740, 360, false], [360, 640, true], [740, 360, true]]) {
         test(`reaches its last entry in a window of ${width}x${height}${loggedIn ? ', logged in' : ''}`, async ({ page, isMobile }) => {
             test.skip(!isMobile, 'The menu only exists on small screens.');
 
@@ -343,9 +345,15 @@ test.describe('mobile navigation', () => {
             const header = await page.locator('header').boundingBox();
             const box = await panel.boundingBox();
 
-            // The panel opens right below the whole header and ends at the window's edge.
+            // The panel opens right below the whole header and ends inside the window.
             expect(Math.round(box.y)).toBe(Math.round(header.y + header.height));
             expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(height);
+
+            // Held sideways the list is longer than the window below the header: only the panel's own height
+            // keeps its end in sight. (On the small phone it fits, now that the registers keep to their row.)
+            if (width > height) {
+                expect(await panel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+            }
 
             await panel.evaluate((element) => element.scrollTo(0, element.scrollHeight));
 
