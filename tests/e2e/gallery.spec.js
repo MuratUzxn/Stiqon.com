@@ -40,6 +40,36 @@ test.describe('gallery', () => {
         await expect(cards(page).filter({ hasText: 'Flyer DIN lang' }).filter({ hasText: '250 g' })).toContainText('ab 29,90 €');
     });
 
+    test('on a phone each group of filters is one row to swipe, and the chosen pill is in sight', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Where a mouse may be at work the pills wrap.');
+
+        await page.goto('/sticker/');
+
+        const group = page.getByRole('group', { name: 'Nach Produkt filtern' });
+        const lines = () => group.getByRole('link').evaluateAll((links) => new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size);
+
+        // Six pills in one line: wrapped, the two groups filled the screen before a single product.
+        expect(await lines()).toBe(1);
+        expect(await group.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
+        await expect(shown(page).first()).toBeInViewport();
+
+        // The row moves, the page does not.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+        // The last pill lies beyond the edge of the screen. Chosen, it stands in the row in full.
+        const last = chip(page, 'Sticker mit Konturschnitt');
+
+        await expect(last).not.toBeInViewport({ ratio: 1 });
+        await last.click();
+        await expect(last).toHaveAttribute('aria-current', 'true');
+        await expect(last).toBeInViewport({ ratio: 1 });
+
+        // So it does on a page that is opened with the filter in its address.
+        await page.goto('/sticker/?produkt=sticker-mit-konturschnitt&material=kraftpapier');
+        await expect(chip(page, 'Sticker mit Konturschnitt')).toBeInViewport({ ratio: 1 });
+        await expect(chip(page, 'Kraftpapier')).toBeInViewport({ ratio: 1 });
+    });
+
     test('a click on a filter narrows the cards in place and the address follows', async ({ page }) => {
         await page.goto('/sticker/');
 

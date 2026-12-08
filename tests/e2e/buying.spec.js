@@ -99,8 +99,26 @@ test.describe('cart', () => {
 
         await rows(page).locator('a.remove').click();
         await expect(page.getByText('Ihr Warenkorb ist derzeit leer.')).toBeVisible();
+        // WooCommerce's script moves the sentence up to the messages; it keeps the look of an empty
+        // cart there – the headline face, no card. The box it came in is left empty and is not drawn:
+        // as a box of no height it counted as hidden all the same, and took a gap of the stage.
+        const sentence = page.locator('.woocommerce .cart-empty');
+
+        await expect(sentence).toHaveText('Ihr Warenkorb ist derzeit leer.');
+        await expect(sentence).toHaveCSS('font-family', /Fraunces/);
+        await expect(sentence).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(page.locator('.wc-empty-cart-message')).toHaveCSS('display', 'none');
+        await expect(page.locator('.woocommerce .shop-notice:not(.cart-empty)').filter({ hasText: 'entfernt' })).toHaveCSS('background-color', 'rgb(252, 249, 243)');
         await expect(cartLink(page)).toHaveAccessibleName('Warenkorb, leer');
         await expect(cartLink(page).locator('span')).toBeHidden();
+
+        // An empty cart names the ways on – also when WooCommerce's script emptied it in place:
+        // the twelve areas, and below them the whole assortment.
+        const areas = page.locator('.woocommerce').getByRole('listitem').getByRole('link');
+
+        await expect(areas).toHaveCount(12);
+        await expect(areas.first()).toHaveText('Sticker');
+        await expect(areas.filter({ hasText: 'Visitenkarten' })).toHaveAttribute('href', /\/visitenkarten\/$/);
 
         // From the empty cart the way leads to the products – not to WooCommerce's own list page.
         await page.getByRole('link', { name: 'Sortiment ansehen' }).click();
@@ -168,6 +186,9 @@ test.describe('cart', () => {
         // The drawing is the one of this variant, and names the link WooCommerce makes of it.
         await expect(sticker.locator('.product-thumbnail').getByRole('link', { name: 'Runde Sticker, Kraftpapier' })).toHaveAttribute('href', /\/produkt\/runde-sticker\/\?attribute_pa_material=kraftpapier/);
         await expect(sticker.locator('.product-thumbnail svg[data-mockup="sticker"]')).toBeVisible();
+        // The link holds its tile in one piece, so that its focus ring goes round the tile. Around a
+        // block it fell apart in two empty boxes and the tile, and the ring was drawn round nothing.
+        expect(await sticker.locator('.product-thumbnail a').evaluate((link) => [...link.getClientRects()].map((box) => box.width > 0 && box.height > 0))).toEqual([true]);
         await expect(rows(page).filter({ hasText: 'Flyer DIN A5' }).locator('.product-thumbnail svg[data-mockup="flyer"]')).toBeVisible();
 
         // A row is called what its product is called, and lists what was chosen – whether the
@@ -311,7 +332,7 @@ test.describe('checkout', () => {
         await expect(field).toHaveAttribute('aria-invalid', 'true');
         // Its red edge leaves the focus ring free to show where the cursor is.
         await field.focus();
-        expect(await field.evaluate((input) => ['outlineStyle', 'outlineColor', 'borderTopColor'].map((property) => getComputedStyle(input)[property]))).toEqual(['solid', 'rgb(20, 20, 20)', 'rgb(179, 38, 30)']);
+        expect(await field.evaluate((input) => ['outlineStyle', 'outlineColor', 'borderTopColor'].map((property) => getComputedStyle(input)[property]))).toEqual(['solid', 'rgb(26, 22, 19)', 'rgb(179, 38, 30)']);
         await expect(field).toHaveAccessibleDescription('Rechnung: Vorname ist ein Pflichtfeld.');
         await expect(page.locator('#billing_first_name_field .checkout-inline-error-message')).toBeVisible();
         await expect(page.locator('.checkout-inline-error-message')).toHaveCount(7);
@@ -353,7 +374,7 @@ test.describe('what WooCommerce writes on its own', () => {
         const failure = page.locator('.woocommerce-NoticeGroup-checkout .woocommerce-error');
 
         await expect(failure).toBeVisible();
-        expect(await failure.evaluate((notice) => getComputedStyle(notice).backgroundColor)).toBe('rgb(243, 243, 243)');
+        expect(await failure.evaluate((notice) => getComputedStyle(notice).backgroundColor)).toBe('rgb(243, 236, 223)');
     });
 
     test('on a narrow phone a message keeps its sentence readable next to its button', async ({ page }) => {
@@ -367,6 +388,8 @@ test.describe('what WooCommerce writes on its own', () => {
         expect(sentence.width).toBeGreaterThan(200);
         // The button stands below the sentence, not on it.
         expect(button.y).toBeGreaterThanOrEqual(sentence.y + sentence.height - 1);
+        // On the product page the message reports what was just done there: the dark card.
+        expect(await notice.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(26, 22, 19)');
     });
 });
 
@@ -387,8 +410,13 @@ test.describe('an order by payment in advance', () => {
         await expect(page.locator('ul.woocommerce-order-overview')).toContainText('31,80 €');
         await expect(page.locator('ul.woocommerce-order-overview')).toContainText('Vorkasse (Überweisung)');
         await expect(page.locator('.woocommerce-bacs-bank-details')).toContainText('DE00 0000 0000 0000 0000 00');
+        // What a transfer asks for besides the account stands with it: how much, and for what.
+        await expect(page.locator('.woocommerce-bacs-bank-details li.amount')).toHaveText('Betrag: 31,80 €');
+        await expect(page.locator('.woocommerce-bacs-bank-details li.reference')).toHaveText(`Verwendungszweck: Bestellung ${id}`);
         await expect(page.locator('.woocommerce-order-details')).toContainText('Runde Sticker');
         await expect(page.locator('.woocommerce-order-details')).toContainText('Kraftpapier');
+        // The sticker is drawn as it was ordered, in kraft paper, beside its name.
+        await expect(page.locator('.woocommerce-order-details .stiqon-order-drawing').getByRole('img', { name: 'Runde Sticker, Kraftpapier', includeHidden: true })).toBeVisible();
         await expect(page.locator('.woocommerce-customer-details')).toContainText('Musterstraße 1');
 
         expect(await accessibilityViolations(page)).toEqual([]);
@@ -420,6 +448,7 @@ test.describe('an order by payment in advance', () => {
 
         expect(text).toContain('Guten Tag Erika Mustermann,');
         expect(text).toContain('DE00 0000 0000 0000 0000 00');
+        expect(text).toContain(`Verwendungszweck: Bestellung ${id}`);
         expect(text).toContain('Runde Sticker');
         expect(text).toContain('Kraftpapier');
         expect(text).toContain('Lieferzeit: 3–5 Werktage (Beispiel)');
@@ -478,6 +507,18 @@ test.describe('an order by payment in advance', () => {
         const menu = page.locator('.woocommerce-MyAccount-navigation');
 
         await expect(menu.getByRole('link')).toHaveText(['Übersicht', 'Bestellungen', 'Adressen', 'Kontodetails', 'Abmelden']);
+        // The open page is the choice that was made: ink.
+        expect(await menu.locator('.is-active a').evaluate((link) => getComputedStyle(link).backgroundColor)).toBe('rgb(26, 22, 19)');
+
+        // The overview shows the order just placed: its number and state, the flyer drawn, the way to it.
+        const last = page.getByRole('region', { name: 'Ihre letzte Bestellung' });
+
+        await expect(last).toContainText(`Bestellung Nr. ${id}`);
+        // The card's heading sits right above its line, without the gap of a heading in running text.
+        await expect(last.getByRole('heading', { name: 'Ihre letzte Bestellung' })).toHaveCSS('margin-bottom', '0px');
+        await expect(last).toContainText('In Wartestellung');
+        await expect(last.getByRole('img', { name: 'Flyer DIN A5, 250 g Bilderdruck' })).toBeVisible();
+        await expect(last.getByRole('link', { name: 'Bestellung ansehen' })).toHaveAttribute('href', new RegExp(`/view-order/${id}/$`));
 
         await menu.getByRole('link', { name: 'Bestellungen' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellungen');
@@ -501,6 +542,8 @@ test.describe('an order by payment in advance', () => {
 
         await order.locator('a.view').click();
         await expect(page.locator('.woocommerce-order-details')).toContainText('Flyer DIN A5');
+        // Drawn beside its name, as in the cart: on the tint of its area, peach for flyers.
+        expect(await page.locator('.woocommerce-order-details .stiqon-order-drawing').evaluate((tile) => getComputedStyle(tile).backgroundColor)).toBe('rgb(255, 214, 191)');
         await expect(page.locator('.woocommerce-order-details')).toContainText('250 g Bilderdruck');
         // Paid in advance and not yet paid: the account names the bank details, too.
         await expect(page.locator('.woocommerce-bacs-bank-details')).toContainText('DE00 0000 0000 0000 0000 00');
@@ -513,7 +556,7 @@ test.describe('an order by payment in advance', () => {
         // The form for an address is laid out like the account's other forms.
         await page.locator('.woocommerce-Address').first().getByRole('link').click();
         await expect(page.locator('button[name="save_address"]')).toBeVisible();
-        expect(await page.locator('button[name="save_address"]').evaluate((button) => getComputedStyle(button).backgroundColor)).toBe('rgb(20, 20, 20)');
+        expect(await page.locator('button[name="save_address"]').evaluate((button) => getComputedStyle(button).backgroundColor)).toBe('rgb(255, 207, 58)');
         expect(await page.locator('.woocommerce-address-fields').evaluate((form) => form.getBoundingClientRect().width)).toBeLessThanOrEqual(512);
 
         // The shop shows no reviews, and the account does not speak of them.
@@ -594,15 +637,20 @@ test.describe('the account', () => {
         await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Neues Kundenkonto anlegen' })).toBeVisible();
 
-        // The one button of each form looks the part.
+        // The one button of each form looks the part: the yellow of the shop's one strong action.
         for (const name of ['Anmelden', 'Neues Kundenkonto anlegen']) {
             const colour = await page.getByRole('button', { name, exact: true }).evaluate((button) => getComputedStyle(button).backgroundColor);
 
-            expect(colour, name).toBe('rgb(20, 20, 20)');
+            expect(colour, name).toBe('rgb(255, 207, 58)');
         }
 
         expect(await accessibilityViolations(page)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+        // WooCommerce prints the box to stay logged in and the button into one paragraph: they keep apart.
+        const [box, button] = await Promise.all([page.locator('.woocommerce-form-login__rememberme'), page.getByRole('button', { name: 'Anmelden', exact: true })].map((part) => part.boundingBox()));
+
+        expect(button.y - (box.y + box.height)).toBeGreaterThanOrEqual(12);
 
         // The password's end stays clear of the eye, and the eye says whether it shows the password.
         const password = page.locator('#password');
@@ -648,6 +696,9 @@ test.describe('a returning customer', () => {
         await page.locator('#password').fill(password);
         await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
         await expect(page.locator('.woocommerce-MyAccount-navigation')).toBeVisible();
+        // The overview shows a customer's own last order, and this one has none – while the shop
+        // has the orders of the tests before.
+        await expect(page.getByRole('region', { name: 'Ihre letzte Bestellung' })).toHaveCount(0);
         await add(page, '/produkt/ovale-sticker/');
         await page.context().clearCookies();
 

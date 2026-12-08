@@ -9,6 +9,8 @@ import { test, expect, accessibilityViolations, cart, fixture } from './fixtures
 /** The price above the options (Germanized keeps an empty element of the same class beside it). */
 const price = (page) => page.locator('.summary p.price:not(.wc-gzd-additional-info)');
 const net = (page) => page.locator('[data-net-price]');
+/** The same price once more, where the choice is made final: right above the button. */
+const beside = (page) => page.locator('[data-choice-price]');
 const shownView = (page) => page.locator('[data-product-stage] [data-view]:not([hidden])');
 const option = (page, name) => page.getByRole('radio', { name, exact: true });
 
@@ -42,17 +44,28 @@ test.describe('product page', () => {
 
         await expect(option(page, 'Weißes Vinyl')).toBeChecked();
         await expect(price(page)).toHaveText('24,90 €');
+        await expect(beside(page)).toHaveText('24,90 €');
 
         await option(page, 'Holografische Folie').check();
         await expect(shownView(page)).toHaveAttribute('data-view', 'holografisch');
         await expect(shownView(page)).toHaveCount(1);
         await expect(price(page)).toHaveText('34,90 €');
+        await expect(beside(page)).toHaveText('34,90 €');
         await expect(net(page)).toHaveText('29,33 € netto');
 
         await option(page, '7,5 cm').check();
         await option(page, '500 Stück').check();
         await expect(price(page)).toHaveText('119,90 €');
+        await expect(beside(page)).toHaveText('119,90 €');
         await expect(net(page)).toHaveText('100,76 € netto');
+
+        // On a phone the price under the title has left the screen by now. The one beside the
+        // button is in sight together with the option just chosen and the button, which spans the column.
+        const [amount, button, form] = await Promise.all([beside(page), page.getByRole('button', { name: 'In den Warenkorb' }), page.locator('form.variations_form')].map((part) => part.boundingBox()));
+
+        expect(button.y - (amount.y + amount.height)).toBeGreaterThanOrEqual(0);
+        expect(button.y - (amount.y + amount.height)).toBeLessThan(32);
+        expect(button.width).toBeGreaterThan(form.width - 1);
 
         // Every combination of this product exists: nothing else had to move along.
         await expect(page.getByRole('radio', { checked: true })).toHaveCount(3);

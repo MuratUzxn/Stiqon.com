@@ -22,8 +22,13 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
         id="suche" aria-label="Suche" x-data="searchPanel" x-on:click="backdrop"
         data-index="<?php echo esc_url(stiqon_search_index_url()); ?>"<?php echo stiqon_attributes(['data-nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : null]); ?>
 
-        class="search-panel mx-auto mt-[max(0.75rem,10vh)] mb-auto w-[min(40rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-card bg-paper p-0 text-ink"
+        class="search-panel mx-auto mt-[max(0.75rem,10vh)] mb-auto w-[min(40rem,calc(100vw-1.5rem))] max-w-none overflow-y-auto rounded-card bg-paper p-0 text-ink"
     >
+        <?php
+        // The sheet scrolls where it is taller than the window – a phone held sideways, a short window:
+        // below the message that nothing was found, the last suggestions lay beyond its edge, out of
+        // reach. Its height leaves room for the margin above it (app.css).
+        ?>
         <form role="search" action="<?php echo esc_url(home_url('/')); ?>" method="get">
             <?php // The line below the field is its focus mark: the field itself has no ring. ?>
             <div class="flex items-center gap-3 py-2 pr-2 pl-5 shadow-[inset_0_-1px_0_var(--color-line)] has-[input:focus-visible]:shadow-[inset_0_-2px_0_var(--color-ink)]">
@@ -32,7 +37,7 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                     <?php echo stiqon_icon('search', 'size-6'); ?>
                 </label>
                 <input
-                    id="suche-feld" type="search" name="s" maxlength="<?php echo esc_attr((string) STIQON_SEARCH_MAX_LENGTH); ?>" placeholder="Visitenkarten, Plakate, Material …"
+                    id="suche-feld" type="search" name="s" maxlength="<?php echo esc_attr((string) STIQON_SEARCH_MAX_LENGTH); ?>" placeholder="Visitenkarten, DIN A5 …"
                     autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
                     role="combobox" aria-autocomplete="list" aria-controls="suche-treffer" aria-expanded="false"
                     class="h-12 min-w-0 flex-1 bg-transparent text-xl font-medium outline-none placeholder:font-normal placeholder:text-muted"
@@ -45,25 +50,7 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                 </button>
             </div>
 
-            <p id="suche-titel" class="text-label px-5 pt-4 pb-1 text-muted" x-show="listed" x-text="heading"></p>
-            <div id="suche-treffer" role="listbox" aria-labelledby="suche-titel" class="max-h-[min(25rem,50vh)] overflow-y-auto overscroll-contain px-2 pb-2" x-show="listed">
-                <template x-for="hit in hits" x-bind:key="hit.id">
-                    <a
-                        role="option" tabindex="-1" x-bind:id="hit.id" x-bind:href="hit.u" x-bind:aria-selected="hit.selected"
-                        x-bind:data-index="hit.index" x-on:mousemove="point"
-                        class="flex items-center gap-3 rounded-control px-3 py-2 outline-none aria-selected:bg-mist"
-                    >
-                        <span class="search-glyph" x-bind:data-glyph="hit.g" aria-hidden="true"></span>
-                        <span class="min-w-0 flex-1">
-                            <span class="block truncate font-semibold" x-text="hit.n"></span>
-                            <span class="text-label block truncate text-muted" x-text="hit.s"></span>
-                        </span>
-                        <span class="text-label shrink-0 whitespace-nowrap text-muted" x-text="hit.p"></span>
-                    </a>
-                </template>
-            </div>
-
-            <div class="px-5 py-7 text-center" x-show="nothing">
+            <div class="px-5 pt-6 text-center" x-show="nothing" x-bind:class="listed ? 'pb-1' : 'pb-6'">
                 <?php if (stiqon_shop_is_concealed()) : ?>
                     <p class="font-semibold">Der Shop öffnet bald.</p>
                     <p class="text-label mx-auto mt-1 max-w-sm text-muted">Bis dahin finden Sie hier noch keine Produkte.</p>
@@ -72,6 +59,25 @@ $key = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-paper 
                     <?php // What the results page suggests (search.php), so that both give the same advice. ?>
                     <p class="text-label mx-auto mt-1 max-w-sm text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
                 <?php endif; ?>
+            </div>
+
+            <?php // After the message that nothing was found: there the list offers what the empty field does. ?>
+            <p id="suche-titel" class="text-label px-5 pt-4 pb-1 text-muted" x-show="listed" x-text="heading"></p>
+            <div id="suche-treffer" role="listbox" aria-labelledby="suche-titel" class="max-h-[min(25rem,50vh)] overflow-y-auto overscroll-contain px-2 pb-2" x-show="listed">
+                <template x-for="hit in hits" x-bind:key="hit.id">
+                    <a
+                        role="option" tabindex="-1" x-bind:id="hit.id" x-bind:href="hit.u" x-bind:aria-selected="hit.selected"
+                        x-bind:data-index="hit.index" x-on:mousemove="point"
+                        class="flex items-center gap-3 rounded-control px-3 py-2 outline-none aria-selected:bg-mist"
+                    >
+                        <span class="search-glyph" x-bind:data-glyph="hit.g" x-bind:class="tint(hit)" aria-hidden="true"></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate font-semibold" x-text="hit.n"></span>
+                            <span class="text-label block truncate text-muted" x-text="hit.s"></span>
+                        </span>
+                        <span class="text-label shrink-0 whitespace-nowrap text-muted" x-text="hit.p"></span>
+                    </a>
+                </template>
             </div>
 
             <p class="text-label px-5 py-5 text-muted" x-show="unavailable">

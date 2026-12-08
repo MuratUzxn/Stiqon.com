@@ -10,11 +10,21 @@ use Stiqon\Shop\Html;
  */
 final class Stage
 {
-    /** Cards are one neutral grey; the mockups bring the colour. */
+    /**
+     * A neutral sand, paper and the dark of the footer – and six tints, the fields
+     * of colour the theme lays the products of an area on. Class names are written
+     * out in full: the stylesheet is built from the names found in these files.
+     */
     public const TONES = [
         'mist' => 'bg-mist',
         'paper' => 'bg-paper',
         'night' => 'bg-night',
+        'butter' => 'bg-butter',
+        'peach' => 'bg-peach',
+        'sky' => 'bg-sky',
+        'mint' => 'bg-mint',
+        'lilac' => 'bg-lilac',
+        'rose' => 'bg-rose',
     ];
 
     public const RATIOS = [

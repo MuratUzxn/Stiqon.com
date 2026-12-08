@@ -163,9 +163,15 @@ Index::forget();
 
 // An area is a category with a page of the theme. Other categories are none,
 // and a product belongs to the area above any of its categories.
+$sticker = get_term_by('slug', 'sticker', 'product_cat');
+$brochures = get_term_by('slug', 'broschueren', 'product_cat');
+
+if (! $sticker instanceof WP_Term || ! $brochures instanceof WP_Term) {
+    WP_CLI::error('The example assortment has no area Sticker or no area Broschüren.');
+}
+
 $offers = wp_insert_term('Angebote', 'product_cat', ['slug' => 'angebote']);
 $cards = wp_insert_term('Neuheiten', 'product_cat', ['slug' => 'neuheiten']);
-$sticker = get_term_by('slug', 'sticker', 'product_cat');
 $round = wp_insert_term('Rund', 'product_cat', ['slug' => 'rund', 'parent' => $sticker->term_id]);
 $flyer = wc_get_product(wc_get_product_id_by_sku('beispiel-flyer-din-a6'));
 $filed = [$product->get_category_ids(), $flyer->get_category_ids()];
@@ -194,6 +200,16 @@ $expect(in_array('runde-sticker', array_column(stiqon_gallery('sticker')['produc
 
 $product->set_category_ids($filed[0]);
 $product->save();
+
+// A product in two areas is filed under the one the theme lists first – where its path, its card
+// and the cart put it – not under the first by name, "Broschüren" before "Flyer".
+$flyer->set_category_ids([...$filed[1], $brochures->term_id]);
+$flyer->save();
+
+$both = array_values(array_filter(Index::entries(), static fn (array $entry): bool => $entry['kind'] === 'product' && $entry['n'] === 'Flyer DIN A6'))[0] ?? [];
+
+$expect(($both['s'] ?? null) === 'Flyer' && ($both['c'] ?? null) === stiqon_product_tint($flyer), 'A product in Flyer and Broschüren is filed under "'.($both['s'] ?? '?').'" on '.($both['c'] ?? '?').', its page under '.(stiqon_product_area($flyer)['slug'] ?? '?').' on '.stiqon_product_tint($flyer).'.');
+
 $flyer->set_category_ids($filed[1]);
 $flyer->save();
 

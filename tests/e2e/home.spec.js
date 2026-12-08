@@ -303,6 +303,57 @@ test.describe('mobile navigation', () => {
     });
 });
 
+test.describe('the narrowest phones', () => {
+    // How far each line of a text runs past the field that holds it – the stage for the headline, a
+    // tile for its title, a card of the assortment for its area's name. Stage and tile cut off what
+    // goes past their edges; a name past its card ran off the page.
+    const cutOff = (page) => page.evaluate(async () => {
+        await document.fonts.ready;
+
+        const past = (text, field) => {
+            const range = document.createRange();
+            const box = field.getBoundingClientRect();
+
+            range.selectNodeContents(text);
+
+            return Math.max(0, ...[...range.getClientRects()].map((line) => Math.max(box.left - line.left, line.right - box.right)));
+        };
+        const outside = (selector) => [...document.querySelectorAll(selector)].filter((text) => past(text, text.closest('li')) > 0.5).map((text) => text.textContent);
+        const headline = document.querySelector('main h1');
+
+        return {
+            headline: Math.round(past(headline, headline.parentElement)),
+            tiles: outside('section[aria-labelledby="sortiment"] li a'),
+            areas: outside('section[aria-labelledby="werbemittel"] li a'),
+        };
+    });
+    const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+    test('the headline, the tiles\' titles and the areas\' names stay in their fields, with text spaced wider too', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.goto('/');
+
+        expect(await cutOff(page)).toEqual({ headline: 0, tiles: [], areas: [] });
+        expect(await sideways(page)).toBe(0);
+
+        // WCAG 1.4.12: the spacing of text a reader may set. A compound then breaks at its joint, a name
+        // at a syllable, a part too wide by itself inside – never past the edge.
+        await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }' });
+        expect(await cutOff(page)).toEqual({ headline: 0, tiles: [], areas: [] });
+        expect(await sideways(page)).toBe(0);
+    });
+
+    test('with the browser\'s font size at "very large" a tile\'s title breaks inside a word rather than be cut off', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.goto('/');
+
+        // 24 px for 16: "Baumwoll-" alone is wider than its tile – the tile cut 8 px off it. The page as a
+        // whole is wider than the window then (the header's row does not fit); that is a matter of its own.
+        await page.addStyleTag({ content: 'html { font-size: 150% !important; }' });
+        expect(await cutOff(page)).toEqual({ headline: 0, tiles: [], areas: [] });
+    });
+});
+
 test.describe('the assortment', () => {
     test('every area has a tile that leads there – with a picture where Stiqon sent one; anything else is an enquiry', async ({ page }) => {
         await page.goto('/');

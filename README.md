@@ -63,6 +63,10 @@ Gut zu wissen:
   Shops erneut.
 - Die lokale Installation ruft nichts von außen ab (`WP_HTTP_BLOCK_EXTERNAL`) und aktualisiert
   sich nicht selbst.
+- Datum und Uhrzeit stellt das Skript auf die deutschen Formate („30. November 2026“, „14:30“).
+  Eine Installation im Browser übernimmt sie aus der gewählten Sprache; die von der Kommandozeile
+  lässt WordPress' englische Vorgaben stehen, und die Bestellbestätigung nannte ihr Datum als
+  „November 30, 2026“. Auf dem echten Shop stehen sie unter Einstellungen › Allgemein.
 - Sie verschickt auch keine E-Mails: Was WordPress senden würde, liegt als je eine JSON-Datei in
   `sites/<name>.mails` neben der Installation (`tools/dev/mu-plugins/stiqon-dev-mail.php`). Dort
   lesen die Tests – und wer sehen will, was eine Kundin bekäme.
@@ -210,6 +214,16 @@ Produkt gehört zum Bereich über seinen Kategorien. Welche Seite das ist, sagt 
 erscheint weder in der Galerie noch in der Suche – es ist für die gedacht, die seine Adresse
 bekommen haben.
 
+Solange die Seite eines Bereichs nicht veröffentlicht ist, ist er keiner: Wie die Navigation führen
+dann auch die Suche, der Pfad einer Produktseite und „Passend dazu“ nicht dorthin, und seine Produkte
+zählen zu ihrem nächsten Bereich, falls sie einen haben.
+
+Auf welcher Fläche die Suche die Treffer eines Bereichs zeigt, sagt das Theme über den Filter
+`stiqon_shop_area_tone` (leer: neutral). Ein Produkt aus zwei Bereichen führt die Suche unter dem,
+den das Theme über `stiqon_shop_product_area` nennt – demselben, den der Pfad seiner Seite nennt
+und dessen Fläche es im Warenkorb trägt; ohne Antwort unter dem ersten nach Namen. Auf einer
+Bereichsseite liegen alle Karten auf der Fläche dieser Seite.
+
 Beim ersten Aktivieren setzt das Plugin Datenschutz-Voreinstellungen (`src/Setup/Defaults.php`):
 keine Profilbilder von Gravatar, neue Inhalte ohne Kommentare, keine Herkunftsmessung von
 Bestellungen per Cookie, keine Nutzungsdaten an WooCommerce. Jede davon wird genau einmal gesetzt;
@@ -251,6 +265,22 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
 - **Meldungen:** Die Fehlerliste bleibt die Liste, die WooCommerce druckt
   (`woocommerce/notices/error.php`) – sein Skript macht aus jeder Zeile einen Link zum Feld und
   wiederholt die Meldung dort.
+- **Leerer Warenkorb:** WooCommerces Satz steht als Aussage auf der Seite statt als Zeile in einem
+  grauen Balken. Darunter nennt der Shop seine Bereiche, wie es die Suche tut, wo sie nichts findet,
+  dann folgt WooCommerces Knopf zum Sortiment. Die Bereiche hängen an WooCommerces eigener Stelle
+  (`woocommerce_cart_is_empty`, `inc/shop.php`) und damit in seinem Block: Sie erscheinen auch,
+  wenn sein Skript den letzten Artikel herausnimmt, ohne die Seite neu zu laden.
+- **Vorkasse:** Die Bankverbindung ist eine Karte mit einer Zeile je Angabe. Zu Bank, IBAN und BIC
+  kommen der Betrag und der Verwendungszweck („Bestellung 123“) – alles, was eine Überweisung
+  verlangt, an einer Stelle statt über die Seite verteilt. Die beiden Zeilen stehen überall, wo
+  WooCommerce die Bankverbindung druckt: auf der Bestätigung, im Kundenkonto und in der E-Mail
+  (`woocommerce_bacs_account_fields`, `inc/shop.php`). Wer Zahlungen nach etwas anderem als der
+  Bestellnummer zuordnet, ändert den Verwendungszweck dort. Die Nummer steht da, wie sie ist –
+  WordPress setzte sonst „2026x0042“ als „2026×0042“. Ist kein Konto hinterlegt, weil die Bank im
+  Satz darüber steht, bleibt die Liste ganz weg, wie bei WooCommerce selbst.
+- **Kasse und Anmeldung:** Die Fragen nach Kundenkonto und Gutschein sind zwei schlichte Zeilen
+  über dem Formular – die meisten brauchen keine von beiden. Anmelden und Registrieren stehen als
+  zwei Karten nebeneinander, jede mit ihrem einen Knopf über die ganze Breite.
 - **Recht:** Bestellknopf, Pflichtangaben, Checkboxen, Widerruf und die Rechtstexte in E-Mails
   kommen von Germanized. Der Fuß jeder Seite verlinkt die Rechtsseiten und trägt den Knopf
   „Vertrag widerrufen“; den zweiten, den Germanized selbst anhängen würde, lässt das Theme weg.
@@ -497,12 +527,77 @@ das für die Startseite fest).
 
 ## Gestaltung
 
-- Der Look folgt [mobbin.com](https://mobbin.com) (Stand 24.11.2026): weiße Seiten, zentrierte
-  große Überschriften, eine einzige serifenlose Schrift, hellgraue Flächen mit großen Rundungen,
-  schwarze und graue Pill-Buttons, schwarzer Fuß – ohne Rahmen und ohne Schatten an der
-  Oberfläche. Größen, Stärken und Farben sind dort gemessen. Abweichungen: Instrument Sans statt
-  der kostenpflichtigen Schrift des Vorbilds, und ein etwas dunkleres Grau für Nebentexte, damit
-  der Kontrast auch auf grauen Flächen reicht.
+- Der Shop hat einen eigenen Look, den eines Druckshops – nach Websites aus Mobbins Sammlung, die
+  Papier und Gedrucktes verkaufen (gesichtet im Dezember 2026): warmes Papier statt Weiß, Produkte
+  auf Farbfeldern und ein gelber Hauptbutton wie bei Kalstore
+  ([1](https://mobbin.com/sites/sections/ebd881f0-19d0-4472-902b-368227ecfb81?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp),
+  [2](https://mobbin.com/sites/sections/099df36a-7747-4b0f-8fbe-b92ecaee1603?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)),
+  Creme mit kräftigen Farben wie bei
+  [Maxima Therapy](https://mobbin.com/sites/sections/1d564838-eb9e-4628-af28-f9593fd3f68b?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp),
+  eine Bühne in Pfirsich wie bei
+  [Faire](https://mobbin.com/sites/sections/bb9d6f0e-3c16-49fd-b872-332a0e46261a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp),
+  Überschriften mit Gewicht wie bei
+  [Yellowbird](https://mobbin.com/sites/sections/52ad00dc-133b-4d95-8b9a-c3c7bde88887?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)
+  und [Mailchimp](https://mobbin.com/sites/sections/406a32a0-f61e-4f4c-b976-63e4a99fccdd?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
+  Übernommen sind Muster, nicht das Aussehen eines anderen Shops. Geblieben sind die großen
+  Rundungen, die Pill-Buttons, der dunkle Fuß und die Oberfläche ohne Rahmen und ohne Schatten.
+  Bis Dezember 2026 trug der Shop den Look von mobbin.com selbst: Weiß, eine Grotesk, Grau, Schwarz.
+- Die Tokens tragen den Look, sodass jede Seite ihm folgt, auch die, die WooCommerce zeichnet:
+  - Papier (`#fcf9f3`), Tinte (`#1a1613`) und die Grautöne sind warm. Jedes Paar aus Text und
+    Grund ist gegen WCAG AA gemessen; die Werte stehen bei den Tokens in `app.css`. Gedämpfter
+    Text gehört nicht auf einen durchscheinenden grauen Button, der auf einem Farbfeld liegt.
+  - Die drei größten Typo-Stile (`text-display`, `text-cta`, `text-title`) stehen in Fraunces, in
+    einer fetten Stärke, dazu der Preis eines Produkts unter seinem Namen (`text-price`) und der
+    Satz des leeren Warenkorbs; alles andere in Instrument Sans. Beide Schriften werden vor dem
+    Stylesheet geholt (`inc/site.php`). Instrument Serif erscheint nur in Beispielmotiven.
+  - Gelb (`sun`, das Gold der Linie im Logo, aufgehellt) gehört dem einen Button, um den es auf
+    einer Seite geht: der Variante `primary` von `stiqon_button()`, den Kauf- und Kassenbuttons,
+    die WooCommerce druckt (`shop.css`), dem Button einer grauen Meldung. In der dunklen Karte der
+    Produktseite ist der Haken gelb und ihr Button Papier: ein Gelb in der Karte genügt. Wo der
+    Grund selbst gelb ist, steht `strong` (Tinte) dafür. Eine getroffene Wahl – ein Filter, eine
+    Option – bleibt dunkel.
+  - Jeder Bereich hat eine von sechs Flächen (Butter, Pfirsich, Himmel, Rosé, Minze, Flieder),
+    und was zu ihm gehört, liegt darauf: seine Karten in Galerie und Suche, sein Produkt groß
+    gezeichnet, die Karte der Schnellansicht. Die Zuordnung steht an einer Stelle,
+    `stiqon_area_tint()` in `inc/look.php`; die Bühne des Plugins (`Mockup\Stage`) kennt die sechs
+    Namen. Der Musterbogen zeigt, welcher Bereich welche Fläche trägt.
+  - Die Startseite stellt ihren Titel auf eine Bühne in Himmelblau, aus deren Unterkante drei
+    Produktarten ragen; die drei Schritte stehen auf Butter, Pfirsich und Minze, der Abschluss auf
+    Pfirsich. Die Fotos der Bereiche werden auf ihre Kachel multipliziert (`mix-blend-multiply`):
+    Ihr kühles Studiograu nimmt so die Wärme der Seite an.
+  - Die Bereiche stellen Pfad, Titel und Satz auf eine Bühne in ihrer Fläche; auf Butter (Sticker,
+    Plakate) ist „Motiv wählen“ dunkel (`strong`), weil Gelb auf Gelb nicht trägt. Filter, Zählzeile
+    und Karten folgen auf dem Papier darunter, und am Ende steht der verwandte Bereich auf seiner
+    eigenen Fläche („Passend dazu: Flyer“). In den Karten hat der Preis eine eigene Zeile, in Tinte.
+  - Auf der Produktseite meldet „… wurde Ihrem Warenkorb hinzugefügt“ sich auf einer dunklen Karte
+    mit gelbem Haken, wie die Leiste, die ein Motiv meldet; anderswo sind Meldungen grau. Der Preis
+    steht unter dem Titel in Fraunces (`text-price`, eine Stufe unter `text-title`), die Angaben zu
+    MwSt., Versand und der Nettopreis in einer Zeile darunter; Zahlen im Konfigurator bleiben in
+    Instrument Sans. Die Schnellansicht füllt ihre linke Hälfte bis an die Ränder mit der Fläche.
+  - Warenkorb, Kasse, Bestätigung, eine Bestellung im Konto und die Kontoübersicht („Ihre letzte
+    Bestellung“, `inc/orders.php`) zeigen die Produkte auf der Fläche ihres Bereichs; Formulare,
+    Summen und Zahlung bleiben auf Papier und Nebel. Der leere Warenkorb ist eine Bühne, die
+    Bereiche darauf sind Pillen in ihren Flächen (`stiqon_area_pill()`). Im Kontomenü ist die
+    offene Seite dunkel, wie eine gewählte Option.
+  - Die Suche legt das kleine Bild jeder Zeile auf die Fläche ihres Bereichs: Die Liste des Plugins
+    trägt sie im Feld `c`, das Theme nennt sie über den Filter `stiqon_shop_area_tone`. Die Zeile,
+    auf der die Pfeiltasten stehen, ist Nebel mit einem Ring in Tinte. Findet die Suche nichts,
+    zeigt sie darunter die Vorschläge des leeren Felds; auf einem niedrigen Fenster rollt das Blatt. Die Seite für eine unbekannte Adresse steht
+    auf Pfirsich, mit einem Sticker als 0 und den Bereichen darunter. Rechtstexte stehen in den
+    warmen Tinten des Looks statt im kühlen Grau des Typografie-Plugins.
+- Einzelne Seiten folgen außerdem Mustern aus Mobbins Sammlung von Shop-Oberflächen (gesichtet am
+  30.11.2026): ein leerer Warenkorb als Aussage mit Wegen weiter; die Bankverbindung als eine Liste
+  aus Bezeichnung und Wert, Betrag und Verwendungszweck eingeschlossen; der Preis der Auswahl
+  direkt am Kaufknopf, der die Spalte füllt; die Beschreibung in der Spalte neben der Zeichnung;
+  Filter am Handy als Zeile zum Wischen.
+- Auf der Produktseite steht der Preis der Auswahl ein zweites Mal direkt über dem Knopf
+  (`data-choice-price`): Am Handy ist der Preis unter dem Titel längst aus dem Bild, wenn die
+  letzte Option gewählt wird. `product.js` hält ihn mit dem Preis unter dem Titel gleich, wer
+  auch immer den ändert – WooCommerces Skript oder das von Germanized.
+- Am Handy steht jede Filtergruppe eines Bereichs in einer Zeile, die sich seitlich wischen lässt,
+  bis an beide Ränder des Bildschirms; die gewählte Pille rückt in die Mitte ihrer Zeile
+  (`gallery.js`). Umbrochen füllten die Pillen den ersten Bildschirm, bevor ein Produkt zu sehen
+  war. Ab 40rem Breite, wo eine Maus im Spiel sein kann, brechen sie um wie bisher.
 - Farben, Schrift, Radien und Typo-Stile stehen als Tokens in
   `wp-content/themes/stiqon/assets/src/css/app.css`. Schriften sind gebündelt; weder der Build noch
   der Browser fragt ein Schrift-CDN.
@@ -523,7 +618,16 @@ das für die Startseite fest).
   Adressen seine Ankündigung. Die Seiten, die WooCommerce zeichnet, erklären sich mit
   `stiqon_declare_shop_page()` (siehe „Kaufen“).
 - Links in Karten und Kacheln umschließen nur den Titel und sind über die ganze Fläche gespannt.
-  Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext.
+  Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext. Ein
+  zusammengesetzter Titel einer Kachel der Startseite trägt an der Wortfuge ein weiches
+  Trennzeichen (`"Baumwoll\u{AD}taschen"`): Wo die Kachel zu schmal ist, bricht er dort – die
+  Silbentrennung des Browsers machte „Baumwollta-schen“ daraus. Ist schon ein Teil allein breiter
+  als die Kachel innen – auf 320 px mit den Abständen nach WCAG 1.4.12 „Baumwoll-“, mit größerer
+  Schrift auch andere –, bricht `wrap-break-word` ihn mitten im Wort; mit größerer Schrift schnitte
+  die Kachel ihn sonst ab. Ebenso bricht das erste Wort der Überschrift (`Werbe&shy;mittel,`) an der
+  Fuge, wo es breiter ist als sie. Die Namen der Sortimentsliste trennt der Browser nach Silben, wie
+  die Titel der Produktkarten, wo sie breiter sind als ihre Karte: Mit den Abständen nach WCAG 1.4.12
+  lief auf 320 px „Verpackungen“ über den Rand der Seite.
 - Die Logo-Dateien unter `wp-content/themes/stiqon/assets/brand` entstehen aus
   `tools/brand/logo-original.webp` mit `python3 tools/brand/make-logo-assets.py` (nur nach einem
   Logo-Wechsel nötig). Darunter ist eine Fassung für E-Mails: als PNG und auf Weiß, weil nicht

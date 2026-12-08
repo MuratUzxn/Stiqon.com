@@ -1,11 +1,12 @@
 <?php
 /**
- * An area of the shop (Sticker, Visitenkarten, Plakate …), laid out like a
- * category page of mobbin.com: path, large centred title, a sentence, filters
- * as pills, then a dense grid of cards – one per product and per option that
- * can be seen in the drawing (a sticker's material, a flyer's paper, a shirt's colour).
+ * An area of the shop (Sticker, Visitenkarten, Plakate …): path, large centred
+ * title and a sentence on a stage in the area's tint, filters as pills, then a
+ * dense grid of cards on the same tint – one per product and per option that can
+ * be seen in the drawing (a sticker's material, a flyer's paper, a shirt's
+ * colour). The related area closes the page on a field of its own tint.
  *
- * @var array{name: string, lead: string, category: string, other: array{label: string, url: string}|null} $args
+ * @var array{name: string, lead: string, category: string, other: array{label: string, url: string, name: string, tint: string}|null} $args
  */
 
 defined('ABSPATH') || exit;
@@ -15,6 +16,9 @@ $selection = $gallery['selection'];
 $axis = $gallery['axis'];
 $parameter = $axis['parameter'] ?? null;
 $page = (string) get_permalink();
+// The title stands on the area's tint, as the home page's stands on sky. On butter a yellow
+// button would be yellow on yellow; the dark one stands in there (README, "Gestaltung").
+$tint = stiqon_area_tint($args['category']);
 
 /** Address of this page with one filter changed; an empty value takes the filter away. */
 $with = static function (string $filter, string $value) use ($selection, $parameter, $page): string {
@@ -35,7 +39,8 @@ $shown = count(array_filter($gallery['cards'], $matches));
 $noun = $total === 1 ? 'Ausführung' : 'Ausführungen';
 $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %d %s', $shown, $total, $noun);
 ?>
-<section class="wrap pt-8 pb-10 text-center lg:pt-14 lg:pb-12">
+<section class="wrap pt-2 pb-10 lg:pb-12">
+    <div class="<?php echo esc_attr('rounded-tile px-4 pt-8 pb-10 text-center sm:px-8 lg:pt-14 lg:pb-12 '.stiqon_tint_class($tint)); ?>">
     <nav aria-label="Pfad" class="text-label text-muted">
         <ol class="flex items-center justify-center gap-1.5">
             <li><a href="<?php echo esc_url(home_url('/')); ?>" class="rounded-sm transition-colors hover:text-ink">Start</a></li>
@@ -44,12 +49,8 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
         </ol>
     </nav>
     <h1 class="text-display mt-4 hyphens-auto wrap-break-word"><?php echo esc_html($args['name']); ?></h1>
-    <p class="text-lead mx-auto mt-6 max-w-xl text-muted"><?php echo esc_html($args['lead']); ?></p>
-    <div class="mt-8 flex flex-wrap items-center justify-center gap-2">
-        <?php echo stiqon_motif_button('Motiv wählen'); ?>
-        <?php if ($args['other'] !== null) : ?>
-            <?php echo stiqon_button(esc_html($args['other']['label']), ['variant' => 'secondary', 'href' => $args['other']['url']]); ?>
-        <?php endif; ?>
+    <p class="text-lead mx-auto mt-6 max-w-xl text-ink-soft"><?php echo esc_html($args['lead']); ?></p>
+    <?php echo stiqon_motif_button('Motiv wählen', ['variant' => $tint === 'butter' ? 'strong' : 'primary', 'class' => 'mt-8']); ?>
     </div>
 </section>
 
@@ -64,8 +65,15 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
     <section class="wrap pb-16 lg:pb-28" aria-labelledby="galerie" x-data="galleryFilter" data-page="<?php echo esc_url($page); ?>" data-option-parameter="<?php echo esc_attr((string) $parameter); ?>">
         <h2 id="galerie" class="sr-only">Alle Ausführungen</h2>
 
+        <?php
+        // On a phone each group of filters is one row that scrolls sideways, out to both edges
+        // of the screen: wrapped, the pills of two groups filled the first screen before a single product.
+        // A finger swipes a row; from 40rem on, where a mouse may be at work, the pills wrap.
+        // The padding keeps a pill's focus ring – and the room around it a finger may tap – inside the row.
+        $row = 'flex items-center gap-2 max-sm:bleed-row max-sm:fade-edges max-sm:-mx-[clamp(1.25rem,4vw,2rem)] max-sm:-my-1.5 max-sm:self-stretch max-sm:py-1.5 sm:flex-wrap sm:justify-center';
+        ?>
         <div class="flex flex-col items-center gap-3">
-            <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Nach Produkt filtern">
+            <div class="<?php echo esc_attr($row); ?>" role="group" aria-label="Nach Produkt filtern">
                 <?php echo stiqon_chip('Alle', ['href' => $with('produkt', ''), 'active' => $selection['produkt'] === null, 'attributes' => ['data-filter' => 'produkt', 'data-value' => '', 'x-on:click' => 'choose']]); ?>
                 <?php foreach ($gallery['products'] as $product) : ?>
                     <?php echo stiqon_chip($product['name'], ['href' => $with('produkt', $product['slug']), 'active' => $selection['produkt'] === $product['slug'], 'attributes' => ['data-filter' => 'produkt', 'data-value' => $product['slug'], 'x-on:click' => 'choose']]); ?>
@@ -73,7 +81,7 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
             </div>
 
             <?php if ($axis !== null) : ?>
-                <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="<?php echo esc_attr('Nach '.$axis['label'].' filtern'); ?>">
+                <div class="<?php echo esc_attr($row); ?>" role="group" aria-label="<?php echo esc_attr('Nach '.$axis['label'].' filtern'); ?>">
                     <?php // "Jedes Material" was right for neuter labels only: "Jedes Farbe", "Jedes Größe". ?>
                     <?php echo stiqon_chip($axis['label'].': alle', ['href' => $with('option', ''), 'active' => $selection['option'] === null, 'attributes' => ['data-filter' => 'option', 'data-value' => '', 'x-on:click' => 'choose']]); ?>
                     <?php foreach ($axis['options'] as $option) : ?>
@@ -83,14 +91,16 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
             <?php endif; ?>
         </div>
 
-        <p class="text-label mt-6 text-center text-muted">
-            <span role="status" data-count><?php echo esc_html($count); ?></span>
-            · Preise inkl. MwSt., zzgl. Versand
+        <?php // Two parts that wrap as wholes: joined by a "·", a phone broke the line inside the second and left "Versand" alone. ?>
+        <p class="text-label mt-6 flex flex-wrap justify-center gap-x-3 text-muted">
+            <span role="status" data-count class="font-semibold text-ink"><?php echo esc_html($count); ?></span>
+            <span>Preise inkl. MwSt., zzgl. Versand</span>
         </p>
 
         <ul class="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-4 md:grid-cols-3 lg:mt-10 lg:grid-cols-4" data-cards x-on:click="open">
+            <?php // On the page's tint, as the stage above and the quick view – also a product that lies on another area's tint elsewhere, being in two. ?>
             <?php foreach ($gallery['cards'] as $card) : ?>
-                <?php echo stiqon_product_card($card, ! $matches($card)); ?>
+                <?php echo stiqon_product_card($card + ['tint' => $tint], ! $matches($card)); ?>
             <?php endforeach; ?>
         </ul>
 
@@ -106,5 +116,15 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
                 Beispielsortiment mit Beispielpreisen. Auswahl und Preise kommen später vom Drucklieferanten.
             </p>
         <?php endif; ?>
+    </section>
+<?php endif; ?>
+
+<?php if ($args['other'] !== null) : ?>
+    <?php // The related area closes the page on its own tint, in place of a second button beside the one in the stage. ?>
+    <section class="wrap pb-16 lg:pb-24">
+        <div class="<?php echo esc_attr('rounded-tile px-5 py-12 text-center lg:py-16 '.stiqon_tint_class($args['other']['tint'])); ?>">
+            <h2 class="text-title">Passend dazu: <?php echo esc_html($args['other']['name']); ?></h2>
+            <?php echo stiqon_button(esc_html($args['other']['label']).' '.stiqon_icon('arrow-right'), ['variant' => 'secondary', 'href' => $args['other']['url'], 'class' => 'mt-7']); ?>
+        </div>
     </section>
 <?php endif; ?>

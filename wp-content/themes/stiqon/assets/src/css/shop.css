@@ -45,8 +45,8 @@
 .woocommerce .woocommerce-Button,
 .woocommerce form.edit-account button[type='submit'],
 .woocommerce button[name='save_address'] {
-    background-color: var(--color-ink);
-    color: var(--color-paper);
+    background-color: var(--color-sun);
+    color: var(--color-ink);
 }
 
 .woocommerce .button.alt:hover,
@@ -58,7 +58,7 @@
 .woocommerce .woocommerce-Button:hover,
 .woocommerce form.edit-account button[type='submit']:hover,
 .woocommerce button[name='save_address']:hover {
-    background-color: var(--color-ink-soft);
+    background-color: var(--color-sun-deep);
 }
 
 .woocommerce :where(.button, button[type='submit']):disabled,
@@ -236,10 +236,12 @@
     left: 0;
 }
 
+/* Links in running text. A link the theme sets as a button there (inc/orders.php)
+   says so with no-underline: the utility alone would lose to this sheet. */
 .woocommerce label.checkbox a,
 .woocommerce .woocommerce-privacy-policy-text a,
 .woocommerce .woocommerce-shipping-destination a,
-.woocommerce-MyAccount-content a:not(.button) {
+.woocommerce-MyAccount-content a:not(.button, .no-underline) {
     text-decoration: underline;
     text-underline-offset: 3px;
 }
@@ -480,6 +482,18 @@
     padding-top: 0;
 }
 
+/* Where there is room, the drawing is larger: it is what a row is recognised by. */
+@media (min-width: 40rem) {
+    .woocommerce-cart-form__contents tr.cart_item {
+        grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+        column-gap: 1.25rem;
+    }
+
+    .woocommerce-cart-form__contents .product-thumbnail span {
+        width: 100%;
+    }
+}
+
 .woocommerce-cart-form__contents td {
     display: block;
     padding: 0;
@@ -620,17 +634,51 @@
     text-align: left;
 }
 
+/* A field on a grey surface is white, so it still reads as a place to type. */
 .woocommerce .shipping-calculator-form .input-text,
 .woocommerce .shipping-calculator-form select,
-.woocommerce-checkout #order_review .input-text {
+.woocommerce-checkout #order_review .input-text,
+.woocommerce #customer_login .input-text {
     background-color: var(--color-paper);
 }
 
-/* An empty cart. */
-.woocommerce .wc-empty-cart-message .shop-notice,
+/* An empty cart is the whole page, so it gets a stage of its own, and its
+   sentence stands on it as a statement in the headline face, a step below the
+   page's title – not as a line in a grey bar. Below it the shop's areas on
+   their tints (inc/shop.php), then WooCommerce's button, the one yellow. */
+.woocommerce-cart .woocommerce:has(.wc-empty-cart-message) {
+    gap: 1.5rem;
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 3rem);
+}
+
+/* The sentence carries "cart-empty" (inc/shop.php), so its look goes with it when
+   WooCommerce's script empties the cart in place and moves it up to the other messages. */
 .woocommerce .cart-empty {
     justify-content: center;
+    background-color: transparent;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 1.25rem + 1.1vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
     text-align: center;
+    text-wrap: balance;
+}
+
+/* Any other message on the stage – the product just removed, with the way to undo it –
+   is a card of paper: a grey card on the grey stage showed no edge. Messages here are
+   all the theme's (woocommerce/notices). */
+.woocommerce-cart .woocommerce:has(.wc-empty-cart-message) .shop-notice:not(.cart-empty) {
+    background-color: var(--color-paper);
+}
+
+/* The sentence's own box, once the script has moved the sentence out of it, holds
+   nothing but spaces – and took a gap of the stage. */
+.wc-empty-cart-message:not(:has(*)) {
+    display: none;
 }
 
 .woocommerce .return-to-shop {
@@ -676,8 +724,10 @@
     gap: 2.5rem;
 }
 
+/* Not the theme's own headings in the account (the card of the last order, inc/orders.php):
+   their style is in their class, which this rule – outside the layers – would override. */
 .woocommerce-checkout h3,
-.woocommerce-account .woocommerce h2,
+.woocommerce-account .woocommerce h2:not(.text-heading),
 .woocommerce-account .woocommerce h3,
 .woocommerce-order h2 {
     margin-bottom: 1rem;
@@ -705,11 +755,24 @@
     display: none;
 }
 
-/* A voucher, an account: lines that open a field or two. */
+/* A voucher, an account: lines that open a field or two. Most buyers need
+   neither, so they are plain lines above the form and not two bars that
+   outweigh its first heading. The second keeps close to the first. */
 .woocommerce-form-coupon-toggle .shop-notice,
 .woocommerce-form-login-toggle .shop-notice {
-    padding-block: 0.75rem;
+    background-color: transparent;
+    padding: 0;
+    color: var(--color-muted);
     font-size: 0.9375rem;
+}
+
+.woocommerce-form-coupon-toggle .shop-notice a,
+.woocommerce-form-login-toggle .shop-notice a {
+    color: var(--color-ink);
+}
+
+.woocommerce-form-login-toggle ~ .woocommerce-form-coupon-toggle {
+    margin-top: -1rem;
 }
 
 .woocommerce form.checkout_coupon,
@@ -852,13 +915,14 @@
     font-weight: 600;
 }
 
+/* Its ground is the product's tint (inc/shop.php): this sheet is unlayered, a
+   colour set here would cover the class. */
 .woocommerce .stiqon-order-drawing {
     position: absolute;
     top: 0;
     left: 0;
     width: 3.5rem;
     border-radius: var(--radius-control);
-    background-color: var(--color-paper);
     padding: 0.375rem;
 }
 
@@ -959,17 +1023,52 @@
     overflow-wrap: anywhere;
 }
 
-/* Where to send the money. */
-.woocommerce .woocommerce-bacs-bank-details ul.bacs_details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+/* Where to send the money: one card with everything a transfer asks for, a line
+   each – to whom, the account, and (added in inc/shop.php) how much and what to
+   write as its purpose. The sentence that asks for the transfer leads into it. */
+.woocommerce p:has(+ .woocommerce-bacs-bank-details) {
+    margin-bottom: -1rem;
+    font-weight: 500;
+}
+
+.woocommerce .woocommerce-bacs-bank-details {
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(1.25rem, 3vw, 2rem);
 }
 
 .woocommerce .woocommerce-bacs-bank-details .wc-bacs-bank-details-account-name {
     margin-block: 0 0.75rem;
     font-size: 1rem;
     font-weight: 600;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details {
+    display: block;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+    border-radius: 0;
+    padding: 0.75rem 0;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li:last-child {
+    padding-bottom: 0;
+}
+
+.woocommerce .woocommerce-bacs-bank-details ul.bacs_details li strong {
+    margin-top: 0;
+}
+
+/* The order's number is marked as text to be taken literally (inc/shop.php); it looks like the rest. */
+.woocommerce .woocommerce-bacs-bank-details code {
+    font: inherit;
 }
 
 .woocommerce table.woocommerce-table--order-details tbody td,
@@ -997,6 +1096,18 @@
 
 .woocommerce table.woocommerce-table--order-details .product-name a {
     font-weight: 600;
+}
+
+/* The ordered product drawn in front of its name (inc/orders.php), in the
+   checkout's tile, level with the first line. */
+.woocommerce-table--order-details td.product-name:has(.stiqon-order-drawing) {
+    position: relative;
+    height: 5rem;
+    padding-left: 4.25rem;
+}
+
+.woocommerce-table--order-details .stiqon-order-drawing {
+    top: 0.75rem;
 }
 
 .woocommerce .wc-item-meta {
@@ -1065,7 +1176,7 @@
 .woocommerce-MyAccount-navigation ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: 0.5rem;
 }
 
 @media (min-width: 48rem) {
@@ -1074,20 +1185,39 @@
     }
 }
 
+/* On a phone the entries are chips, like the filters of an area; from 48rem,
+   beside the content, a quiet list. */
 .woocommerce-MyAccount-navigation a {
     display: flex;
     height: 2.75rem;
     align-items: center;
     border-radius: 999px;
+    background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
     padding-inline: 1rem;
     font-weight: 600;
     letter-spacing: 0.0125em;
     transition: background-color 200ms var(--ease-soft);
 }
 
-.woocommerce-MyAccount-navigation a:hover,
+.woocommerce-MyAccount-navigation a:hover {
+    background-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
+}
+
+@media (min-width: 48rem) {
+    .woocommerce-MyAccount-navigation a {
+        background-color: transparent;
+    }
+
+    .woocommerce-MyAccount-navigation a:hover {
+        background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+    }
+}
+
+/* The page that is open is the choice that was made: ink, as a chosen chip is.
+   Last, so that it also wins over the hover. */
 .woocommerce-MyAccount-navigation .is-active a {
-    background-color: var(--color-mist);
+    background-color: var(--color-ink);
+    color: var(--color-paper);
 }
 
 /* Logging in and registering: one or two forms side by side. */
@@ -1095,6 +1225,35 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     gap: 2.5rem;
+}
+
+/* Two forms are two ways in: each stands on a card of its own, with its one
+   button across the card. */
+.woocommerce #customer_login {
+    gap: 1rem;
+}
+
+.woocommerce #customer_login > div {
+    border-radius: var(--radius-tile);
+    background-color: var(--color-mist);
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+/* Where the two cards stand below each other and are wider than a form may get,
+   the form fills its card all the same. */
+.woocommerce #customer_login form {
+    max-width: none;
+}
+
+.woocommerce #customer_login button[type='submit'] {
+    width: 100%;
+    height: 3rem;
+}
+
+/* "Stay logged in" and the button share a paragraph in WooCommerce's markup:
+   without room of its own the button touches the box above it. */
+.woocommerce .woocommerce-form-login__rememberme ~ .woocommerce-form-login__submit {
+    margin-top: 1rem;
 }
 
 .woocommerce form.woocommerce-form-login,

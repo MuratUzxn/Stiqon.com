@@ -13,6 +13,12 @@ import { rank } from './search-match.js';
 const HITS = 8;
 const SUGGESTIONS = 5;
 
+/**
+ * The tint a row's picture lies on, by the area's tint in the list ("c"). Written
+ * out in full so the stylesheet's scan finds them, as in stiqon_tint_class().
+ */
+const TINTS = { butter: 'bg-butter', peach: 'bg-peach', sky: 'bg-sky', mint: 'bg-mint', lilac: 'bg-lilac', rose: 'bg-rose', mist: 'bg-mist' };
+
 /** What there is to find. Kept out of the component: a list this size need not be watched for changes. */
 let entries = [];
 
@@ -69,7 +75,7 @@ const component = () => ({
     },
 
     get nothing() {
-        return this.state === 'ready' && this.typed && this.hits.length === 0;
+        return this.state === 'ready' && this.typed && this.total === 0;
     },
 
     get unavailable() {
@@ -82,12 +88,17 @@ const component = () => ({
     },
 
     get heading() {
-        return this.typed ? 'Treffer' : 'Vorschläge';
+        return this.typed && this.total > 0 ? 'Treffer' : 'Vorschläge';
     },
 
     /** The id of the row the keyboard is on, for aria-activedescendant. */
     get active() {
         return this.hits[this.cursor]?.id ?? null;
+    },
+
+    /** The class that lays a row's picture on its area's tint; none keeps the grey. */
+    tint(hit) {
+        return TINTS[hit.c] ?? '';
     },
 
     show() {
@@ -111,11 +122,17 @@ const component = () => ({
     },
 
     search() {
+        // What is typed is shown from the top. The sheet and its list scroll each on their own: on a
+        // short window the arrow keys may have scrolled the sheet down to a suggestion, and on any
+        // window the list down to its last rows – where the best of the new hits would be out of view.
+        this.$root.scrollTop = 0;
+        document.getElementById('suche-treffer').scrollTop = 0;
+
         // Before anything is typed: the areas and the first products, as a way in.
-        const found = this.typed
-            ? rank(entries, this.query)
-            : entries.map((entry, position) => (entry.w > 1 ? position : -1)).filter((position) => position >= 0);
-        const shown = found.slice(0, this.typed ? HITS : SUGGESTIONS);
+        const suggestions = () => entries.map((entry, position) => (entry.w > 1 ? position : -1)).filter((position) => position >= 0);
+        const found = this.typed ? rank(entries, this.query) : suggestions();
+        // Nothing fits what was typed: below the message, the way in that the empty field offers.
+        const shown = this.typed && found.length === 0 ? suggestions().slice(0, SUGGESTIONS) : found.slice(0, this.typed ? HITS : SUGGESTIONS);
 
         this.total = found.length;
         this.cursor = -1;

@@ -92,7 +92,7 @@ function stiqon_icon(string $name, string $class = '', array $attributes = []): 
  * A pill button, or a link that looks like one when "href" is given.
  *
  * @param  string  $content  inner markup: escaped text, optionally with an icon
- * @param  array{variant?: string, size?: string, href?: ?string, type?: string, class?: string, attributes?: array<string, string|int|bool|null>}  $options  variant: primary, secondary, quiet, on-night, on-night-secondary; size: md (44 px) or sm (36 px)
+ * @param  array{variant?: string, size?: string, href?: ?string, type?: string, class?: string, attributes?: array<string, string|int|bool|null>}  $options  variant: primary, strong, secondary, quiet, on-night, on-night-secondary; size: md (44 px) or sm (36 px)
  */
 function stiqon_button(string $content, array $options = []): string
 {
@@ -107,9 +107,12 @@ function stiqon_button(string $content, array $options = []): string
         'md' => 'h-11 px-4 text-base',
     ];
 
-    // "secondary" is a translucent grey, so it reads as a button on white and on grey surfaces alike.
+    // "primary" is the one button a page is about: yellow, with dark lettering. "strong" stands in
+    // for it where the ground is yellow itself. "secondary" is a translucent grey, so it reads as a
+    // button on paper and on every tint alike.
     $variants = [
-        'primary' => 'bg-ink text-paper hover:bg-ink-soft',
+        'primary' => 'bg-sun text-ink hover:bg-sun-deep',
+        'strong' => 'bg-ink text-paper hover:bg-ink-soft',
         'secondary' => 'bg-ink/8 text-ink hover:bg-ink/14',
         'quiet' => 'text-ink hover:bg-ink/8',
         'on-night' => 'bg-paper text-ink hover:bg-mist-deep',
@@ -177,7 +180,10 @@ function stiqon_chip(string $label, array $options = []): string
  * The link is the title alone, stretched over the whole card: wrapped around
  * the drawing it would carry the lettering of the sample motif as its text.
  *
- * @param  array{key: string, product: WC_Product, slug: string, title: string, option: ?string, subtitle: ?string, chosen: array<string, string>, url: string, price: ?float}  $card
+ * The card lies on the tint of the product's area, or on the one given as
+ * "tint" – an area page gives its own.
+ *
+ * @param  array{key: string, product: WC_Product, slug: string, title: string, option: ?string, subtitle: ?string, chosen: array<string, string>, url: string, price: ?float, tint?: string}  $card
  */
 function stiqon_product_card(array $card, bool $hidden = false): string
 {
@@ -187,8 +193,9 @@ function stiqon_product_card(array $card, bool $hidden = false): string
 
     $details = array_filter([
         $card['subtitle'] !== null ? '<span data-subtitle>'.esc_html($card['subtitle']).'</span>' : null,
-        // wc_price() returns finished markup. The price stays on one line.
-        $card['price'] !== null ? '<span class="whitespace-nowrap" data-price>ab '.wc_price($card['price']).'</span>' : null,
+        // wc_price() returns finished markup. The price is a line of its own, in ink: joined to the
+        // option with a "·", it broke at the dot in the narrow cards of a phone.
+        $card['price'] !== null ? '<span class="block whitespace-nowrap text-ink" data-price>ab '.wc_price($card['price']).'</span>' : null,
     ]);
 
     // "data-summary" is for the quick view, which shows the card large with a sentence about the product.
@@ -199,10 +206,11 @@ function stiqon_product_card(array $card, bool $hidden = false): string
         'data-summary' => $card['summary'] ?? '',
         'hidden' => $hidden,
     ]).'>'
-        .stiqon_stage($view, 'mist', 'transition-colors duration-200 ease-soft group-hover:bg-mist-deep')
+        // The card lies on the tint it is given, else on its area's; under the pointer it darkens a little as a whole.
+        .stiqon_stage($view, $card['tint'] ?? stiqon_product_tint($card['product']), 'transition duration-200 ease-soft group-hover:brightness-[0.97]')
         .'<h3 class="mt-3 font-semibold hyphens-auto wrap-break-word"><a href="'.esc_url($card['url']).'" class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">'
         .esc_html($card['title']).'</a></h3>'
-        .($details !== [] ? '<p class="text-label text-muted">'.implode(' · ', $details).'</p>' : '')
+        .($details !== [] ? '<p class="text-label text-muted">'.implode(' ', $details).'</p>' : '')
         .'</li>';
 }
 

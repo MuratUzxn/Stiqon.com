@@ -47,13 +47,14 @@ $enquiry = $email !== '' && is_email($email) ? 'mailto:'.antispambot($email).'?s
     <ul class="mt-10 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:mt-14 lg:grid-cols-4">
         <?php foreach ($areas as $area) : ?>
             <li class="group relative">
+                <?php // The photos stand on a cool studio grey. Multiplied onto the sand of the tile they take the warmth of the page. ?>
                 <div class="overflow-hidden rounded-card bg-mist">
                     <?php if ($area['photo'] !== null) : ?>
                         <img
                             src="<?php echo esc_url(get_theme_file_uri("assets/brand/sortiment/{$area['photo']['file']}.webp")); ?>"
                             width="400" height="320" loading="lazy" decoding="async"
                             alt="<?php echo esc_attr($area['photo']['alt']); ?>"
-                            class="aspect-[5/4] w-full object-cover transition-transform duration-300 ease-soft group-hover:scale-[1.03]"
+                            class="aspect-[5/4] w-full object-cover mix-blend-multiply transition-transform duration-300 ease-soft group-hover:scale-[1.03]"
                         >
                     <?php else : ?>
                         <?php // Decorative: the area's name below is the tile's text. ?>
@@ -64,8 +65,12 @@ $enquiry = $email !== '' && is_email($email) ? 'mailto:'.antispambot($email).'?s
                 </div>
                 <?php // The count under the name: beside it, long names pushed it onto a line of its own on phones, short ones did not. ?>
                 <p class="mt-3 flex flex-col px-1">
-                    <?php // The name is the link, stretched over the whole tile. ?>
-                    <a href="<?php echo esc_url($area['url']); ?>" class="text-heading rounded-sm after:absolute after:inset-0"><?php echo esc_html($area['name']); ?></a>
+                    <?php
+                    // The name is the link, stretched over the whole tile. Wider than its card – text spaced wider
+                    // (WCAG 1.4.12) at 320 px –, it breaks at a syllable, as a product card's title does: unbroken,
+                    // "Verpackungen" ran off the page.
+                    ?>
+                    <a href="<?php echo esc_url($area['url']); ?>" class="text-heading hyphens-auto wrap-break-word rounded-sm after:absolute after:inset-0"><?php echo esc_html($area['name']); ?></a>
                     <span class="text-label text-muted"><?php echo esc_html(match ($area['products']) {
                         0 => 'Demnächst',
                         1 => '1 Produkt',
