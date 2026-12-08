@@ -7,6 +7,7 @@ use Stiqon\Shop\Catalog\Choice;
 use Stiqon\Shop\Catalog\Gallery;
 use Stiqon\Shop\Catalog\ProductView;
 use Stiqon\Shop\Mockup\Kinds;
+use Stiqon\Shop\Performance\Products;
 use Stiqon\Shop\Plugin;
 use WC_Product;
 use WC_Product_Attribute;
@@ -171,6 +172,17 @@ final class Index
         $entries = self::concealed() ? [] : self::entries();
         $hits = Matcher::rank($entries, $query);
         $found = ['query' => $query, 'total' => count($hits), 'areas' => [], 'cards' => []];
+        $ids = [];
+
+        // The products among the results, read together instead of one after the other – with
+        // the options of their variations, which their cards are drawn with.
+        foreach (array_slice($hits, 0, max(0, $limit)) as $position) {
+            if ($entries[$position]['kind'] !== 'area') {
+                $ids[] = (int) $entries[$position]['id'];
+            }
+        }
+
+        Products::load($ids);
 
         foreach (array_slice($hits, 0, max(0, $limit)) as $position) {
             $entry = $entries[$position];
@@ -337,15 +349,17 @@ final class Index
      */
     private static function gather(): array
     {
-        $products = wc_get_products([
+        // The ids first: the products are then read together, not one after the other.
+        $products = Products::load(array_map('intval', (array) wc_get_products([
             'status' => 'publish',
             'visibility' => 'search',
             // WordPress keeps posts behind a password out of its search, too.
             'has_password' => false,
             'limit' => -1,
-            'orderby' => 'menu_order',
-            'order' => 'ASC',
-        ]);
+            // Equals by their ids, as before: the database hands over the ids of equals in no order of its own.
+            'orderby' => ['menu_order' => 'ASC', 'ID' => 'ASC'],
+            'return' => 'ids',
+        ])));
 
         $areas = [];
         $entries = [];

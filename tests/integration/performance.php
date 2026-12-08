@@ -10,9 +10,12 @@
  */
 
 use Stiqon\Shop\Catalog\Gallery;
+use Stiqon\Shop\Catalog\ProductView;
 use Stiqon\Shop\Performance\Options;
 use Stiqon\Shop\Performance\Pages;
+use Stiqon\Shop\Performance\Products;
 use Stiqon\Shop\Performance\WithdrawalScript;
+use Stiqon\Shop\Search\Index;
 
 $problems = [];
 
@@ -44,6 +47,39 @@ $queries = static function (callable $work): array {
     }
 
     return $sent;
+};
+
+/**
+ * The posts read by themselves, a query each: the post (get_post(), or
+ * _prime_post_caches() for one), its meta data as WordPress keeps it
+ * (update_meta_cache() for one), and WooCommerce's copy of that
+ * (WC_Data_Store_WP::read_meta()).
+ *
+ * @param  list<string>  $sent
+ * @return list<int>
+ */
+$readAlone = static function (array $sent): array {
+    $ids = [];
+    $alone = [
+        '/^\s*SELECT\s+\S*\*\s+FROM\s+\S*posts\s+WHERE\s+ID\s*(?:=\s*(\d+)\s+LIMIT\s+1|IN\s*\(\s*(\d+)\s*\))\s*$/i',
+        '/^\s*SELECT\s+post_id,\s*meta_key,\s*meta_value(?:,\s*meta_id)?\s+FROM\s+\S*postmeta\s+WHERE\s+post_id\s+IN\s*\(\s*(\d+)\s*\)/i',
+        '/^\s*SELECT\s+meta_id\s+as\s+meta_id,\s*meta_key,\s*meta_value\s+FROM\s+\S+\s+WHERE\s+post_id\s*=\s*(\d+)/i',
+    ];
+
+    foreach ($sent as $query) {
+        foreach ($alone as $pattern) {
+            if (preg_match($pattern, $query, $match) === 1) {
+                $ids[] = (int) max(array_slice($match, 1));
+            }
+        }
+    }
+
+    return $ids;
+};
+
+/** As at the start of a request: nothing read so far is remembered. */
+$fresh = static function (): void {
+    wp_cache_flush();
 };
 
 /**
@@ -501,6 +537,218 @@ try {
 }
 
 $counted('Back as set up');
+
+// --- Products read together -----------------------------------------------------------
+
+/** A card as data: the product by its id. */
+$plain = static fn (array $cards): array => array_map(static fn (array $card): array => ['product' => $card['product']->get_id()] + $card, $cards);
+
+/**
+ * The cards of an area as they were drawn before the products were read together:
+ * in the shop's order, products at the same place in it by their ids.
+ */
+$oracle = static function (string $slug): array {
+    $products = wc_get_products(['category' => [$slug], 'status' => 'publish', 'visibility' => 'catalog', 'has_password' => false, 'limit' => -1]);
+    usort($products, static fn (WC_Product $one, WC_Product $other): int => [$one->get_menu_order(), $one->get_id()] <=> [$other->get_menu_order(), $other->get_id()]);
+    $cards = [];
+
+    foreach ($products as $product) {
+        array_push($cards, ...Gallery::cards($product, ProductView::visible($product)));
+    }
+
+    return $cards;
+};
+
+foreach (array_keys(stiqon_required_pages()) as $slug) {
+    $fresh();
+    $gallery = [];
+    $sent = $queries(static function () use ($slug, &$gallery): void {
+        $gallery = Gallery::of($slug);
+    });
+    $shown = array_map(static fn (array $card): int => $card['product']->get_id(), $gallery['cards']);
+
+    $expect($plain($gallery['cards']) === $plain($oracle($slug)), "Read together, the products of the area {$slug} are drawn differently.");
+    $expect(array_intersect($readAlone($sent), $shown) === [], "On the page of the area {$slug}, products are still read one by one: ".implode(', ', array_unique(array_intersect($readAlone($sent), $shown))));
+}
+
+// What WooCommerce notes down about a product with variations is read ahead with the products, under
+// the names it reads ahead itself as it loads one (Products::TRANSIENTS): loading them then asks for
+// none of it again. Should an update of WooCommerce note down more, or under other names, it asks again
+// for each product – the pages look the same, and only this says so.
+$variables = array_map('intval', (array) wc_get_products(['type' => 'variable', 'status' => 'publish', 'limit' => -1, 'return' => 'ids']));
+$fresh();
+Products::prime($variables);
+$sent = $queries(static function () use ($variables): void {
+    foreach ($variables as $id) {
+        wc_get_product($id);
+    }
+});
+// A query among the settings for a transient of one of these products, by the id it ends with.
+$noted = array_values(array_filter($sent, static fn (string $query): bool => preg_match('/\bFROM\s+\S*options\b/i', $query) === 1
+    && preg_match_all('/_transient_(?:timeout_)?[a-z_]+?_(\d+)\b/i', $query, $ids) > 0
+    && array_intersect(array_map('intval', $ids[1]), $variables) !== []));
+
+$expect(count($variables) > 1 && $noted === [], 'Products with variations read together, WooCommerce still asks for what it noted down about them: '.implode(' | ', array_slice($noted, 0, 2)));
+
+// Products at the same place in the shop's order keep theirs among themselves: by their ids –
+// asked for ids alone, the database hands over equals in no order of its own.
+$flyers = array_map('intval', (array) wc_get_products(['category' => ['flyer'], 'status' => 'publish', 'limit' => -1, 'return' => 'ids']));
+$places = [];
+
+try {
+    foreach ($flyers as $id) {
+        $places[$id] = (int) get_post_field('menu_order', $id);
+        wp_update_post(['ID' => $id, 'menu_order' => 0]);
+    }
+
+    // The database settles equals one way for one connection and another for the next: the order it
+    // is asked for is checked as well.
+    $unsettled = static fn (array $sent): array => array_values(array_filter($sent, static fn (string $query): bool => preg_match('/ORDER\s+BY\s+\S*menu_order\s+ASC(?!\s*,\s*\S*\bID\s+ASC)/i', $query) === 1));
+
+    $fresh();
+    $gallery = [];
+    $sent = $queries(static function () use (&$gallery): void {
+        $gallery = Gallery::of('flyer');
+    });
+
+    $expect(count($flyers) > 2, 'The area flyer has too few products to put at the same place: check the test against it.');
+    $expect($plain($gallery['cards']) === $plain($oracle('flyer')), 'Products at the same place in the shop\'s order change places on the page of the area flyer.');
+    $expect($unsettled($sent) === [], 'Asking for the products of an area, the shop leaves the order of products at the same place to the database.');
+
+    Index::forget();
+    $entries = [];
+    $sent = $queries(static function () use (&$entries): void {
+        $entries = Index::entries();
+    });
+    $listed = array_values(array_unique(array_filter(array_map(static fn (array $entry): int => (int) ($entry['id'] ?? 0), $entries), static fn (int $id): bool => in_array($id, $flyers, true))));
+    $sorted = $listed;
+    sort($sorted);
+
+    $expect(count($listed) > 2 && $listed === $sorted, 'Products at the same place in the shop\'s order change places in what search looks through.');
+    $expect($unsettled($sent) === [], 'Gathering what search looks through, the shop leaves the order of products at the same place to the database.');
+} finally {
+    foreach ($places as $id => $place) {
+        wp_update_post(['ID' => $id, 'menu_order' => $place]);
+    }
+
+    Index::forget();
+}
+
+// A product page: its variations are written into the page – read together, written the same.
+$product = wc_get_product(get_page_by_path('runde-sticker', OBJECT, 'product'));
+
+if ($product instanceof WC_Product_Variable) {
+    $GLOBALS['product'] = $product;
+    $children = array_map('intval', $product->get_children());
+
+    // The quantity field gets a new id each time it is drawn.
+    $render = static function (): string {
+        ob_start();
+        do_action('woocommerce_variable_add_to_cart');
+
+        return (string) preg_replace('/quantity_[0-9a-f]+/', 'quantity_', (string) ob_get_clean());
+    };
+
+    $fresh();
+    $together = '';
+    $sent = $queries(static function () use ($render, &$together): void {
+        $together = $render();
+    });
+
+    remove_action('woocommerce_variable_add_to_cart', [Products::class, 'variations'], 0);
+    $fresh();
+    $alone = $render();
+    add_action('woocommerce_variable_add_to_cart', [Products::class, 'variations'], 0);
+
+    $expect(count($children) <= 30 && str_contains($together, 'data-product_variations="[{'), 'The product page of runde-sticker no longer carries its variations: check the test against it.');
+    $expect($together === $alone, 'Read together, the variations of runde-sticker are written into its page differently.');
+    $expect(array_intersect($readAlone($sent), $children) === [], 'On the page of runde-sticker, its variations are still read one by one: '.implode(', ', array_unique(array_intersect($readAlone($sent), $children))));
+
+    unset($GLOBALS['product']);
+}
+
+// Search: the entries are gathered, and the results read, with the products read together –
+// and come out as they do from products WooCommerce read by itself, one by one.
+
+/**
+ * The products read one by one, as WooCommerce reads them by itself, its copy of
+ * their meta data included: what is read together afterwards is already there.
+ *
+ * @param  list<int>  $ids
+ */
+$alone = static function (array $ids): void {
+    foreach ($ids as $id) {
+        $product = wc_get_product($id);
+
+        if ($product instanceof WC_Product) {
+            $product->get_meta_data();
+        }
+    }
+};
+
+$fresh();
+Index::forget();
+$gathered = [];
+$sent = $queries(static function () use (&$gathered): void {
+    $gathered = Index::entries();
+});
+$indexed = array_values(array_unique(array_map(static fn (array $entry): int => (int) ($entry['id'] ?? 0), array_filter($gathered, static fn (array $entry): bool => $entry['kind'] !== 'area'))));
+
+$expect($indexed !== [] && array_intersect($readAlone($sent), $indexed) === [], 'Gathering what search looks through, products are still read one by one: '.implode(', ', array_unique(array_intersect($readAlone($sent), $indexed))));
+
+$fresh();
+$alone($indexed);
+Index::forget();
+$expect(Index::entries() === $gathered, 'Read together, the products are gathered differently for what search looks through.');
+
+// WooCommerce's copy of the meta data, read ahead, is the copy it reads by itself: the same rows, ids and values.
+$copies = static function (array $ids): array {
+    $copies = [];
+
+    foreach ($ids as $id) {
+        $product = wc_get_product($id);
+        $copies[$id] = $product instanceof WC_Product ? array_map(static fn (WC_Meta_Data $meta): array => $meta->get_data(), $product->get_meta_data()) : null;
+    }
+
+    return $copies;
+};
+$variable = wc_get_product(get_page_by_path('runde-sticker', OBJECT, 'product'));
+$read = [...$indexed, ...($variable instanceof WC_Product ? array_map('intval', $variable->get_children()) : [])];
+
+$fresh();
+Products::prime($read);
+$ahead = $copies($read);
+$fresh();
+$byItself = $copies($read);
+$differ = array_keys(array_filter($ahead, static fn (mixed $copy, int $id): bool => $copy !== $byItself[$id], ARRAY_FILTER_USE_BOTH));
+
+$expect(count(array_filter($byItself, static fn (mixed $copy): bool => $copy !== [] && $copy !== null)) > 0, 'No product has meta data of WooCommerce\'s to compare: check the test against it.');
+$expect($differ === [], 'Read ahead, WooCommerce\'s copy of the meta data of these products differs from what it reads by itself: '.implode(', ', $differ));
+
+$fresh();
+$found = [];
+$sent = $queries(static function () use (&$found): void {
+    $found = Index::find('sticker', 48);
+});
+$hits = array_map(static fn (array $card): int => $card['product']->get_id(), $found['cards']);
+$variations = [];
+
+foreach ($found['cards'] as $card) {
+    if ($card['product'] instanceof WC_Product_Variable) {
+        array_push($variations, ...array_map('intval', $card['product']->get_visible_children()));
+    }
+}
+
+// The cards of the results are drawn with the options of the products' variations.
+$unread = array_values(array_filter(array_unique($variations), static fn (int $id): bool => wp_cache_get($id, 'post_meta') === false));
+
+$expect($hits !== [] && array_intersect($readAlone($sent), $hits) === [], 'Searching for "sticker", the products found are still read one by one: '.implode(', ', array_unique(array_intersect($readAlone($sent), $hits))));
+$expect($variations !== [] && $unread === [], 'Searching for "sticker", the variations of the products found are left to be read product by product: '.implode(', ', $unread));
+
+$fresh();
+$alone($hits);
+$again = Index::find('sticker', 48);
+$expect($plain($again['cards']) === $plain($found['cards']) && $again['areas'] === $found['areas'] && $again['total'] === $found['total'], 'Read together, the products found for "sticker" are shown differently.');
 
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);

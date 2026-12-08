@@ -2,6 +2,7 @@
 
 namespace Stiqon\Shop\Catalog;
 
+use Stiqon\Shop\Performance\Products;
 use Stiqon\Shop\Plugin;
 use WC_Product;
 use WP_Term;
@@ -220,16 +221,19 @@ final class Gallery
             return [];
         }
 
-        $products = wc_get_products($more + ($category === null ? [] : ['category' => [$category]]) + [
+        // The ids first: the products are then read together, not one after the other.
+        $ids = wc_get_products(['return' => 'ids'] + $more + ($category === null ? [] : ['category' => [$category]]) + [
             'status' => 'publish',
             'visibility' => 'catalog',
             'has_password' => false,
             'limit' => -1,
-            'orderby' => 'menu_order',
-            'order' => 'ASC',
+            // Products at the same place in the order by their ids, as the shop has always shown
+            // them: asked for ids alone, the database hands over equals in no order of its own.
+            'orderby' => ['menu_order' => 'ASC', 'ID' => 'ASC'],
         ]);
+        $ids = is_array($ids) ? array_map('intval', array_values($ids)) : [];
 
-        return is_array($products) ? array_values($products) : [];
+        return ($more['return'] ?? null) === 'ids' ? $ids : Products::load($ids);
     }
 
     /**
