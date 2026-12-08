@@ -22,6 +22,7 @@ final class Plugin
         register_activation_hook($file, [Setup\Defaults::class, 'apply']);
         register_deactivation_hook($file, [Content\References::class, 'forgetAddresses']);
 
+        Setup\Defaults::register();
         Catalog\AddToCart::register();
         Catalog\Names::register();
         Catalog\SupplierCataloguePage::register();

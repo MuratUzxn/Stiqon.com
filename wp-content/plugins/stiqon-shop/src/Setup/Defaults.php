@@ -30,6 +30,24 @@ final class Defaults
     /** Names of the settings that have been applied, so none is applied twice. */
     public const APPLIED = 'stiqon_shop_defaults_applied';
 
+    /**
+     * Ties WooCommerce's promotions to its setting for suggestions of
+     * extensions, which WooCommerce itself does not: twice a day it fetches
+     * them from woocommerce.com – with the shop's address and country – for its
+     * menu, the lists of orders and coupons and the pages of its own app (Home,
+     * Marketing, Extensions). While suggestions are switched off, as the shop
+     * starts, there are none of those either; switched on again, they come back.
+     */
+    public static function register(): void
+    {
+        add_filter('woocommerce_marketplace_suppress_promotions', [self::class, 'withoutPromotions']);
+    }
+
+    public static function withoutPromotions(mixed $suppress): bool
+    {
+        return (bool) $suppress || get_option('woocommerce_show_marketplace_suggestions', 'yes') === 'no';
+    }
+
     public static function apply(): void
     {
         $applied = array_values(array_filter((array) get_option(self::APPLIED, []), 'is_string'));

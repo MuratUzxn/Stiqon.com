@@ -37,6 +37,54 @@ try {
     $run("option update {$option} {$default}");
 }
 
+// WooCommerce's promotions follow its setting for suggestions: switched off, none are fetched.
+$suggestions = static fn (string $value): Closure => static fn (): string => $value;
+$fetched = [];
+$guard = static function (mixed $pre, array $args, string $url) use (&$fetched): WP_Error {
+    $fetched[] = $url;
+
+    return new WP_Error('stiqon_check', 'This check sends nothing.');
+};
+$stored = [];
+
+foreach (['_transient_woocommerce_marketplace_promotions_v2', '_transient_timeout_woocommerce_marketplace_promotions_v2'] as $name) {
+    $stored[$name] = get_option($name, null);
+}
+
+add_filter('pre_http_request', $guard, PHP_INT_MAX, 3);
+add_filter('pre_option_woocommerce_show_marketplace_suggestions', $off = $suggestions('no'));
+
+try {
+    if (apply_filters('woocommerce_marketplace_suppress_promotions', false) !== true) {
+        $problems[] = 'With suggestions of extensions switched off, WooCommerce still shows its promotions.';
+    }
+
+    if (! class_exists('WC_Admin_Marketplace_Promotions')) {
+        $problems[] = 'WooCommerce\'s promotions are not where this check looks for them (WC_Admin_Marketplace_Promotions).';
+    } else {
+        WC_Admin_Marketplace_Promotions::update_promotions();
+
+        if ($fetched !== []) {
+            $problems[] = 'With suggestions of extensions switched off, WooCommerce still fetches its promotions: '.implode(', ', $fetched);
+        }
+    }
+
+    remove_filter('pre_option_woocommerce_show_marketplace_suggestions', $off);
+    add_filter('pre_option_woocommerce_show_marketplace_suggestions', $on = $suggestions('yes'));
+
+    if (apply_filters('woocommerce_marketplace_suppress_promotions', false) !== false) {
+        $problems[] = 'With suggestions of extensions switched on again, WooCommerce\'s promotions stay away.';
+    }
+} finally {
+    remove_filter('pre_http_request', $guard, PHP_INT_MAX);
+    remove_filter('pre_option_woocommerce_show_marketplace_suggestions', $off);
+    remove_filter('pre_option_woocommerce_show_marketplace_suggestions', $on ?? $off);
+
+    foreach ($stored as $name => $value) {
+        $value === null ? delete_option($name) : update_option($name, $value, false);
+    }
+}
+
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
     WP_CLI::halt(1);
