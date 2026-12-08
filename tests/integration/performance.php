@@ -10,6 +10,7 @@
  */
 
 use Stiqon\Shop\Performance\Options;
+use Stiqon\Shop\Performance\Pages;
 
 $problems = [];
 
@@ -41,6 +42,30 @@ $queries = static function (callable $work): array {
     }
 
     return $sent;
+};
+
+/**
+ * The settings a piece of work asks for.
+ *
+ * @return list<string>
+ */
+$asked = static function (callable $work): array {
+    $names = [];
+    $note = static function (mixed $pre, string $name) use (&$names): mixed {
+        $names[$name] = true;
+
+        return $pre;
+    };
+
+    add_filter('pre_option', $note, PHP_INT_MAX, 2);
+
+    try {
+        $work();
+    } finally {
+        remove_filter('pre_option', $note, PHP_INT_MAX);
+    }
+
+    return array_keys($names);
 };
 
 /**
@@ -113,6 +138,143 @@ if ($before[$late] === $none) {
 
     $expect(get_option($late, $none) === $none, "A setting deleted after the settings were read ahead ({$late}) is still read.");
 }
+
+// --- The pages of the shop and of its legal texts ---------------------------------------
+
+/** The pages WooCommerce, Germanized and the footer of every page look at, as they look. */
+$looked = static function (): array {
+    $ids = array_map('wc_get_page_id', ['shop', 'cart', 'checkout', 'myaccount', 'terms', 'refund_returns', 'revocation', 'data_security', 'imprint', 'payment_methods', 'shipping_costs', 'withdraw_from_contract']);
+    $ids[] = (int) get_option('wp_page_for_privacy_policy');
+
+    if (function_exists('eu_owb_get_withdrawal_page_id')) {
+        $ids[] = (int) eu_owb_get_withdrawal_page_id();
+    }
+
+    foreach ($ids as $id) {
+        if ($id > 0) {
+            get_post($id);
+        }
+    }
+
+    return $ids;
+};
+
+$expect(has_action('init', [Pages::class, 'prime']) === 1, 'The pages of the shop are no longer read ahead before WooCommerce and Germanized look at them (init, 1).');
+
+$pages = [];
+$settings = $asked(static function () use ($looked, &$pages): void {
+    $pages = $looked();
+});
+
+// As at the start of a request: of the settings the pages are found by, what the plugin reads ahead; no page read yet.
+$forget($settings);
+Options::prime();
+
+foreach ((array) get_posts(['post_type' => 'page', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids']) as $id) {
+    clean_post_cache((int) $id);
+}
+
+$ahead = $queries(static fn () => Pages::prime());
+$later = $queries(static function () use ($looked, &$then): void {
+    $then = $looked();
+});
+
+$expect(count($ahead) === 1, 'Reading the pages of the shop ahead takes '.count($ahead).' queries instead of one: '.implode(' | ', $ahead));
+$expect($later === [], 'Read ahead, the pages of the shop are still read one by one: '.implode(' | ', $later));
+$expect($then === $pages, 'Read ahead, WooCommerce and Germanized settle on other pages: '.wp_json_encode($pages).' before, '.wp_json_encode($then).' after.');
+
+// --- The theme's pages ----------------------------------------------------------------
+
+/** What the theme said about its pages before it looked them up together: get_page_by_path(), one by one. */
+$alone = static function (string $slug): array {
+    $page = get_page_by_path($slug);
+    $published = $page instanceof WP_Post && $page->post_status === 'publish';
+
+    return [$page?->ID, $published, $published ? get_permalink($page) : home_url("/{$slug}/")];
+};
+
+$same = static function (string $when) use ($expect, $alone): void {
+    foreach (array_keys(stiqon_required_pages()) as $slug) {
+        $together = [stiqon_page($slug)?->ID, stiqon_page_published($slug), stiqon_page_url($slug)];
+
+        $expect($together === $alone($slug), "{$when}: for the area {$slug} the theme says ".wp_json_encode($together).', WordPress '.wp_json_encode($alone($slug)).'.');
+    }
+};
+
+// Whatever earlier work kept is forgotten: the first look is the one each page of the shop makes.
+wp_cache_set_posts_last_changed();
+
+$first = count($queries(static fn () => stiqon_areas()));
+
+// The link to the references asks once, too – not part of what is counted here.
+stiqon_navigation();
+
+$again = count($queries(static function (): void {
+    stiqon_areas();
+    stiqon_navigation();
+
+    foreach (array_keys(stiqon_required_pages()) as $slug) {
+        stiqon_page_url($slug);
+    }
+}));
+
+$expect($first === 1, "The navigation asks the database {$first} times for the pages of the areas instead of once.");
+$expect($again === 0, "Asked again, the navigation asks the database {$again} more times.");
+
+$same('As set up');
+
+$flyer = get_page_by_path('flyer');
+$made = [];
+
+try {
+    // A second page under the same name – a draft can share it – and pages of the areas' names further down:
+    // none of them is the page under the address.
+    $made[] = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_name' => 'flyer', 'post_title' => 'Flyer (Entwurf)'], true);
+    $made[] = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_name' => 'sticker', 'post_title' => 'Sticker (Unterseite)', 'post_parent' => $flyer->ID], true);
+    $made[] = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_name' => 'flyer', 'post_title' => 'Flyer (Unterseite)', 'post_parent' => get_page_by_path('sticker')?->ID], true);
+
+    $same('With a draft of the same name and pages of the areas\' names further down');
+
+    // The area's page is withdrawn: the draft does not stand in for it, nor does the page further down.
+    wp_update_post(['ID' => $flyer->ID, 'post_status' => 'draft']);
+    $same('With the page of the area withdrawn');
+    $expect(! stiqon_page_published('flyer'), 'With its page withdrawn, the area "flyer" is still offered.');
+
+    // Pictures under the same name. WordPress gives a picture a name of its own while a page
+    // has it, so they are named here as an import or an old database may have left them.
+    $pictures = [];
+
+    foreach (['Flyer (Bild)', 'Flyer (zweites Bild)'] as $title) {
+        $picture = wp_insert_attachment(['post_title' => $title, 'post_mime_type' => 'image/png', 'post_status' => 'inherit'], false, 0, true);
+        $made[] = $picture;
+
+        if (is_int($picture)) {
+            $GLOBALS['wpdb']->update($GLOBALS['wpdb']->posts, ['post_name' => 'flyer'], ['ID' => $picture]);
+            clean_post_cache($picture);
+            $pictures[] = $picture;
+        }
+    }
+
+    $same('With pictures of the same name beside the withdrawn page');
+
+    // Only the pictures are left under the name, and a page of that name further down: WordPress shows the last picture there.
+    wp_delete_post((int) $made[0], true);
+    wp_update_post(['ID' => $flyer->ID, 'post_name' => 'flyer-beiseite']);
+    $same('With only pictures under the name');
+    $expect(count($pictures) === 2 && stiqon_page('flyer')?->ID === end($pictures), 'With only pictures under the name "flyer", the theme does not find the picture WordPress shows there.');
+} finally {
+    // The extra pages and the picture go first: published again beside a draft of its name, the page would be renamed.
+    foreach ($made as $id) {
+        if (is_int($id) && get_post($id) instanceof WP_Post) {
+            wp_delete_post($id, true);
+        }
+    }
+
+    wp_update_post(['ID' => $flyer->ID, 'post_name' => 'flyer', 'post_status' => 'publish']);
+}
+
+$same('Back as set up');
+$expect(stiqon_page_url('flyer') === get_permalink($flyer->ID), 'With its page back, the link to the area "flyer" is not the page\'s address.');
 
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);

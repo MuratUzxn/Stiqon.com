@@ -19,9 +19,7 @@ function stiqon_setup_problems(): array
     }
 
     foreach (stiqon_required_pages() as $slug => $title) {
-        $page = get_page_by_path($slug);
-
-        if (! $page instanceof WP_Post || $page->post_status !== 'publish') {
+        if (! stiqon_page_published($slug)) {
             $problems[] = sprintf(
                 'Die Seite „%1$s“ fehlt. Bitte unter „Seiten“ eine veröffentlichte Seite mit dem Titel „%1$s“ und der Adresse (Permalink) „%2$s“ anlegen – sonst führen die Links im Kopf der Website ins Leere.',
                 $title,
