@@ -32,10 +32,18 @@ if (! function_exists('wp_get_environment_type')) {
 }
 
 /*
- * What Performance\Options asks WordPress before it reads settings ahead: an
- * ordinary single site unless a test sets one of the globals. The names it
- * hands on are kept in $GLOBALS['stiqon_test_primed'], one list per call.
+ * What Performance\Options asks WordPress before it reads settings ahead: a
+ * page of an ordinary single site unless a test sets one of the globals. The
+ * names it hands on are kept in $GLOBALS['stiqon_test_primed'], one list per
+ * call.
  */
+if (! function_exists('is_admin')) {
+    function is_admin(): bool
+    {
+        return $GLOBALS['stiqon_test_admin'] ?? false;
+    }
+}
+
 if (! function_exists('wp_installing')) {
     function wp_installing(): bool
     {

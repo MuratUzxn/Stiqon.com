@@ -178,6 +178,46 @@ if ($before[$late] === $none) {
     $expect(get_option($late, $none) === $none, "A setting deleted after the settings were read ahead ({$late}) is still read.");
 }
 
+// In the administration, the settings only it reads come along – with the same one query, and read as before.
+$names = Options::names(! wp_using_ext_object_cache(), true);
+$before = [];
+$after = [];
+$screen = $GLOBALS['current_screen'] ?? null;
+
+foreach ($names as $name) {
+    $before[$name] = get_option($name, $none);
+}
+
+$forget($names);
+// As on a page of the administration: is_admin() asks the screen first.
+$GLOBALS['current_screen'] = new class () {
+    public function in_admin(?string $admin = null): bool
+    {
+        return true;
+    }
+};
+
+try {
+    $primed = count($queries(static fn () => Options::prime()));
+} finally {
+    if ($screen === null) {
+        unset($GLOBALS['current_screen']);
+    } else {
+        $GLOBALS['current_screen'] = $screen;
+    }
+}
+
+$alone = $queries(static function () use ($names, $none, &$after): void {
+    foreach ($names as $name) {
+        $after[$name] = get_option($name, $none);
+    }
+});
+$changed = array_values(array_filter($names, static fn (string $name): bool => ($before[$name] === $none) !== ($after[$name] === $none) || $held($before[$name]) !== $held($after[$name])));
+
+$expect($primed === 1, "In the administration, reading the settings ahead takes {$primed} queries instead of one.");
+$expect($alone === [], 'Read ahead in the administration, settings are still read one by one: '.implode(' | ', $alone));
+$expect($changed === [], 'Read ahead in the administration, these settings are read as something else: '.implode(', ', $changed));
+
 // --- The pages of the shop and of its legal texts ---------------------------------------
 
 /** The pages WooCommerce, Germanized and the footer of every page look at, as they look. */

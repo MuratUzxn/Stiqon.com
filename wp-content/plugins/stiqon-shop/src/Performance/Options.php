@@ -18,7 +18,8 @@ namespace Stiqon\Shop\Performance;
  *
  * Measured on WordPress 7.1, WooCommerce 11.3, Germanized 4.1, Mollie 8.2 and
  * Two Factor 0.17 over every kind of request: pages, the cart and checkout,
- * WooCommerce's calls from the browser and the REST API. A name that is no
+ * WooCommerce's calls from the browser and the REST API; in the
+ * administration, the settings only it reads come along. A name that is no
  * longer read costs nothing but its place in the query; one an update adds is
  * read by itself, as before, until it is listed here.
  */
@@ -181,21 +182,105 @@ final class Options
     ];
 
     /**
+     * Read one by one in the administration as well: on each of its pages, and
+     * some on its calls to admin-ajax.php. Measured on the dashboard, the lists
+     * of products, orders and plugins, a product, WooCommerce's settings and the
+     * shop's own page – each of them read 28 to 48 settings alone.
+     */
+    public const ADMIN_NAMES = [
+        // WordPress: whether an update of it failed or was put off, and whether its
+        // database was just upgraded.
+        'auto_core_update_failed',
+        'dismissed_update_core',
+        'db_upgraded',
+
+        // WooCommerce: its tasks for setting up a shop, the helper of its marketplace,
+        // what could not be saved with a product, and the footer of its pages.
+        'woocommerce_task_list_hidden_lists',
+        'woocommerce_task_list_completed_lists',
+        'woocommerce_onboarding_profile',
+        'woocommerce_admin_created_default_shipping_zones',
+        'woocommerce_admin_customize_store_completed',
+        'woocommerce_initial_installed_version',
+        'woocommerce_notify_low_stock_amount',
+        'woocommerce_settings_tax_recommendations_hidden',
+        'woocommerce_helper_data',
+        'woothemes_helper_master_key',
+        'woocommerce_meta_box_errors',
+        'woocommerce_admin_footer_text_rated',
+        'wc_brands_show_description',
+        // The connection to WordPress.com that WooCommerce brings along.
+        'jetpack_offline_mode',
+        'jetpack_private_options',
+        'jetpack_sync_error_idc',
+        'jetpack_connection_xmlrpc_verified_errors',
+
+        // Germanized: whether to show each of its notes; the withdrawal button.
+        '_wc_gzd_needs_update',
+        '_wc_gzd_has_legal_news',
+        '_wc_gzd_hide_legal_news_notice',
+        '_wc_gzd_hide_template_outdated_notice',
+        '_wc_gzd_hide_pro_notice',
+        '_wc_gzd_hide_blocks_notice',
+        '_wc_gzd_maybe_needs_block_update',
+        '_wc_gzd_show_shipping_tax_excl_notice',
+        'woocommerce_gzd_disable_notices',
+        'woocommerce_gzd_is_oss_standalone_update',
+        'woocommerce_gzd_is_ts_standalone_update',
+        'woocommerce_gzd_is_shiptastic_standalone_update',
+        'eu_owb_woocommerce_enable_additional_information',
+
+        // Mollie: whether a key for testing is set, and what it tells its makers.
+        'mollie-payments-for-woocommerce_test_api_key',
+        'mollie_express_orphaned_payments',
+        'mollie_tracks_first_test_payment_pending',
+        'mollie_tracks_plugin_activated',
+
+        // Two Factor: the ways to log in it offers.
+        'two_factor_enabled_providers',
+    ];
+
+    /** Transients read on each page of the administration. */
+    public const ADMIN_TRANSIENTS = [
+        'woocommerce_activated_plugin',
+        'woocommerce_marketplace_promotions_v2',
+        'woocommerce_admin_settings_payments_has_providers_with_incentive',
+        'wc_onboarding_active_task',
+        'wc_tracks_blog_details',
+        '_wc_activation_redirect',
+        '_wc_gzd_setup_wizard_redirect',
+        '_wc_gzd_activation_redirect',
+        'as_is_ensure_recurring_actions_scheduled',
+        'action_scheduler_last_pastdue_actions_check',
+    ];
+
+    /**
+     * What WordPress knows of updates, for the numbers in the administration's
+     * menu. These have no expiry; asking for one all the same costs nothing.
+     */
+    public const ADMIN_SITE_TRANSIENTS = [
+        'update_core',
+        'update_plugins',
+        'update_themes',
+    ];
+
+    /**
      * Names as the database stores them.
      *
      * @param  bool  $transients  whether transients are among the settings – they are not where an object cache keeps them
+     * @param  bool  $admin  whether those the administration reads are among them
      * @return list<string>
      */
-    public static function names(bool $transients = true): array
+    public static function names(bool $transients = true, bool $admin = false): array
     {
-        $names = self::NAMES;
+        $names = $admin ? [...self::NAMES, ...self::ADMIN_NAMES] : self::NAMES;
 
         if ($transients) {
-            foreach (self::TRANSIENTS as $name) {
+            foreach ($admin ? [...self::TRANSIENTS, ...self::ADMIN_TRANSIENTS] : self::TRANSIENTS as $name) {
                 array_push($names, "_transient_{$name}", "_transient_timeout_{$name}");
             }
 
-            foreach (self::SITE_TRANSIENTS as $name) {
+            foreach ($admin ? [...self::SITE_TRANSIENTS, ...self::ADMIN_SITE_TRANSIENTS] : self::SITE_TRANSIENTS as $name) {
                 array_push($names, "_site_transient_{$name}", "_site_transient_timeout_{$name}");
             }
         }
@@ -211,6 +296,8 @@ final class Options
             return;
         }
 
-        wp_prime_option_caches(self::names(! wp_using_ext_object_cache()));
+        // The administration's pages and admin-ajax.php say what they are before
+        // they load WordPress.
+        wp_prime_option_caches(self::names(! wp_using_ext_object_cache(), is_admin()));
     }
 }
