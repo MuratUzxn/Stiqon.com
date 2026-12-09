@@ -34,7 +34,14 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
 
 // An entry of the phone's menu. The page's area – or the references – is the choice made, and the look sets a choice
 // in ink with paper lettering, as a chosen chip or the open page of the account: a grey field stood 1.12:1 from the panel.
-$entry = static fn (bool $current): string => stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-ink text-paper' => $current, 'hover:bg-mist' => ! $current]);
+// The entries after the areas, one to a line ($single), are at least as wide as an area's: a mark across the whole panel
+// read as its button, one step above the motif button below it.
+$entry = static fn (bool $current, bool $single = false): string => stiqon_classes([
+    'text-action flex h-12 items-center rounded-control px-4 text-lg',
+    'min-w-[calc(50%-0.125rem)] self-start' => $single,
+    'bg-ink text-paper' => $current,
+    'hover:bg-mist' => ! $current,
+]);
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -132,11 +139,11 @@ $entry = static fn (bool $current): string => stiqon_classes(['text-action flex 
                         <?php if ($references !== null) : ?>
                             <a
                                 href="<?php echo esc_url($references['url']); ?>"<?php echo $references['current'] ? ' aria-current="page"' : ''; ?>
-                                class="<?php echo esc_attr($entry($references['current'])); ?>"
+                                class="<?php echo esc_attr($entry($references['current'], true)); ?>"
                             ><?php echo esc_html($references['label']); ?></a>
                         <?php endif; ?>
                         <?php if ($account !== null) : ?>
-                            <a href="<?php echo esc_url($account); ?>" class="<?php echo esc_attr($entry(false)); ?>">Kundenkonto</a>
+                            <a href="<?php echo esc_url($account); ?>" class="<?php echo esc_attr($entry(false, true)); ?>">Kundenkonto</a>
                         <?php endif; ?>
                         <?php echo stiqon_motif_button('Eigenes Motiv ausprobieren', ['variant' => 'secondary', 'class' => 'mt-3 w-full sm:hidden']); ?>
                     </nav>

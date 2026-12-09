@@ -463,9 +463,12 @@ test.describe('the registers in the header', () => {
         expect((await menu.getByRole('link').allTextContents()).map((text) => text.trim()).slice(0, areas.length)).toEqual(areas);
 
         // Two to a line, in two columns: the left one where the account's line begins – not set in, as they
-        // were below "Produkte" –, each line below the one before.
+        // were below "Produkte" –, each line below the one before. The account, one to a line, is as wide as an
+        // area: marked, an entry across the whole panel read as its button (references.spec.js).
         const boxes = await Promise.all(areas.map((name) => menu.getByRole('link', { name, exact: true }).boundingBox()));
         const account = await menu.getByRole('link', { name: 'Kundenkonto' }).boundingBox();
+
+        expect(Math.round(account.width), 'Kundenkonto').toBe(Math.round(boxes[0].width));
 
         for (let line = 0; line < areas.length / 2; line++) {
             const [left, right] = [boxes[2 * line], boxes[2 * line + 1]];

@@ -197,15 +197,16 @@ mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie ein
 der Leiste, und nur dort: Das Menü öffnet sich unter dieser Zeile, die sichtbar bleibt, und
 wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten – ohne Überschrift, denn
 „Produkte“ steht direkt darüber, und die Bereiche sind nach ihrer Ware benannt –, danach folgen
-die Referenzen und das Kundenkonto. Markiert ist im Menü nur der Bereich der Seite oder die
-Referenzen, und zwar wie jede getroffene Wahl: dunkel, mit heller Schrift (ein Feld in Nebel hob
-sich mit 1,12:1 kaum vom Papier ab). Das Kundenkonto nennt der Kopf nur, solange die Kontoseite von
-WooCommerce veröffentlicht ist und kein Passwort hat; sonst weist die Verwaltung darauf hin, denn
-auch die Links von WooCommerce dorthin – in seinen E-Mails, an der Kasse, „Passwort vergessen?“ –
-führen dann ins Leere. Hat das Menü keinen Link – keine Bereichsseite veröffentlicht, keine
-Referenz, keine Kontoseite, wie in einem Shop, der gerade eingerichtet wird –, bliebe darin nur der
-Motiv-Button: Dann bietet der Kopf das Menü nur unter 640 px und mit Skript an, wo es den Button
-zeigt; sonst öffnete es ein leeres Feld. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
+die Referenzen und das Kundenkonto, je in einer Zeile und so breit wie ein Bereich. Markiert ist im
+Menü nur der Bereich der Seite oder die Referenzen, und zwar wie jede getroffene Wahl: dunkel, mit
+heller Schrift (ein Feld in Nebel hob sich mit 1,12:1 kaum vom Papier ab; ein dunkler Balken über
+das ganze Menü sähe aus wie dessen Button). Das Kundenkonto nennt der Kopf nur, solange die
+Kontoseite von WooCommerce veröffentlicht ist und kein Passwort hat; sonst weist die Verwaltung
+darauf hin, denn auch die Links von WooCommerce dorthin – in seinen E-Mails, an der Kasse, „Passwort
+vergessen?“ – führen dann ins Leere. Hat das Menü keinen Link – keine Bereichsseite veröffentlicht,
+keine Referenz, keine Kontoseite, wie in einem Shop, der gerade eingerichtet wird –, bliebe darin
+nur der Motiv-Button: Dann bietet der Kopf das Menü nur unter 640 px und mit Skript an, wo es den
+Button zeigt; sonst öffnete es ein leeres Feld. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
 Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf nennt
 nur „Produkte“.
 

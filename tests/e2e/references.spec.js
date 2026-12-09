@@ -59,7 +59,7 @@ test.describe('references', () => {
         await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
     });
 
-    test('header and footer lead to the list, and the home page shows the newest', async ({ page }) => {
+    test('header and footer lead to the list, and the home page shows the newest', async ({ page, isMobile }) => {
         await page.goto('/');
 
         // In the menu for small screens, in the footer, and below the cards on this page. The bar
@@ -78,6 +78,16 @@ test.describe('references', () => {
         await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]')).toHaveCount(0);
         await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveText(['Referenzen']);
         await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveCSS('background-color', await page.evaluate(() => getComputedStyle(document.body).color));
+
+        // As wide as an area's mark: a bar of ink across the whole panel read as its button, one step above
+        // the motif button below it.
+        if (isMobile) {
+            await page.locator('header summary').click();
+
+            const [mark, area] = [await page.locator('header nav[aria-label="Menü"] a[aria-current]').boundingBox(), await page.locator('header nav[aria-label="Menü"] li a').first().boundingBox()];
+
+            expect(Math.round(mark.width)).toBe(Math.round(area.width));
+        }
     });
 
     test('the address of a single reference leads to the list', async ({ page }) => {
