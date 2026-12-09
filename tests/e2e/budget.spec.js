@@ -20,6 +20,11 @@ const KB = 1024;
 // asked for, and its markup stays a PHP template like the rest. Its script and
 // the list it searches are fetched only when a visitor opens it.
 //
+// The shop's own look sets its headlines in a bold serif (Fraunces, Latin only: 17.8 kB), preloaded
+// with the body face on every page – one request more than the look before it, which set everything
+// in one face. Its colours and tints, the face's declarations and the pages it reworked add 0.8 kB to
+// the theme's stylesheet: 18.6 kB more in every total where nothing else changed.
+//
 // The phone's menu leaves the registers to their row above it: every page has two
 // links fewer, and the dot that marked the current one – about 0.1 kB of each document,
 // 3 elements (2 on a page of no register) and 0.1 kB of the theme's stylesheet.
@@ -28,10 +33,13 @@ const pages = {
     // with the page – without a known connection type Chromium loads lazy pictures up to about
     // 5000 px ahead – where a phone on 4G waits until they are about 1250 px away.
     // Its document shows the whole range drawn inline: a shirt, a tote, a calendar, a roll-up
-    // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all.
+    // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all
+    // before the shop's own look, 20.8 kB with it.
     // Since pull request #8 the areas' own pictures carry a motif each: 0.6 kB more.
-    // Measured: document 21.3, images 69.3, all 175.2 kB in 15 requests, 1120 elements.
-    '/': { document: 21.6, total: 180, elements: 1170, image: 73, requests: 16 },
+    // In the look's composition the test's browser fetches all ten pictures, where it fetched
+    // nine before: 5.8 kB and one request more, besides the headline face.
+    // Measured: document 21.1, images 75.1, all 199.3 kB in 17 requests, 1071 elements.
+    '/': { document: 21.6, total: 204, elements: 1170, image: 79, requests: 18 },
     // Twenty cards, each an inline drawing: about 800 elements. On top of what the
     // home page loads come the gallery's own script and the serif face of the samples.
     // Every page carries about 0.3 kB for a header that knows when it is older than
@@ -39,11 +47,17 @@ const pages = {
     // The pages of "Produkte" name the twelve areas three times – in the register's row, the
     // phone's menu and the footer –, the others twice: in the menu and the footer. That is
     // about 0.7 kB and 50 elements more than the two areas were.
-    // Measured: document 12.2, all 139.9 kB in 8 requests, 949 elements.
+    // In the shop's own look the related area closes every area page on a field of its own tint,
+    // 264 px high on a phone. Here it moves the footer's logo to 3950 px, beyond what the test's
+    // browser fetches ahead: its 19.7 kB drop out of the total, about what the headline face adds.
+    // On a shorter page they would come back – about 159 kB in all.
+    // Measured: document 12.4, all 139.1 kB in 8 requests, 956 elements.
     '/sticker/': { document: 12.5, total: 143, elements: 990 },
     // The heaviest of the other areas: shirts, hoodies and totes, drawn with their folds and fabric.
-    // Measured: document 15.3, all 143.0 kB in 8 requests, 839 elements.
-    '/textilien/': { document: 15.5, total: 146, elements: 870 },
+    // The shop's own look sets the area on a stage in its tint and closes the page with the related
+    // area on a field of its own: about 0.2 kB more.
+    // Measured: document 15.5, all 161.9 kB in 9 requests, 846 elements.
+    '/textilien/': { document: 15.7, total: 165, elements: 870 },
     // The designs: eight example pictures – stickers, flyers, a poster, a shirt –, in the small
     // sizes WordPress keeps of each (a card is half the phone wide). One request per picture on top
     // of the shared ones. The examples are drawn and scaled on each site, so their bytes depend on
@@ -51,39 +65,49 @@ const pages = {
     // than on Ubuntu 24.04 (six of them weighed 81 kB there against 68 kB here) – the same on
     // PHP 8.1 and 8.3. The limits follow CI, the run that decides: logos plus the examples × 1.19,
     // and a few percent on top.
-    // Measured on Ubuntu 24.04: document 7.7, images 130.9 (logos 41.8, examples 89.1 – about
-    // 106 on CI), all 201.6 kB (about 219 on CI) in 14 requests, 258 elements.
-    '/design/': { document: 8, total: 225, elements: 275, image: 153, requests: 14 },
+    // Measured on Ubuntu 24.04: document 7.8, images 130.9 (logos 41.8, examples 89.1 – about
+    // 106 on CI), all 220.2 kB (about 237 on CI) in 15 requests, 259 elements.
+    '/design/': { document: 8, total: 244, elements: 275, image: 153, requests: 15 },
     // One design large, two more below it, and the small script that hands it to the motif.
     // Measured on Ubuntu 24.04: document 6.9, images 92.7 (logos 41.8, pictures 50.9 – about 61
-    // on CI), all 163.1 kB (about 173 on CI) in 10 requests, 204 elements.
-    '/design/beispiel-neu-eroeffnet/': { document: 7.2, total: 178, elements: 216, image: 107, requests: 10 },
+    // on CI), all 181.7 kB (about 191 on CI) in 11 requests, 205 elements.
+    '/design/beispiel-neu-eroeffnet/': { document: 7.2, total: 197, elements: 216, image: 107, requests: 11 },
     // A page of text from the editor – the legal pages. It carries the styles for
     // editor content in its document and nothing of WooCommerce: no stylesheet, no
     // script, no jQuery (it used to load 180 kB of each). It belongs to no register: the
     // areas are in the menu and the footer only.
-    // Measured: document 8.8, all 113.6 kB in 6 requests, 174 elements.
-    '/impressum/': { document: 9.2, total: 116, elements: 185 },
+    // Measured: document 8.9, all 132.2 kB in 7 requests, 175 elements.
+    '/impressum/': { document: 9.2, total: 135, elements: 185 },
     // The pages WooCommerce draws, measured with a product in the cart. They bring
     // what its cart and checkout run on: jQuery (30 kB), the script behind the
     // select fields (21 kB), its own scripts and Germanized's. The classic pages,
     // that is – the ones built from blocks weighed 1,5 MB each.
-    // Measured: document 10.4, stylesheets 18.0, scripts 91.0, all 212.1 kB in 20 requests, 337 elements.
-    '/warenkorb/': { withCart: true, document: 10.7, total: 218, elements: 350, stylesheet: 18.2, script: 94, requests: 21 },
+    // The theme's two stylesheets grew by 0.3 kB with the pass over the buying pages: the empty cart
+    // as a statement with the areas below it, the bank details as one card, the two ways into the
+    // account as cards, a larger drawing in the cart's rows. The shop's own look added 0.8 kB with
+    // the pages it reworked: the products on their areas' tints, the empty cart as a stage – also
+    // when WooCommerce's script empties it in place –, the account's menu and its last order, a ring
+    // on the row of search the arrow keys are on, and the search's sheet held inside a short window.
+    // Measured: document 10.5, stylesheets 19.1, scripts 91.0, all 231.1 kB in 21 requests, 338 elements.
+    '/warenkorb/': { withCart: true, document: 10.7, total: 237, elements: 350, stylesheet: 19.3, script: 94, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
-    // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results.
+    // The theme's own stylesheet grew by 0.5 kB with the outline of every kind in search results, and
+    // its two stylesheets as on the cart with the pass over the buying pages and the shop's own look.
     // The note on personal data above the terms – WooCommerce's sentence, put back where Germanized
     // takes it out – adds 0.2 kB to the document.
-    // Measured: document 13.5, stylesheets 19.2, scripts 104.7, all 233.4 kB in 27 requests, 524 elements.
-    '/kasse/': { withCart: true, document: 13.9, total: 238, elements: 540, stylesheet: 19.5, script: 108, requests: 28 },
+    // Measured: document 13.5, stylesheets 20.4, scripts 104.7, all 252.3 kB in 28 requests, 525 elements.
+    '/kasse/': { withCart: true, document: 13.9, total: 257, elements: 540, stylesheet: 20.7, script: 108, requests: 29 },
 };
 
-// Stylesheets: the theme's own, measured at 11.6 kB on every page outside WooCommerce's.
+// Stylesheets: the theme's own, measured at 12.4 kB on every page outside WooCommerce's – 0.8 kB of it
+// the shop's own look's.
 // Scripts: the theme's own script with Alpine bundled in.
+// Fonts: the body face (29.4 kB), the headline face (17.8 kB) and, where a drawing sets a word in
+// script, the serif italic of the samples (21.6 kB) – 68.8 kB.
 // Images: the two logo versions (header and footer), kept lossless on purpose – a lossy
 // encoding saved a third of the bytes but left visible fringes on the letter edges.
-const shared = { stylesheet: 12, script: 25, font: 60, image: 45, requests: 10, layoutShift: 0.05 };
+const shared = { stylesheet: 12.8, script: 25, font: 72, image: 45, requests: 10, layoutShift: 0.05 };
 
 function transferSize(resourceType, body) {
     // Fonts (woff2) and images (webp, png) are compressed formats already.

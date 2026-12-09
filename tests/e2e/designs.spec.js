@@ -236,7 +236,7 @@ test.describe('the registers in the header', () => {
 
         if (isMobile) {
             await page.locator('header summary').click();
-            await expect(menu).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+            await expect(menu).toHaveCSS('background-color', 'rgb(243, 236, 223)');
         } else {
             await expect(row).toHaveCSS('text-decoration-line', 'underline');
         }
@@ -337,7 +337,7 @@ test.describe('the registers in the header', () => {
         const ink = await page.evaluate(() => getComputedStyle(document.body).color);
 
         await expect(navigation.getByRole('link', { name: 'Design' })).toHaveCSS('color', ink);
-        await expect(navigation.getByRole('link', { name: 'Produkte' })).toHaveCSS('color', 'rgb(107, 107, 107)');
+        await expect(navigation.getByRole('link', { name: 'Produkte' })).toHaveCSS('color', 'rgb(102, 92, 80)');
         await expect(navigation.getByRole('link', { name: 'Design' })).toHaveCSS('text-decoration-line', 'none');
     });
 

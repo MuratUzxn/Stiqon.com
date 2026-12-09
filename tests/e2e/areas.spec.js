@@ -7,27 +7,27 @@ import { test, expect, accessibilityViolations, cli } from './fixtures.js';
  * (tools/dev/example-assortment.php).
  */
 
-// slug => [heading, a product, the kind of drawing it is]
+// slug => [heading, a product, the kind of drawing it is, the area the page leads on to (inc/site.php)]
 const areas = {
-    sticker: ['Sticker', 'Runde Sticker', 'sticker'],
-    flyer: ['Flyer', 'Faltblatt mit Wickelfalz', 'leaflet'],
-    visitenkarten: ['Visitenkarten', 'Visitenkarten', 'card'],
-    karten: ['Karten', 'Klappkarten', 'card'],
-    briefpapier: ['Briefpapier', 'Briefumschläge DIN lang', 'envelope'],
-    broschueren: ['Broschüren', 'Broschüren mit Klebebindung', 'brochure'],
-    plakate: ['Plakate', 'Plakate', 'poster'],
-    kalender: ['Kalender', 'Wandkalender', 'calendar'],
-    werbetechnik: ['Werbetechnik', 'Roll-ups', 'rollup'],
-    verpackungen: ['Verpackungen', 'Versandkartons', 'box'],
-    textilien: ['Textilien', 'T-Shirts', 'shirt'],
-    werbeartikel: ['Werbeartikel', 'Tassen', 'mug'],
+    sticker: ['Sticker', 'Runde Sticker', 'sticker', 'flyer'],
+    flyer: ['Flyer', 'Faltblatt mit Wickelfalz', 'leaflet', 'broschueren'],
+    visitenkarten: ['Visitenkarten', 'Visitenkarten', 'card', 'briefpapier'],
+    karten: ['Karten', 'Klappkarten', 'card', 'visitenkarten'],
+    briefpapier: ['Briefpapier', 'Briefumschläge DIN lang', 'envelope', 'visitenkarten'],
+    broschueren: ['Broschüren', 'Broschüren mit Klebebindung', 'brochure', 'flyer'],
+    plakate: ['Plakate', 'Plakate', 'poster', 'werbetechnik'],
+    kalender: ['Kalender', 'Wandkalender', 'calendar', 'karten'],
+    werbetechnik: ['Werbetechnik', 'Roll-ups', 'rollup', 'plakate'],
+    verpackungen: ['Verpackungen', 'Versandkartons', 'box', 'sticker'],
+    textilien: ['Textilien', 'T-Shirts', 'shirt', 'werbeartikel'],
+    werbeartikel: ['Werbeartikel', 'Tassen', 'mug', 'textilien'],
 };
 
 const cards = (page) => page.locator('[data-cards] [data-card]');
 const shownView = (page) => page.locator('[data-product-stage] [data-view]:not([hidden])');
 
 test.describe('every area of the shop', () => {
-    for (const [slug, [heading, product, kind]] of Object.entries(areas)) {
+    for (const [slug, [heading, product, kind, related]] of Object.entries(areas)) {
         test(`/${slug}/ shows its products, every card drawn`, async ({ page }) => {
             await page.goto(`/${slug}/`);
 
@@ -45,6 +45,11 @@ test.describe('every area of the shop', () => {
             await expect(cards(page).filter({ hasText: product }).first().locator(`svg[data-mockup="${kind}"]`)).toBeVisible();
             // Prices are examples until the supplier's arrive, and the page says so.
             await expect(page.getByText('Beispielsortiment mit Beispielpreisen.')).toBeVisible();
+            // The page closes on its related area.
+            const other = areas[related][0];
+
+            await expect(page.getByRole('heading', { level: 2, name: `Passend dazu: ${other}` })).toBeVisible();
+            await expect(page.getByRole('main').getByRole('link', { name: `${other} ansehen` })).toHaveAttribute('href', new RegExp(`/${related}/$`));
         });
     }
 
@@ -53,6 +58,31 @@ test.describe('every area of the shop', () => {
         for (const slug of Object.keys(areas).filter((slug) => !['sticker', 'flyer'].includes(slug))) {
             await page.goto(`/${slug}/`);
             expect(await accessibilityViolations(page), slug).toEqual([]);
+        }
+    });
+
+    test('a product in two areas lies on the tint of the page that shows it', async ({ page }) => {
+        // The example assortment files each product under one area; WooCommerce lets a product be in more.
+        const id = Number(cli('eval', `
+            $id = wc_get_product_id_by_sku('beispiel-flyer-din-a6');
+            $brochures = get_term_by('slug', 'broschueren', 'product_cat');
+            if (! $id || ! $brochures) { WP_CLI::error('The example assortment has no Flyer DIN A6 or no area Broschüren.'); }
+            wp_set_object_terms($id, [$brochures->term_id], 'product_cat', true);
+            echo $id;
+        `));
+
+        try {
+            for (const slug of ['broschueren', 'flyer']) {
+                await page.goto(`/${slug}/`);
+
+                const tint = await page.locator('main section .rounded-tile').first().evaluate((stage) => getComputedStyle(stage).backgroundColor);
+                const card = cards(page).filter({ hasText: 'Flyer DIN A6' }).first();
+
+                await expect(card, slug).toBeVisible();
+                expect(await card.evaluate((item) => getComputedStyle(item.firstElementChild).backgroundColor), slug).toBe(tint);
+            }
+        } finally {
+            cli('eval', `wp_remove_object_terms(${id}, ['broschueren'], 'product_cat');`);
         }
     });
 });
@@ -123,7 +153,12 @@ test.describe('controls a finger can hit', () => {
 
         // The pill is 36 px high; the area that takes a tap reaches 4 px above and below it.
         // Asked a little inside that edge: rows of chips can sit half a pixel off the grid.
+        // On a phone a group of chips is a row that scrolls sideways (template-parts/area.php):
+        // a chip beyond the edge of the screen takes no tap until it is swiped into view, so
+        // each is brought there before it is asked.
         const missed = await chips.evaluateAll((links) => links.flatMap((link) => {
+            link.scrollIntoView({ block: 'nearest', inline: 'center' });
+
             const box = link.getBoundingClientRect();
             const x = box.left + box.width / 2;
             const hits = (y) => document.elementFromPoint(x, y)?.closest('a[data-filter]') === link;
@@ -147,6 +182,46 @@ test.describe('controls a finger can hit', () => {
             .map(([name, box]) => `${name} ${Math.round(box.width)}×${Math.round(box.height)}`));
 
         expect(small).toEqual([]);
+    });
+});
+
+test.describe('an area whose page is not published', () => {
+    // A shop can file products under an area before it publishes the area's page. Until it does,
+    // WordPress answers that address with its guess of a product, so nothing may lead there.
+    let brochures = '';
+
+    test.beforeAll(() => {
+        brochures = cli('post', 'list', '--post_type=page', '--name=broschueren', '--field=ID');
+        cli('post', 'update', brochures, '--post_status=draft');
+    });
+
+    test.afterAll(() => {
+        cli('post', 'update', brochures, '--post_status=publish');
+    });
+
+    test('is offered nowhere: not as the related area, not in a product\'s path, not by search', async ({ page }) => {
+        // The flyers' page closes on the brochures while their page is published (see above).
+        await page.goto('/flyer/');
+        await expect(page.getByRole('heading', { level: 2, name: /^Passend dazu/ })).toHaveCount(0);
+        await expect(page.getByRole('main').getByRole('link', { name: 'Broschüren ansehen' })).toHaveCount(0);
+
+        // A brochure's own page leads home, and nowhere else.
+        await page.goto('/produkt/broschueren-klebebindung/');
+        await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link')).toHaveText(['Start']);
+
+        // Search still finds the brochures, but offers no area for them: not over the page …
+        await page.locator('header [data-search-open]').click();
+        const sheet = page.getByRole('dialog', { name: 'Suche' });
+
+        await sheet.getByRole('combobox').fill('broschüren');
+        await expect(sheet.getByRole('option').first()).toContainText('Broschüren');
+        await expect(sheet.locator('[role="option"][href$="/broschueren/"]')).toHaveCount(0);
+
+        // … and not on the results page.
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/\?s=brosch/);
+        await expect(page.locator('[data-card]').first()).toBeVisible();
+        await expect(page.getByRole('main').getByRole('link', { name: /Bereich Broschüren/ })).toHaveCount(0);
     });
 });
 

@@ -11,6 +11,7 @@ use Stiqon\Shop\Plugin;
 use WC_Product;
 use WC_Product_Attribute;
 use WP_Post;
+use WP_Term;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -59,7 +60,10 @@ final class Index
     ];
 
     /** The fields of an entry the page's script gets. The others are for the results page. */
-    private const PUBLISHED = ['n', 's', 'u', 'p', 'g', 't', 'k', 'w', 'm'];
+    private const PUBLISHED = ['n', 's', 'u', 'p', 'g', 'c', 't', 'k', 'w', 'm'];
+
+    /** Raised when an entry gains or changes a field, so lists gathered before are not served. */
+    private const FORMAT = 3;
 
     private const CACHE = 'stiqon_search_index';
 
@@ -97,8 +101,8 @@ final class Index
      *
      * Besides what Entry::searchable() says is compared, an entry holds what a
      * result shows – "n" name, "s" line below it, "u" address, "p" price as
-     * text, "g" which small shape stands for it – and, for products and
-     * variants, what a card on the results page is drawn from.
+     * text, "g" which small shape stands for it, "c" the tint of its area – and,
+     * for products and variants, what a card on the results page is drawn from.
      *
      * @return list<array<string, mixed>>
      */
@@ -109,7 +113,7 @@ final class Index
         }
 
         // Addresses are part of the entries: a shop that moved must not serve the old ones.
-        $signature = md5(home_url('/').'|'.Plugin::VERSION.'|'.get_locale());
+        $signature = md5(home_url('/').'|'.Plugin::VERSION.'|'.self::FORMAT.'|'.get_locale());
         $cached = get_transient(self::CACHE);
 
         if (is_array($cached) && ($cached['signature'] ?? null) === $signature && is_array($cached['entries'] ?? null)) {
@@ -299,6 +303,36 @@ final class Index
     }
 
     /**
+     * The area a product is listed under – named below its name, and the field
+     * of colour of its row – among the areas it belongs to. The first by
+     * default, which is the first by name; a theme that names one area per
+     * product on its own pages (a path, a card's tint) names the same here, so
+     * that a product in two areas does not lie on another tint in search.
+     *
+     * @param  list<WP_Term>  $belongs
+     */
+    private static function area(array $belongs, WC_Product $product): ?WP_Term
+    {
+        /**
+         * Which of its areas a product is listed under in search.
+         *
+         * @param  WP_Term|null  $area  the first of them, null for none
+         * @param  list<WP_Term>  $belongs  all areas of the product
+         * @param  WC_Product  $product
+         */
+        $chosen = apply_filters('stiqon_shop_product_area', $belongs[0] ?? null, $belongs, $product);
+
+        foreach ($belongs as $term) {
+            // Only one of its own areas: anything else keeps the first.
+            if ($chosen instanceof WP_Term && $term->term_id === $chosen->term_id) {
+                return $term;
+            }
+        }
+
+        return $belongs[0] ?? null;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private static function gather(): array
@@ -316,6 +350,15 @@ final class Index
         $areas = [];
         $entries = [];
 
+        /**
+         * The field of colour a theme lays an area's products on, by its name
+         * among Mockup\Stage::TONES ("butter"); empty for none.
+         *
+         * @param  string  $tone  empty
+         * @param  WP_Term  $term  the area's product category
+         */
+        $tone = static fn (?WP_Term $term): string => $term instanceof WP_Term ? (string) apply_filters('stiqon_shop_area_tone', '', $term) : '';
+
         foreach ($products as $product) {
             $view = ProductView::resolve($product);
             $type = $view['type'] ?? '';
@@ -324,9 +367,9 @@ final class Index
             $cards = Gallery::cards($product, $visible);
             $prices = array_filter(array_column($cards, 'price'), 'is_float');
 
-            // The area's page shows the product in each area it belongs to; a result names the first.
+            // The area's page shows the product in each area it belongs to; a result names one of them.
             $belongs = Areas::of($product);
-            $area = $belongs[0] ?? null;
+            $area = self::area($belongs, $product);
             $keywords = self::keywords([self::ALSO_CALLED[$type] ?? '', $area?->name, $cards[0]['summary']], self::offered($product), $visible);
 
             foreach ($belongs as $term) {
@@ -337,6 +380,7 @@ final class Index
 
             $shared = [
                 'g' => $type.(is_string($form) ? '-'.$form : ''),
+                'c' => $tone($area),
                 'id' => $product->get_id(),
                 'slug' => $product->get_slug(),
                 'summary' => $cards[0]['summary'],
@@ -379,7 +423,8 @@ final class Index
                 $area['term']->name,
                 $area['products'] === 1 ? '1 Produkt' : $area['products'].' Produkte',
                 implode(' ', array_map(static fn (string $type): string => self::ALSO_CALLED[$type] ?? '', $types)),
-                ['u' => $url, 'price' => null, 'g' => count($types) === 1 ? $types[0] : ''],
+                // An area of several kinds of product shows the shape of its first.
+                ['u' => $url, 'price' => null, 'g' => $types[0] ?? '', 'c' => $tone($area['term'])],
             );
         }
 

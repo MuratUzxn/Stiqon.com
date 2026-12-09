@@ -56,6 +56,14 @@ test.describe('error page', () => {
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Diese Seite gibt es nicht.');
         await expect(page.getByRole('main').getByRole('link', { name: 'Zur Startseite' })).toBeVisible();
         expect(await accessibilityViolations(page)).toEqual([]);
+
+        // The ways on into the shop: its twelve areas, and the search over the page.
+        const main = page.getByRole('main');
+
+        await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(12);
+        await expect(main.getByRole('link', { name: 'Sticker', exact: true })).toHaveAttribute('href', /\/sticker\/$/);
+        await main.getByRole('link', { name: 'Im Shop suchen' }).click();
+        await expect(page.getByRole('dialog', { name: 'Suche' })).toBeVisible();
     });
 
     test('the sample sheet does not exist for visitors', async ({ page }) => {
@@ -89,7 +97,8 @@ test.describe('sample sheet published by mistake', () => {
 
         expect(response.status()).toBe(404);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Diese Seite gibt es nicht.');
-        await expect(page.locator('[data-mockup]')).toHaveCount(0);
+        // The error page's own sticker, the 0 of "404", is no sample from the sheet.
+        await expect(page.locator('[data-mockup]:not(.inline-mockup *)')).toHaveCount(0);
     });
 
     test('the administrator still sees it', async ({ page }) => {

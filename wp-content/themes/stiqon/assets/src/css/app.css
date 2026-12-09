@@ -1,10 +1,12 @@
 @import 'tailwindcss' source(none);
 
 /* Self-hosted fonts (bundled by Vite; no font CDN at build time or in the browser).
-   Instrument Sans carries the whole interface. Instrument Serif only appears inside
-   some of the sample motifs – it is artwork there, not interface type – and loads
-   only on pages that show such a motif. */
+   Instrument Sans carries the interface and all running text. Fraunces, in one
+   weight, sets the large headlines. Instrument Serif only appears inside some of
+   the sample motifs – it is artwork there, not interface type – and loads only on
+   pages that show such a motif. */
 @import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource/fraunces/700.css';
 @import '@fontsource/instrument-serif/400-italic.css';
 
 /* Only this theme's and the plugin's own templates and scripts are scanned for classes. */
@@ -16,18 +18,19 @@
 /*
  | Design tokens
  |
- | The look follows mobbin.com as it was on 24 November 2026: white pages, one
- | near-black for text and primary buttons, one neutral grey for surfaces, one
- | sans-serif face, large radii, no borders and no shadows on the interface
- | itself. Values measured there: text #141414, secondary text #707070,
- | surfaces rgba(64,64,64,.06), headline 80/80 px at weight 650, section
- | titles 44/48 px, buttons 44 px high with 16 px semibold labels.
+ | The look of a print shop, after shops in Mobbin's collection that sell paper
+ | and printed goods (seen in December 2026; README, "Gestaltung"): warm paper
+ | instead of white, large serif headlines, the products on fields of colour –
+ | one tint per area of the shop – and yellow, the gold of the line inside the
+ | logo, brightened, for the one button a page is about. Still without borders
+ | and without shadows on the interface itself.
  |
- | Where this differs from the model, it is for contrast:
- |   muted  #6b6b6b – 5.3:1 on paper, 4.8:1 on mist (#707070 fails AA on mist)
- |   control #8a8a8a – 3.5:1 on paper, for the edges of form fields
- | Gold is the colour of the line inside the logo. In the interface it only
- | marks keyboard focus on dark surfaces.
+ | Every pair of text and ground is held to WCAG AA. Measured:
+ |   ink    #1a1613 – 17:1 on paper, 12:1 on sun, 13:1 or more on every tint
+ |   muted  #665c50 – 6.2:1 on paper, 5.6:1 on mist, 4.8:1 or more on every tint
+ |   control #8c8273 – 3.6:1 on paper, 3.2:1 on mist, for the edges of form fields
+ | Muted text does not go on a translucent grey button that lies on a tint:
+ | there it falls to about 4.1:1, and to 3.6:1 under the pointer.
  */
 /* "static": every token becomes a variable, used in this file or not – shop.css
    is built on its own and relies on them. */
@@ -38,23 +41,36 @@
     --color-white: #ffffff;
     --color-black: #000000;
 
-    --color-ink: #141414;
-    --color-ink-soft: #404040;
-    --color-muted: #6b6b6b;
-    --color-control: #8a8a8a;
-    --color-line: #e8e8e8;
-    --color-mist: #f3f3f3;
-    --color-mist-deep: #e9e9e9;
-    --color-paper: #ffffff;
+    --color-ink: #1a1613;
+    --color-ink-soft: #3d352d;
+    --color-muted: #665c50;
+    --color-control: #8c8273;
+    --color-line: #e5dccb;
+    --color-mist: #f3ecdf;
+    --color-mist-deep: #e9e0d0;
+    --color-paper: #fcf9f3;
 
-    --color-night: #141414;
-    --color-on-night: #ffffff;
-    --color-on-night-muted: #a3a3a3;
+    --color-night: #1a1613;
+    --color-on-night: #fcf9f3;
+    --color-on-night-muted: #b5ab9c;
+    /* The one button a page is about, and under the pointer. */
+    --color-sun: #ffcf3a;
+    --color-sun-deep: #f4bb14;
+    /* Keyboard focus on dark surfaces. */
     --color-gold: #d6b92c;
-    /* A field that needs another look, and the sentence that says why: 6.5:1 on paper, 5.9:1 on mist. */
+    /* A field that needs another look, and the sentence that says why: 6.2:1 on paper, 5.6:1 on mist. */
     --color-alert: #b3261e;
 
+    /* The fields of colour products lie on, one per area (Mockup\Stage in the plugin). */
+    --color-butter: #ffeaa3;
+    --color-peach: #ffd6bf;
+    --color-sky: #d3e2f6;
+    --color-mint: #d2e9d6;
+    --color-lilac: #e5daf6;
+    --color-rose: #f9d3da;
+
     --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Fraunces', ui-serif, Georgia, serif;
     /* Used by sample motifs only. */
     --font-accent: 'Instrument Serif', ui-serif, Georgia, serif;
 
@@ -86,6 +102,7 @@
         outline-offset: 3px;
     }
 
+    .on-night:focus-visible,
     .on-night :focus-visible {
         outline-color: var(--color-gold);
     }
@@ -131,30 +148,48 @@
     }
 }
 
-/* Type styles. Sizes are fluid between phone and desktop; the largest values are
-   the ones measured on the model. */
+/* Type styles. Sizes are fluid between phone and desktop. The three largest are
+   set in the display face – a serif with weight, as a printer's own headline
+   would be; everything below them stays in the interface face, except a
+   product's price where it stands with its name (text-price) and the sentence
+   of an empty cart (shop.css). */
 @utility text-display {
+    font-family: var(--font-display);
     font-size: clamp(2.5rem, 1.25rem + 5.6vw, 5rem);
-    font-weight: 650;
-    letter-spacing: -0.0075em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1;
     text-wrap: balance;
 }
 
 @utility text-cta {
+    font-family: var(--font-display);
     font-size: clamp(2.125rem, 1.45rem + 3vw, 3.75rem);
-    font-weight: 650;
-    letter-spacing: -0.01em;
-    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
     text-wrap: balance;
 }
 
 @utility text-title {
+    font-family: var(--font-display);
     font-size: clamp(1.75rem, 1.4rem + 1.7vw, 2.75rem);
-    font-weight: 650;
-    letter-spacing: -0.009em;
-    line-height: 1.09;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
     text-wrap: balance;
+}
+
+/* A product's price where it stands with its name (under the title, in the
+   quick view): the headline face a step below text-title, so name and price
+   read as one label. Figures inside the configurator (the sum, the prices of
+   the quantities) stay in the interface face. */
+@utility text-price {
+    font-family: var(--font-display);
+    font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
 }
 
 @utility text-heading {
@@ -280,7 +315,15 @@
 @layer components {
     .quick-view::backdrop,
     .search-panel::backdrop {
-        background-color: rgb(20 20 20 / 0.55);
+        background-color: rgb(26 22 19 / 0.55);
+    }
+
+    /* The browser holds a modal sheet to the window's height less 2em and 6px and
+       knows nothing of the margin above the search (10vh): on a short window the
+       sheet ended below the window, its last suggestion out of reach – with the
+       wider spacing of WCAG 1.4.12, the suggestion's whole second line. */
+    .search-panel {
+        max-height: calc(100% - max(0.75rem, 10vh) - 0.75rem);
     }
 
     /* Where scrollbars take up room, that room is kept, or the page would jump
@@ -289,7 +332,7 @@
     html:has(.quick-view[open], .search-panel[open]) {
         overflow: hidden;
         scrollbar-gutter: stable;
-        background-color: #7e7e7e;
+        background-color: #807c78;
     }
 
     /* The browser's own "clear" cross in search fields: the sheet has a button
@@ -299,7 +342,8 @@
     }
 
     /* A search result's small picture: the outline of what was found – a round
-       sticker unless the entry says otherwise – as a paper shape on a grey tile. */
+       sticker unless the entry says otherwise – as a paper shape on the tint of
+       its area (search.js), grey where the entry names none. */
     .search-glyph {
         display: grid;
         flex: none;
@@ -425,6 +469,17 @@
     }
 }
 
+/* The row of the search the arrow keys are on, where Enter leads: the focus stays
+   in the field, so the row's mist (1.12:1 on the sheet) was the only mark of it.
+   A ring, not a shadow, so that it stays in forced colours. In the utilities layer,
+   where it beats the row's outline-none; among the components it would lose. */
+@layer utilities {
+    #suche-treffer [aria-selected='true'] {
+        outline: 2px solid var(--color-ink);
+        outline-offset: -2px;
+    }
+}
+
 /*
  | Markup that WooCommerce and Germanized print themselves. It carries their
  | class names, not this theme's, so it is styled here by those names. Their
@@ -432,17 +487,23 @@
  */
 @layer components {
     /* --- Product page: the price and the notes around it ------------------------ */
-    .summary .price {
-        margin-top: 1.25rem;
-        font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
-        font-weight: 650;
+    /* The product's price in the face of its name (text-price). Germanized's
+       unit price also carries the class "price"; it stays a note. */
+    .summary p.price:not(.wc-gzd-additional-info) {
+        margin-top: 1rem;
+        margin-bottom: 0.375rem;
+        font-family: var(--font-display);
+        font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+        font-weight: 700;
         letter-spacing: -0.01em;
         line-height: 1.1;
     }
 
+    /* A struck-out price keeps the interface face: the serif has no 450. */
     .summary .price del {
         margin-right: 0.5rem;
         color: var(--color-muted);
+        font-family: var(--font-sans);
         font-weight: 450;
     }
 
@@ -477,6 +538,19 @@
         margin-top: 0.5rem;
     }
 
+    /* The notes German law asks for and the net price on one line. The dot
+       between them is not read out where the browser knows the alternative text. */
+    .summary .legal-price-info,
+    .summary .legal-price-info > p,
+    .summary [data-net-price]:not([hidden]) {
+        display: inline;
+    }
+
+    .summary [data-net-price]:not([hidden])::before {
+        content: ' · ';
+        content: ' · ' / '';
+    }
+
     /* How long delivery takes, below the product's short description. */
     .summary .delivery-time-info {
         margin-top: 0.75rem;
@@ -504,6 +578,13 @@
     .single_add_to_cart_button.disabled {
         cursor: not-allowed;
         opacity: 0.5;
+    }
+
+    /* A product sold one at a time has no number to choose: WooCommerce prints a hidden field in
+       an empty box and hides the box with its script. Until then – and without script for good –
+       the box took a gap in the button's row, and the button began 12 px in from the column. */
+    .quantity:has(> .qty[type='hidden']) {
+        display: none;
     }
 
     .quantity .qty {
@@ -575,9 +656,9 @@
         flex-shrink: 0;
         align-items: center;
         border-radius: 999px;
-        background-color: var(--color-ink);
+        background-color: var(--color-sun);
         padding-inline: 1rem;
-        color: var(--color-paper);
+        color: var(--color-ink);
         font-weight: 600;
         letter-spacing: 0.0125em;
         white-space: nowrap;
@@ -585,6 +666,55 @@
     }
 
     :is(.shop-notice, .woocommerce-error, .woocommerce-message, .woocommerce-info) .button:hover {
-        background-color: var(--color-ink-soft);
+        background-color: var(--color-sun-deep);
+    }
+
+    /* On a product page the message is a dark card (woocommerce/notices/success.php):
+       the check stands at its start, and the button is paper, as on the footer –
+       one yellow in the card is enough. */
+    .shop-notice.on-night {
+        padding-left: 4.25rem;
+    }
+
+    /* WooCommerce passes the whole message through its filter, which keeps an
+       svg's drawing but drops its attributes: the check gets its line here. */
+    .shop-notice.on-night > span > svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .shop-notice.on-night .button {
+        background-color: var(--color-paper);
+    }
+
+    .shop-notice.on-night .button:hover {
+        background-color: var(--color-mist-deep);
+    }
+}
+
+/* Running text from the editor – the legal pages, a product's description – in
+   the look's warm inks instead of the typography plugin's cool greys. The
+   plugin's .prose is built into the utilities layer, so the override follows it
+   there; in components it would lose. */
+@layer utilities {
+    .prose {
+        --tw-prose-body: var(--color-ink-soft);
+        --tw-prose-headings: var(--color-ink);
+        --tw-prose-lead: var(--color-muted);
+        --tw-prose-links: var(--color-ink);
+        --tw-prose-bold: var(--color-ink);
+        --tw-prose-counters: var(--color-muted);
+        --tw-prose-bullets: var(--color-control);
+        --tw-prose-hr: var(--color-line);
+        --tw-prose-quotes: var(--color-ink);
+        --tw-prose-quote-borders: var(--color-line);
+        --tw-prose-captions: var(--color-muted);
+        --tw-prose-th-borders: var(--color-line);
+        --tw-prose-td-borders: var(--color-line);
     }
 }

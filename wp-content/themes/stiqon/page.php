@@ -27,7 +27,7 @@ get_header($frame);
         <?php the_post(); ?>
         <article <?php post_class(); ?>>
             <h1 class="text-title"><?php the_title(); ?></h1>
-            <div class="<?php echo esc_attr($shop ? 'mt-8 lg:mt-10' : 'prose mt-8 max-w-3xl'); ?>">
+            <div class="<?php echo esc_attr($shop ? 'mt-8 lg:mt-10' : 'prose mt-8'); ?>">
                 <?php the_content(); ?>
             </div>
         </article>

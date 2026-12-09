@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, shopPageTitle } from './fixtures.js';
 
 test.describe('smoke', () => {
     test('the front page renders in the theme, in German', async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe('smoke', () => {
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
     });
 
-    for (const [path, title] of [['/warenkorb/', 'Warenkorb'], ['/kasse/', 'Warenkorb'], ['/mein-konto/', 'Ihr Konto']]) {
+    for (const [path, shown] of [['/warenkorb/', 'cart'], ['/kasse/', 'cart'], ['/mein-konto/', 'myaccount']]) {
         // WooCommerce draws these pages inside the theme. Its scripts stay – they
         // make cart and checkout work, and the theme's own pages leaving them out
         // must never reach here. Its stylesheets go: the theme gives the markup
@@ -76,7 +76,8 @@ test.describe('smoke', () => {
             const response = await page.goto(path);
 
             expect(response.status()).toBe(200);
-            await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+            // The page's own title, as the site has it (shopPageTitle()).
+            await expect(page.getByRole('heading', { level: 1 })).toHaveText(shopPageTitle(shown));
 
             const styles = await page.evaluate(() => [...document.querySelectorAll('link[rel="stylesheet"], style[id]')].map((element) => element.id));
             const scripts = await page.evaluate(() => [...document.querySelectorAll('script[src]')].map((script) => new URL(script.src).pathname));

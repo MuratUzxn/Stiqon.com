@@ -41,9 +41,9 @@ function stiqon_search_form(string $query = '', string $class = ''): string
     return '<form role="search" action="'.esc_url(home_url('/')).'" method="get" class="'.esc_attr(stiqon_classes(['relative flex items-center', $class])).'">'
         .'<label for="suchfeld" class="pointer-events-none absolute left-5 text-muted"><span class="sr-only">Suchbegriff</span>'.stiqon_icon('search', 'size-6').'</label>'
         .'<input id="suchfeld" type="search" name="s" value="'.esc_attr($query).'" maxlength="'.STIQON_SEARCH_MAX_LENGTH.'"'
-        .' placeholder="Visitenkarten, Plakate, Material …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"'
-        .' class="h-14 w-full min-w-0 rounded-full bg-ink/8 pr-16 pl-14 text-lg font-medium placeholder:font-normal placeholder:text-muted">'
-        .'<button type="submit" aria-label="Suchen" class="absolute right-1.5 inline-flex size-11 items-center justify-center rounded-full bg-ink text-paper transition-colors duration-200 ease-soft hover:bg-ink-soft">'
+        .' placeholder="Visitenkarten, DIN A5 …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"'
+        .' class="h-14 w-full min-w-0 rounded-full bg-mist pr-16 pl-14 text-lg font-medium placeholder:font-normal placeholder:text-muted">'
+        .'<button type="submit" aria-label="Suchen" class="absolute right-1.5 inline-flex size-11 items-center justify-center rounded-full bg-sun text-ink transition-colors duration-200 ease-soft hover:bg-sun-deep">'
         .stiqon_icon('arrow-right').'</button>'
         .'</form>';
 }
@@ -81,8 +81,31 @@ add_action('template_redirect', static function (): void {
 /**
  * The areas of the shop are pages of this theme. What search finds leads
  * there directly. A category without such a page is no area: its archive
- * only redirects to the home page (inc/shop.php).
+ * only redirects to the home page (inc/shop.php). Nor is one whose page is
+ * not published yet: visitors cannot open it, and the navigation leaves it
+ * out (stiqon_areas()).
  */
 add_filter('stiqon_shop_area_url', static function (mixed $url, WP_Term $term): string {
-    return isset(stiqon_required_pages()[$term->slug]) ? stiqon_page_url($term->slug) : '';
+    return isset(stiqon_required_pages()[$term->slug]) && stiqon_page_published($term->slug) ? stiqon_page_url($term->slug) : '';
 }, 10, 2);
+
+// Search lays each area and its products on the area's tint, as the galleries do.
+add_filter('stiqon_shop_area_tone', static fn (mixed $tone, WP_Term $term): string => stiqon_area_tint($term->slug), 10, 2);
+
+/**
+ * A product in two areas is listed in search under the area its own page names
+ * (stiqon_product_area(): the first in the navigation's order) – not the first
+ * by name – so that the small picture of its row has the tint of the product's
+ * page and of its row in the cart.
+ */
+add_filter('stiqon_shop_product_area', static function (mixed $area, mixed $belongs, mixed $product): mixed {
+    $slug = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;
+
+    foreach (is_array($belongs) ? $belongs : [] as $term) {
+        if ($term instanceof WP_Term && $term->slug === $slug) {
+            return $term;
+        }
+    }
+
+    return $area;
+}, 10, 3);

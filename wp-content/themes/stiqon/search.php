@@ -39,12 +39,18 @@ get_header();
         </p>
 
         <?php if ($found['areas'] !== []) : ?>
+            <?php
+            // Each area on its tint, as its cards below; its slug is looked up by its page's address.
+            // The count goes with the arrow: where the pill breaks, the arrow does not stand alone.
+            ?>
+            <?php $slugs = array_column(stiqon_areas(), 'slug', 'url'); ?>
             <ul class="mt-6 flex flex-wrap items-center justify-center gap-2">
                 <?php foreach ($found['areas'] as $area) : ?>
                     <li>
-                        <?php echo stiqon_button(
-                            esc_html('Bereich '.$area['name']).' <span class="font-normal">'.esc_html($area['note']).'</span>'.stiqon_icon('arrow-right'),
-                            ['variant' => 'secondary', 'href' => $area['url']],
+                        <?php echo stiqon_area_pill(
+                            $slugs[$area['url']] ?? '',
+                            $area['url'],
+                            esc_html('Bereich '.$area['name']).' <span class="inline-flex items-center gap-2 font-normal">'.esc_html($area['note']).stiqon_icon('arrow-right').'</span>',
                         ); ?>
                     </li>
                 <?php endforeach; ?>
@@ -65,26 +71,27 @@ get_header();
             </p>
         <?php endif; ?>
     <?php else : ?>
-        <div class="mx-auto max-w-xl rounded-card bg-mist px-6 py-6 text-center">
+        <?php $areas = stiqon_shop_is_concealed() ? [] : stiqon_areas(); ?>
+        <div class="mx-auto max-w-3xl text-center">
             <?php if (stiqon_shop_is_concealed()) : ?>
                 <?php // Announced on the pages of the shop only: there is nothing to find yet. ?>
-                <p class="font-semibold">Der Shop öffnet bald.</p>
-                <p class="mt-1 text-muted">Bis dahin finden Sie hier noch keine Produkte.</p>
+                <p class="text-heading">Der Shop öffnet bald.</p>
+                <p class="mx-auto mt-2 max-w-xl text-muted">Bis dahin finden Sie hier noch keine Produkte.</p>
             <?php elseif ($query === '') : ?>
-                <p class="font-semibold">Wonach suchen Sie?</p>
-                <p class="mt-1 text-muted">Zum Beispiel nach einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
+                <p class="text-heading">Wonach suchen Sie?</p>
+                <p class="mx-auto mt-2 max-w-xl text-muted">Zum Beispiel nach einem Produkt, einem Format oder einem Material: „Visitenkarten“, „DIN A5“, „Kraftpapier“.</p>
             <?php else : ?>
-                <p class="font-semibold"><?php echo esc_html(sprintf('Zu „%s“ haben wir nichts gefunden.', $query)); ?></p>
-                <p class="mt-1 text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material.</p>
+                <p class="text-heading"><?php echo esc_html(sprintf('Zu „%s“ haben wir nichts gefunden.', $query)); ?></p>
+                <p class="mx-auto mt-2 max-w-xl text-muted">Versuchen Sie es mit einem anderen Wort – etwa einem Produkt, einem Format oder einem Material.</p>
             <?php endif; ?>
-            <?php if (! stiqon_shop_is_concealed()) : ?>
-                <?php // Named by the area alone: "Alle Briefpapier" or "Alle Werbetechnik" is no German. ?>
-                <p class="mt-5 text-label text-muted">Oder sehen Sie sich in einem Bereich um:</p>
-                <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
-                    <?php foreach (stiqon_areas() as $area) : ?>
-                        <?php echo stiqon_button(esc_html($area['label']), ['variant' => 'secondary', 'href' => $area['url']]); ?>
+            <?php if ($areas !== []) : ?>
+                <?php // Named by the area alone: "Alle Briefpapier" or "Alle Werbetechnik" is no German. Each on its tint. ?>
+                <p class="text-label mt-8 text-muted">Oder sehen Sie sich in einem Bereich um:</p>
+                <ul class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <?php foreach ($areas as $area) : ?>
+                        <li><?php echo stiqon_area_pill($area['slug'], $area['url'], esc_html($area['label'])); ?></li>
                     <?php endforeach; ?>
-                </div>
+                </ul>
             <?php endif; ?>
         </div>
     <?php endif; ?>

@@ -26,7 +26,7 @@ get_header();
 get_template_part('template-parts/area', null, [
     'name' => $area['label'],
     'lead' => $area['lead'],
-    'other' => $related === null ? null : ['label' => $related['label'].' ansehen', 'url' => stiqon_page_url($area['related'])],
+    'other' => $related === null ? null : ['label' => $related['label'].' ansehen', 'url' => stiqon_page_url($area['related']), 'name' => $related['label'], 'tint' => stiqon_area_tint($area['related'])],
     'category' => $area['slug'],
 ]);
 

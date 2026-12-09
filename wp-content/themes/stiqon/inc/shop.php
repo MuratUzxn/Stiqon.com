@@ -221,6 +221,46 @@ add_filter('woocommerce_account_menu_items', static function (mixed $items): mix
 add_filter('woocommerce_return_to_shop_redirect', static fn (): string => home_url('/#werbemittel'));
 add_filter('woocommerce_return_to_shop_text', static fn (): string => 'Sortiment ansehen');
 
+/**
+ * WooCommerce marks its sentence for an empty cart as "cart-empty" by replacing
+ * class="woocommerce-info" – which the theme's message (woocommerce/notices/notice.php)
+ * does not print as such, so the mark went missing. The theme sets it instead: the
+ * sentence keeps its look when WooCommerce's script empties the cart in place and
+ * moves it up to the other messages (shop.css). Only the sentence (priority 10) is
+ * caught; the messages before it (5) and the areas after it (20) stay outside.
+ */
+add_action('woocommerce_cart_is_empty', static function (): void {
+    ob_start();
+}, 9);
+
+add_action('woocommerce_cart_is_empty', static function (): void {
+    echo str_replace('class="woocommerce-info shop-notice"', 'class="cart-empty woocommerce-info shop-notice"', (string) ob_get_clean()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WooCommerce's finished markup
+}, 11);
+
+/**
+ * An empty cart is a dead end unless it shows the ways on. Between WooCommerce's
+ * sentence and its button the shop names its areas, each on its tint, as the
+ * search does where it finds nothing. Printed inside WooCommerce's own block, so
+ * it is also there when its script empties the cart without loading the page.
+ */
+add_action('woocommerce_cart_is_empty', static function (): void {
+    $areas = stiqon_areas();
+
+    if ($areas === []) {
+        return;
+    }
+
+    echo '<div class="mx-auto max-w-2xl text-center">';
+    echo '<p class="text-label text-muted">Sehen Sie sich in einem Bereich um:</p>';
+    echo '<ul class="mt-3 flex flex-wrap items-center justify-center gap-2">';
+
+    foreach ($areas as $area) {
+        echo '<li>'.stiqon_area_pill($area['slug'], $area['url'], esc_html($area['label'])).'</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- finished markup
+    }
+
+    echo '</ul></div>';
+}, 20);
+
 add_action('init', function (): void {
     // The drawing takes the place of product photos.
     remove_action('woocommerce_before_single_product_summary', 'woocommerce_show_product_sale_flash', 10);
@@ -234,11 +274,15 @@ add_action('init', function (): void {
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_meta', 40);
     remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_sharing', 50);
 
-    // Below: the description as plain text instead of tabs, and the area's other products.
+    // The description as plain text instead of tabs: below the button, in the column that
+    // says what the product is. Under the drawing it stood alone in half a page. After
+    // everything WooCommerce and its extensions hook into the summary.
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_upsell_display', 15);
     remove_action('woocommerce_after_single_product_summary', 'woocommerce_output_related_products', 20);
-    add_action('woocommerce_after_single_product_summary', 'stiqon_product_description', 10);
+    add_action('woocommerce_single_product_summary', 'stiqon_product_description', 70);
+
+    // Below both columns: the area's other products.
     add_action('woocommerce_after_single_product_summary', 'stiqon_product_siblings', 20);
 
     // In the cart WooCommerce lists the "cross-sells" of what is in it: its own cards with
@@ -290,7 +334,7 @@ add_action('template_redirect', function (): void {
  * has an area page for, and whose page is published. An area whose page is a
  * draft is not shown in the navigation (stiqon_areas()); its products name the
  * next area they belong to, or none, rather than a link that leads nowhere –
- * so the path, the header's mark and "Weitere …" agree.
+ * so the path, the header's mark, the tint, "Weitere …" and search agree.
  *
  * @return array{slug: string, label: string, url: string}|null
  */
@@ -331,7 +375,8 @@ function stiqon_product_stage(): void
     $shown = in_array($chosen, $values, true) ? $chosen : $values[0];
 
     echo '<div class="lg:sticky lg:top-8">';
-    echo '<div class="relative aspect-square overflow-hidden rounded-tile bg-mist" data-product-stage'.stiqon_attributes(['data-option' => $views['key']]).'>';
+    // On the tint of the product's area, like its cards in the gallery it was opened from.
+    echo '<div class="relative aspect-square overflow-hidden rounded-tile '.esc_attr(stiqon_tint_class(stiqon_product_tint($product))).'" data-product-stage'.stiqon_attributes(['data-option' => $views['key']]).'>';
 
     foreach ($views['views'] as $view) {
         echo '<div class="absolute inset-0 flex items-center justify-center p-[9%]"'.stiqon_attributes(['data-view' => $view['value'], 'hidden' => $view['value'] !== $shown]).'>'
@@ -445,7 +490,8 @@ function stiqon_product_description(): void
         return;
     }
 
-    echo '<section class="mt-16 max-w-2xl lg:mt-24" aria-labelledby="beschreibung">';
+    // A hairline sets it off from the button above, as the rows of the cart are set off from each other.
+    echo '<section class="mt-10 border-t border-line pt-8" aria-labelledby="beschreibung">';
     echo '<h2 id="beschreibung" class="text-heading">Beschreibung</h2>';
     echo '<div class="prose mt-3 text-muted">';
     the_content();
@@ -589,7 +635,11 @@ add_filter('woocommerce_cart_item_thumbnail', static function (mixed $thumbnail,
         return '<span class="stiqon-drawing-follows"></span>';
     }
 
-    return '<span class="block w-20 rounded-control bg-mist p-2">'.$view.'</span>';
+    // The product lies on its area's tint, as in the galleries. The tile sits
+    // inside WooCommerce's link to the product, so it answers the pointer as a
+    // gallery card does. It is an inline block: WooCommerce's link is inline, and
+    // around a block inside it the browser drew the focus ring on nothing.
+    return '<span class="'.esc_attr('inline-block w-20 rounded-control p-2 transition duration-200 ease-soft hover:brightness-[0.97] '.stiqon_tint_class(stiqon_product_tint($item['data'] ?? null))).'">'.$view.'</span>';
 }, 10, 2);
 
 /**
@@ -600,7 +650,14 @@ add_filter('woocommerce_cart_item_thumbnail', static function (mixed $thumbnail,
 add_filter('woocommerce_checkout_cart_item_quantity', static function (mixed $html, mixed $item): mixed {
     $view = stiqon_cart_item_view($item);
 
-    return $view === '' || ! is_string($html) ? $html : $html.'<span class="stiqon-order-drawing" aria-hidden="true">'.$view.'</span>';
+    if ($view === '' || ! is_string($html)) {
+        return $html;
+    }
+
+    // On its area's tint; a product of no area on paper, since the summary lies on mist.
+    $tint = stiqon_product_tint($item['data'] ?? null);
+
+    return $html.'<span class="'.esc_attr('stiqon-order-drawing '.($tint === 'mist' ? 'bg-paper' : stiqon_tint_class($tint))).'" aria-hidden="true">'.$view.'</span>';
 }, 0, 2);
 
 /**
@@ -701,6 +758,40 @@ add_filter('woocommerce_ship_to_different_address_checked', static function (mix
 
     return $checked;
 });
+
+/**
+ * Whoever pays in advance types a transfer into a banking app: to whom, the
+ * account, how much, and what it is for. WooCommerce lists the account; the
+ * amount and the order's number stand elsewhere on the page. Both join the
+ * list – on the confirmation, in the account and in the e-mail, which all
+ * print it – so that everything a transfer asks for is in one place.
+ */
+add_filter('woocommerce_bacs_account_fields', static function (mixed $fields, mixed $order_id = 0): mixed {
+    $order = function_exists('wc_get_order') ? wc_get_order($order_id) : null;
+
+    if (! is_array($fields) || ! $order instanceof WC_Order) {
+        return $fields;
+    }
+
+    // An account without a single entry is not printed at all: a shop may name its bank in the
+    // sentence above the list instead. The two lines alone would bring the heading back, over
+    // an account that is not there.
+    if (array_filter(array_column($fields, 'value')) === []) {
+        return $fields;
+    }
+
+    // As plain text: the list also goes into e-mails that carry no markup.
+    $amount = html_entity_decode(wp_strip_all_tags(wc_price((float) $order->get_total(), ['currency' => $order->get_currency()])), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    // The number as it is, to be typed or copied: WooCommerce sets every entry as running text,
+    // which makes "2026x0042" a "2026×0042" and "A - 12" an "A – 12". What stands in <code> it leaves alone.
+    $number = '<code>'.esc_html((string) $order->get_order_number()).'</code>';
+
+    $fields['amount'] = ['label' => 'Betrag', 'value' => $amount];
+    $fields['reference'] = ['label' => 'Verwendungszweck', 'value' => 'Bestellung '.$number];
+
+    return $fields;
+}, 10, 2);
 
 /**
  * An order paid in advance that still waits for the money shows the bank

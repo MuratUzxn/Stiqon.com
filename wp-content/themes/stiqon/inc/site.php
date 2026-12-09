@@ -452,12 +452,12 @@ add_action('wp_head', function (): void {
 }, 0);
 
 /**
- * The interface face is fetched right away instead of after the stylesheet, so
- * headlines do not jump from a fallback face.
+ * The interface face and the face of the headlines are fetched right away
+ * instead of after the stylesheet, so nothing jumps from a fallback face.
  */
 add_action('wp_head', function (): void {
     foreach (stiqon_build_manifest() as $source => $entry) {
-        if (basename($source) === 'instrument-sans-latin-wght-normal.woff2' && isset($entry['file'])) {
+        if (in_array(basename($source), ['instrument-sans-latin-wght-normal.woff2', 'fraunces-latin-700-normal.woff2'], true) && isset($entry['file'])) {
             printf(
                 '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>'."\n",
                 esc_url(get_theme_file_uri('assets/build/'.$entry['file'])),
@@ -478,7 +478,7 @@ add_action('wp_head', function (): void {
         printf('<link rel="apple-touch-icon" href="%s">'."\n", esc_url(get_theme_file_uri('assets/brand/icon-180.png')));
     }
 
-    echo '<meta name="theme-color" content="#ffffff">'."\n";
+    echo '<meta name="theme-color" content="#fcf9f3">'."\n";
 
     if (is_front_page()) {
         echo '<meta name="description" content="Werbemittel mit Ihrem Motiv – Sticker, Flyer, Visitenkarten, Plakate, Kalender, Textilien und mehr: Bild wählen, Vorschau auf jedem Produkt ansehen.">'."\n";

@@ -1,8 +1,8 @@
 import { test, expect, fixture, accessibilityViolations } from './fixtures.js';
 
 /**
- * The quick view: on a wide screen a card opens large over the gallery, the way
- * mobbin.com opens a screen, with arrows to the cards beside it.
+ * The quick view: on a wide screen a card opens large over the gallery, with
+ * arrows to the cards beside it.
  */
 
 const shown = (page) => page.locator('[data-card]:not([hidden])');

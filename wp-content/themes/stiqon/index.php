@@ -12,7 +12,7 @@ get_header();
         <?php while (have_posts()) : the_post(); ?>
             <article <?php post_class(); ?>>
                 <h1 class="text-title"><?php the_title(); ?></h1>
-                <div class="prose mt-8 max-w-3xl">
+                <div class="prose mt-8">
                     <?php the_content(); ?>
                 </div>
             </article>

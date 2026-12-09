@@ -293,6 +293,13 @@ wp option update siteurl "$URL" --quiet
 wp option update home "$URL" --quiet
 wp site switch-language de_DE_formal --quiet
 
+# Dates and times the German way ("30. November 2026", "14:30"). An installation
+# in the browser takes these formats from the language it is set up in; the one
+# from the command line above leaves WordPress' English defaults, and an order's
+# confirmation then gives its date as "November 30, 2026".
+wp option update date_format 'j. F Y' --quiet
+wp option update time_format 'G:i' --quiet
+
 # --- Plugins ----------------------------------------------------------------------
 
 install_plugin() { # slug version
