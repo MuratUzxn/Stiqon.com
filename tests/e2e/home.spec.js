@@ -280,7 +280,9 @@ test.describe('mobile navigation', () => {
     // Open, the panel lies over the page. A keyboard that tabs past its last entry must not land on links
     // hidden under it (WCAG 2.4.11): the menu closes as the focus leaves it. Escape closes it too, back
     // to its toggle, and so does a tap beside it. The same holds at 400 % zoom on a laptop, which is this width.
-    // Inside, every entry's focus ring stays whole: the panel scrolls, and cuts off what reaches beyond it.
+    // Inside, every entry's focus ring stays whole, though the panel cuts off what reaches beyond it. Here the
+    // list fits, and only its first line comes close to the panel's top; where the panel scrolls, the keyboard
+    // brings each entry close to its edge: see "keeps every entry's focus ring whole as it scrolls" below.
     test('closes as the focus leaves it, at Escape and at a tap beside it', async ({ page, isMobile }) => {
         test.skip(!isMobile, 'The menu only exists on small screens.');
 
@@ -408,6 +410,63 @@ test.describe('mobile navigation', () => {
             await expect(last).toBeInViewport({ ratio: 1 });
             await expect(panel.locator('a, button').filter({ hasText: 'Kundenkonto' })).toBeInViewport({ ratio: 1 });
             expect(await last.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height);
+        });
+    }
+
+    // Where the panel scrolls – a phone held sideways, 400 % zoom on a laptop (320 px by 200 or 256) –, the
+    // keyboard scrolls it: Tab brings the next entry into view at the bottom, Shift+Tab the one before at the
+    // top. The focus ring reaches 5 px beyond an entry, and the panel cuts off what lies outside it: each entry
+    // has to stop short of the edge by as much, or the ring loses its bottom stroke, or its top.
+    for (const [width, height] of [[740, 360], [320, 256], [320, 200]]) {
+        test(`keeps every entry's focus ring whole as it scrolls, in a window of ${width}x${height}`, async ({ page, isMobile }) => {
+            test.skip(!isMobile, 'The menu only exists on small screens.');
+
+            await page.setViewportSize({ width, height });
+            await page.goto('/');
+            await page.locator('header summary').click();
+
+            const panel = page.locator('header details > div');
+            const entries = await panel.locator('nav a:visible, nav button:visible').count();
+
+            expect(await panel.evaluate((element) => element.scrollHeight > element.clientHeight), 'the panel scrolls').toBe(true);
+
+            let scrolled = 0;
+
+            // Forward through every entry, then back to the first.
+            for (const key of [...Array(entries).fill('Tab'), ...Array(entries - 1).fill('Shift+Tab')]) {
+                await page.keyboard.press(key);
+
+                const state = await panel.evaluate((element) => {
+                    const focused = document.activeElement;
+                    const box = focused.getBoundingClientRect();
+                    const style = getComputedStyle(focused);
+                    const reach = style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+                    // What the panel shows: its box inside a border and a scroll bar, if it has them.
+                    const edge = element.getBoundingClientRect();
+                    const [top, left] = [edge.top + element.clientTop, edge.left + element.clientLeft];
+
+                    return {
+                        name: focused.textContent.trim().slice(0, 40),
+                        inPanel: element.contains(focused),
+                        ring: style.outlineStyle,
+                        // The sides of the ring that lie beyond it.
+                        cut: [
+                            box.top - reach < top && 'top',
+                            box.bottom + reach > top + element.clientHeight && 'bottom',
+                            box.left - reach < left && 'left',
+                            box.right + reach > left + element.clientWidth && 'right',
+                        ].filter(Boolean),
+                        scrollTop: element.scrollTop,
+                    };
+                });
+
+                expect(state.inPanel, `${key} to ${state.name}`).toBe(true);
+                expect(state.ring, `${key} to ${state.name}: its focus ring`).toBe('solid');
+                expect(state.cut, `${key} to ${state.name}: the sides of its focus ring the panel cuts off`).toEqual([]);
+                scrolled = Math.max(scrolled, state.scrollTop);
+            }
+
+            expect(scrolled, 'how far the keyboard scrolled the panel').toBeGreaterThan(0);
         });
     }
 
