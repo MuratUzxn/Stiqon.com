@@ -280,6 +280,7 @@ test.describe('mobile navigation', () => {
     // Open, the panel lies over the page. A keyboard that tabs past its last entry must not land on links
     // hidden under it (WCAG 2.4.11): the menu closes as the focus leaves it. Escape closes it too, back
     // to its toggle, and so does a tap beside it. The same holds at 400 % zoom on a laptop, which is this width.
+    // Inside, every entry's focus ring stays whole: the panel scrolls, and cuts off what reaches beyond it.
     test('closes as the focus leaves it, at Escape and at a tap beside it', async ({ page, isMobile }) => {
         test.skip(!isMobile, 'The menu only exists on small screens.');
 
@@ -309,15 +310,28 @@ test.describe('mobile navigation', () => {
                 const y = Math.min(Math.max(box.top + box.height / 2, 0), window.innerHeight - 1);
                 const top = document.elementFromPoint(x, y);
                 const details = document.querySelector('header details');
+                const panel = details.querySelector(':scope > div');
+                const edge = panel.getBoundingClientRect();
+                const style = getComputedStyle(focused);
+                // How far the ring reaches beyond the element: its width and its offset.
+                const reach = style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
 
                 return {
                     open: details.open,
                     inside: details.contains(focused),
+                    inPanel: panel.contains(focused),
                     // What the finger or the eye finds at the focused element's middle is the element itself.
                     covered: !(top === focused || focused.contains(top)),
+                    ring: style.outlineStyle,
+                    cut: box.top - reach < edge.top || box.bottom + reach > edge.bottom || box.left - reach < edge.left || box.right + reach > edge.right,
                     name: focused.textContent.trim().slice(0, 40),
                 };
             });
+
+            if (state.inPanel && state.open) {
+                expect(state.ring, `${state.name}'s focus ring`).toBe('solid');
+                expect(state.cut, `${state.name}'s focus ring is cut off by the panel`).toBe(false);
+            }
 
             if (!state.inside) {
                 left = true;
