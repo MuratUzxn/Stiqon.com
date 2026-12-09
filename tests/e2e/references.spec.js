@@ -74,9 +74,10 @@ test.describe('references', () => {
         await expect(section.locator('li[id^="referenz-"]')).toHaveCount(1);
         await section.getByRole('link', { name: 'Alle Referenzen' }).click();
         await expect(page).toHaveURL(/\/referenzen\/$/);
-        // The menu marks the list; no register claims it.
+        // The menu marks the list, in ink as it marks an area; no register claims it.
         await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]')).toHaveCount(0);
         await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveText(['Referenzen']);
+        await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveCSS('background-color', await page.evaluate(() => getComputedStyle(document.body).color));
     });
 
     test('the address of a single reference leads to the list', async ({ page }) => {

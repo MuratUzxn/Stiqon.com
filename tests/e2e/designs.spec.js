@@ -240,7 +240,7 @@ test.describe('the registers in the header', () => {
         await page.goto('/produkt/runde-sticker/');
         await expect(page.getByRole('navigation', { name: 'Pfad' }).getByRole('link')).toHaveText(['Start', 'Sticker']);
 
-        // In the row of areas – underlined like the area's own page – and in the menu, on grey, the one link
+        // In the row of areas – underlined like the area's own page – and in the menu, in ink, the one link
         // the menu marks. "true", not "page": the page is the product's, inside its area.
         const row = page.locator('header nav[aria-label="Bereiche"] a[aria-current]');
         const menu = page.locator('header details nav a[aria-current]');
@@ -252,7 +252,15 @@ test.describe('the registers in the header', () => {
 
         if (isMobile) {
             await page.locator('header summary').click();
-            await expect(menu).toHaveCSS('background-color', 'rgb(243, 236, 223)');
+
+            // Set as the look sets a choice made – a chosen chip, the open page of the account –: ink, with paper
+            // lettering. On the look's grey field it stood out from the panel by 1.12:1, too little to be seen.
+            const [ink, paper] = await page.evaluate(() => [getComputedStyle(document.body).color, getComputedStyle(document.body).backgroundColor]);
+            const panel = await page.locator('header details > div').evaluate((element) => getComputedStyle(element).backgroundColor);
+
+            await expect(menu).toHaveCSS('background-color', ink);
+            await expect(menu).toHaveCSS('color', paper);
+            expect(contrast(ink, panel)).toBeGreaterThanOrEqual(3);
         } else {
             await expect(row).toHaveCSS('text-decoration-line', 'underline');
         }

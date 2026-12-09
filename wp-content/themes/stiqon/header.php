@@ -27,6 +27,10 @@ $register = static fn (array $item): string => '<a href="'.esc_url($item['url'])
 // The row shows from 768 px up, where tablets are tapped with a finger: the link keeps its 40 px, a pseudo-element
 // takes a tap 2 px above and below it (44 px), as on the filter chips, so the header keeps its height.
 $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 text-[0.9375rem] whitespace-nowrap underline-offset-[6px] decoration-2 transition-opacity duration-200 after:absolute after:inset-x-0 after:-inset-y-0.5 hover:opacity-60';
+
+// An entry of the phone's menu. The page's area – or the references – is the choice made, and the look sets a choice
+// in ink with paper lettering, as a chosen chip or the open page of the account: a grey field stood 1.12:1 from the panel.
+$entry = static fn (bool $current): string => stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-ink text-paper' => $current, 'hover:bg-mist' => ! $current]);
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -110,7 +114,7 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
                                     <li>
                                         <a
                                             href="<?php echo esc_url($area['url']); ?>"<?php echo $area['current'] !== null ? ' aria-current="'.esc_attr($area['current']).'"' : ''; ?>
-                                            class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $area['current'] !== null, 'hover:bg-mist' => $area['current'] === null])); ?>"
+                                            class="<?php echo esc_attr($entry($area['current'] !== null)); ?>"
                                         ><?php echo esc_html($area['label']); ?></a>
                                     </li>
                                 <?php endforeach; ?>
@@ -119,11 +123,11 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
                         <?php if ($references !== null) : ?>
                             <a
                                 href="<?php echo esc_url($references['url']); ?>"<?php echo $references['current'] ? ' aria-current="page"' : ''; ?>
-                                class="<?php echo esc_attr(stiqon_classes(['text-action flex h-12 items-center rounded-control px-4 text-lg', 'bg-mist' => $references['current'], 'hover:bg-mist' => ! $references['current']])); ?>"
+                                class="<?php echo esc_attr($entry($references['current'])); ?>"
                             ><?php echo esc_html($references['label']); ?></a>
                         <?php endif; ?>
                         <?php if ($account !== null) : ?>
-                            <a href="<?php echo esc_url($account); ?>" class="text-action flex h-12 items-center rounded-control px-4 text-lg hover:bg-mist">Kundenkonto</a>
+                            <a href="<?php echo esc_url($account); ?>" class="<?php echo esc_attr($entry(false)); ?>">Kundenkonto</a>
                         <?php endif; ?>
                         <?php echo stiqon_motif_button('Eigenes Motiv ausprobieren', ['variant' => 'secondary', 'class' => 'mt-3 w-full sm:hidden']); ?>
                     </nav>
