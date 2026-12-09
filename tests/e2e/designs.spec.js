@@ -741,7 +741,10 @@ test.describe('the list of designs', () => {
     // as the phone menu's mark does, and keeps them as its own – left to the browser, its words would lie on a plate
     // in the canvas colour –, and the occasion's line takes the colour of links. Compared as they show on the page.
     // Only the pill keeps its colours, not the link around it: the chosen chip's focus ring is the one the browser
-    // gives every link – another chip's, the chosen occasion's –, not the look's ink, unseen on a dark theme's canvas.
+    // gives every link, not the look's ink, unseen on a dark theme's canvas. Compared with another chip's, the chosen
+    // occasion's and – as a change to the whole filter row would take those along with it – the ring of a link
+    // outside the filters: the register "Produkte" in the header, not the current one here, with no colours of its
+    // own in forced colours.
     test('tells the chosen medium and occasion apart in forced colours', async ({ page }) => {
         await page.emulateMedia({ forcedColors: 'active' });
         await page.goto('/design/?werbemittel=flyer&anlass=eroeffnung');
@@ -784,6 +787,7 @@ test.describe('the list of designs', () => {
         expect(chosenRing, 'the chosen chip\'s focus ring').toMatchObject({ style: 'solid' });
         expect(chosenRing, 'the chosen chip\'s focus ring beside another\'s').toEqual(await ring(media.getByRole('link', { name: 'Sticker', exact: true })));
         expect(chosenRing, 'the chosen chip\'s focus ring beside the chosen occasion\'s').toEqual(await ring(occasions.getByRole('link', { name: 'Eröffnung', exact: true })));
+        expect(chosenRing, 'the chosen chip\'s focus ring beside a link\'s outside the filters').toEqual(await ring(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Produkte', exact: true })));
     });
 
     test('takes an unknown filter for none', async ({ page }) => {
