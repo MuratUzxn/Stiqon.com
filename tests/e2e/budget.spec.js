@@ -30,8 +30,8 @@ const KB = 1024;
 // 3 elements (2 on a page of no register) and 0.1 kB of the theme's stylesheet.
 const pages = {
     // The home page's assortment: ten pictures of together 53 kB. The test's browser fetches them
-    // with the page – without a known connection type Chromium loads lazy pictures up to about
-    // 5000 px ahead – where a phone on 4G waits until they are about 1250 px away.
+    // with the page – without a known connection type Chromium loads lazy pictures that begin less
+    // than 3000 px below the window – where a phone on 4G waits until they are about 1250 px away.
     // Its document shows the whole range drawn inline: a shirt, a tote, a calendar, a roll-up
     // or a mug weighs 1.3 to 1.8 kB compressed where a sticker weighs 0.8 kB – 20.4 kB in all
     // before the shop's own look, 20.8 kB with it.
