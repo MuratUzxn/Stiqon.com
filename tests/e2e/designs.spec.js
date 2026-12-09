@@ -1310,6 +1310,51 @@ test.describe('areas whose page is not published', () => {
             pages(slugs, 'publish');
         }
     });
+
+    // A shop being set up: no area page published, no account page (WooCommerce off, or none chosen in its
+    // settings) and no reference yet – the test site has none; references.spec.js adds its own and takes them
+    // away. The motif button would be all the menu held, and it is hidden where the bar has its own (from 640 px)
+    // and without the script: there the menu would open an empty panel, so it is not offered.
+    test('none published and no account page: no menu that opens empty', async ({ page, browser, baseURL, isMobile }) => {
+        test.skip(!isMobile, 'The menu only exists on small screens.');
+
+        const account = cli('option', 'get', 'woocommerce_myaccount_page_id');
+        const menu = (on) => on.locator('header details[data-menu]');
+
+        pages(slugs, 'draft');
+        cli('option', 'update', 'woocommerce_myaccount_page_id', '0');
+
+        try {
+            // A small tablet, between the bar's motif button (640 px) and the bar's registers (768 px).
+            await page.setViewportSize({ width: 700, height: 800 });
+            await page.goto('/');
+            await expect(page.getByRole('button', { name: 'Eigenes Motiv', exact: true })).toBeVisible();
+            await expect(menu(page)).toBeHidden();
+
+            // A phone: the menu holds the motif button alone.
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto('/');
+            await menu(page).locator('summary').click();
+            await expect(menu(page).locator('nav').locator('a:visible, button:visible')).toHaveText(['Eigenes Motiv ausprobieren']);
+
+            // A phone without the script, which the motif button needs.
+            const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: { width: 390, height: 844 } });
+            const without = await context.newPage();
+
+            await without.goto('/');
+            await expect(without.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link')).toHaveText(['Design', 'Produkte']);
+            await expect(menu(without)).toBeHidden();
+            await context.close();
+        } finally {
+            cli('option', 'update', 'woocommerce_myaccount_page_id', account);
+            pages(slugs, 'publish');
+        }
+
+        // With an area page, or the account, the menu is there again, at every phone's width and without the script.
+        await page.setViewportSize({ width: 700, height: 800 });
+        await page.goto('/');
+        await expect(menu(page)).toBeVisible();
+    });
 });
 
 test.describe('designs the shop does not show', () => {

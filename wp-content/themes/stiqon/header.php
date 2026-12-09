@@ -15,7 +15,11 @@ $registers = stiqon_registers();
 $areas = stiqon_areas();
 // The references belong to neither register: in the menu they come after the areas, not among them.
 $references = array_values(array_filter(stiqon_navigation(), static fn (array $item): bool => $item['slug'] === 'referenzen'))[0] ?? null;
+$account = stiqon_account_url();
 $cart = stiqon_cart_link();
+// Whether the phone's menu has a link to hold. A shop being set up may have none: no area page published yet, no
+// reference, no account page a visitor can open (stiqon_account_url()). The motif button is then all it holds.
+$menu_links = $areas !== [] || $references !== null || $account !== null;
 
 // As on the model: plain words, the current register in ink, the other in grey – no underline, no pill. The colour
 // alone tells them apart, so the grey is the registers' own, 3:1 from ink (app.css); the look's muted is closer.
@@ -74,7 +78,7 @@ $entry = static fn (bool $current): string => stiqon_classes(['text-action flex 
             </a>
             <?php echo stiqon_motif_button('Eigenes Motiv', ['variant' => 'secondary', 'class' => 'max-sm:hidden']); ?>
 
-            <?php if (($account = stiqon_account_url()) !== null) : ?>
+            <?php if ($account !== null) : ?>
                 <a href="<?php echo esc_url($account); ?>" aria-label="Kundenkonto" class="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ease-soft hover:bg-ink/8 max-md:hidden">
                     <?php echo stiqon_icon('user'); ?>
                 </a>
@@ -94,7 +98,9 @@ $entry = static fn (bool $current): string => stiqon_classes(['text-action flex 
             <?php endif; ?>
 
             <?php // The menu for small screens is a plain disclosure: it opens without any script. With it, it also closes as a menu does (app.js). ?>
-            <details class="group/menu md:hidden" data-menu>
+            <?php // Without a link to hold ($menu_links), it is offered only where its motif button shows – below 640 px, where the ?>
+            <?php // bar has none, and with the script the button needs –: anywhere else it would open an empty panel. ?>
+            <details class="<?php echo esc_attr(stiqon_classes(['group/menu md:hidden', 'sm:hidden' => ! $menu_links])); ?>" data-menu<?php echo $menu_links ? '' : ' data-needs-script'; ?>>
                 <summary class="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/8 [&::-webkit-details-marker]:hidden">
                     <span class="sr-only">Menü</span>
                     <?php echo stiqon_icon('menu', 'group-open/menu:hidden'); ?>
