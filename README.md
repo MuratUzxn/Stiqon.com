@@ -199,7 +199,8 @@ wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten – ohne Übe
 „Produkte“ steht direkt darüber, und die Bereiche sind nach ihrer Ware benannt –, danach folgen
 die Referenzen und das Kundenkonto. Markiert ist im Menü nur der Bereich der Seite oder die
 Referenzen, und zwar wie jede getroffene Wahl: dunkel, mit heller Schrift (ein Feld in Nebel hob
-sich mit 1,12:1 kaum vom Papier ab). Der Fuß nennt auf jeder Seite unter „Übersicht“ die
+sich mit 1,12:1 kaum vom Papier ab). Das Kundenkonto nennt der Kopf nur, solange die Kontoseite
+von WooCommerce veröffentlicht ist. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
 Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf
 nennt nur „Produkte“.
 

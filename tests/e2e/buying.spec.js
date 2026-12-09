@@ -630,6 +630,36 @@ test.describe('the account', () => {
         await expect(page).toHaveURL(/\/mein-konto\/$/);
     });
 
+    // WooCommerce keeps the number of its account page in its settings, whatever became of the page. One that is
+    // not published – a draft, or in the bin – or one that is gone leads a visitor nowhere: the header leaves it out.
+    test('an account page no visitor can open is not offered', async ({ page, isMobile }) => {
+        const account = cli('option', 'get', 'woocommerce_myaccount_page_id');
+        const offered = async () => {
+            await page.goto('/sticker/');
+
+            // The icon in the bar from 768 px, the entry in the menu below.
+            if (isMobile) {
+                await page.locator('header details > summary').click();
+            }
+
+            return page.locator('header').getByRole('link', { name: 'Kundenkonto' }).count();
+        };
+
+        try {
+            cli('post', 'update', account, '--post_status=draft');
+            expect(await offered(), 'a draft').toBe(0);
+            cli('post', 'update', account, '--post_status=publish');
+            // A number no post has on the test site.
+            cli('option', 'update', 'woocommerce_myaccount_page_id', '999999999');
+            expect(await offered(), 'a page that is gone').toBe(0);
+        } finally {
+            cli('option', 'update', 'woocommerce_myaccount_page_id', account);
+            cli('post', 'update', account, '--post_status=publish');
+        }
+
+        expect(await offered(), 'published').toBe(1);
+    });
+
     test('whoever is not logged in can log in or open an account', async ({ page }, testInfo) => {
         await page.goto('/mein-konto/');
 

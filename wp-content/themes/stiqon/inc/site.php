@@ -533,13 +533,17 @@ add_filter('show_admin_bar', static fn (bool $show): bool => is_page('musterboge
 
 /**
  * Where a customer finds the account – or null without WooCommerce or without
- * an account page.
+ * an account page a visitor can open. WooCommerce keeps the page's number in
+ * its settings whatever became of the page: a draft's or a binned page's
+ * address leads a visitor nowhere, nor does one of a page that is gone.
  */
 function stiqon_account_url(): ?string
 {
-    if (! function_exists('wc_get_page_id') || wc_get_page_id('myaccount') <= 0) {
+    $page = function_exists('wc_get_page_id') ? wc_get_page_id('myaccount') : 0;
+
+    if ($page <= 0 || get_post_status($page) !== 'publish') {
         return null;
     }
 
-    return (string) get_permalink(wc_get_page_id('myaccount'));
+    return (string) get_permalink($page);
 }
