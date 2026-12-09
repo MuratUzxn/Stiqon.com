@@ -261,10 +261,9 @@ test.describe('the registers in the header', () => {
         if (isMobile) {
             await page.locator('header summary').click();
 
-            // Set as the look sets a choice made – a chosen chip, the open page of the account –: ink, with paper
-            // lettering. On the look's grey field it stood out from the panel by 1.12:1, too little to be seen:
-            // what shows a state keeps 3:1 from what lies around it (WCAG 1.4.11), the mark's own ground as the
-            // browser computes it against the panel's.
+            // The two pins hold the mark to the look's rule for a choice made – a chosen chip, the open page of the
+            // account –: ink, with paper lettering. The contrast after them, on both grounds as the browser computes
+            // them, checks that the panel around the mark stays 3:1 from it: it fails if the panel turns dark.
             const [ink, paper] = await page.evaluate(() => [getComputedStyle(document.body).color, getComputedStyle(document.body).backgroundColor]);
             const ground = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
