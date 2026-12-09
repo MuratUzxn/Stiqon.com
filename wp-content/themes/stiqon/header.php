@@ -121,6 +121,7 @@ $entry = static fn (bool $current, bool $single = false): string => stiqon_class
                 </summary>
                 <?php // As high as the window below the header allows (--phone-header, see above); a longer list scrolls inside. ?>
                 <?php // There the keyboard scrolls each entry it moves to into view 6 px short of the edge (scroll-py-1.5): room for its focus ring, as above the first line. ?>
+                <?php // So down to a window 171 px tall (217 px under WordPress' bar): lower, the panel is shorter than the first line with its ring (6 + 48 + 5 px), and the ring is cut. ?>
                 <?php // It lies over the page, set off from it by a soft shadow in the look's ink (#1a1613), not in black: the one exception to an interface without shadows (app.css). ?>
                 <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain scroll-py-1.5 rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(26_22_19/0.18)]">
                     <?php // Named after the control that opens it; "Hauptnavigation" is the registers' row, at every width. ?>
