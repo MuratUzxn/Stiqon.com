@@ -379,6 +379,47 @@ test.describe('the registers in the header', () => {
         }
     });
 
+    // In forced colours – a contrast theme of the system – the browser sets every link in one colour and every
+    // ground in its canvas: the registers' ink and grey become one, and the menu's ink field is gone. There, and
+    // only there, the current register is underlined, as the areas' row marks the current area, and the menu's
+    // mark takes the system's colours for a selection: its ground apart from the panel's, its words from the others'.
+    // It keeps them as its own: left to the browser, its words would lie on a plate in the canvas colour – a white
+    // box in a light theme – and vanish, which no computed colour shows. Its focus ring is then the one the browser
+    // gives every other entry, not the look's ink, unseen on a dark theme's canvas.
+    test('stay apart in forced colours: the current one underlined, the menu\'s mark in the colours of a selection', async ({ page, isMobile }) => {
+        await page.emulateMedia({ forcedColors: 'active' });
+        await page.goto('/sticker/');
+
+        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+
+        await expect(navigation.getByRole('link', { name: 'Produkte' })).toHaveCSS('text-decoration-line', 'underline');
+        await expect(navigation.getByRole('link', { name: 'Design' })).toHaveCSS('text-decoration-line', 'none');
+
+        if (isMobile) {
+            await page.locator('header summary').click();
+
+            const menu = page.getByRole('navigation', { name: 'Menü' });
+            const look = (locator) => locator.evaluate((element) => ({ ground: getComputedStyle(element).backgroundColor, words: getComputedStyle(element).color, own: getComputedStyle(element).forcedColorAdjust }));
+            const ring = (locator) => locator.evaluate((element) => getComputedStyle(element).outlineColor);
+            const [marked, flyer] = [menu.locator('a[aria-current]'), menu.getByRole('link', { name: 'Flyer', exact: true })];
+            const [mark, other, panel] = [await look(marked), await look(flyer), await look(page.locator('header details > div'))];
+
+            expect(mark.ground, `the mark on the panel ${panel.ground}`).not.toBe(panel.ground);
+            expect(mark.words, `the mark's words beside an area's ${other.words}`).not.toBe(other.words);
+            expect(mark.own, 'the mark keeps its colours from the browser').toBe('none');
+
+            // The mark is the first entry, Flyer the second: by keyboard, as a focus ring shows.
+            await page.keyboard.press('Tab');
+            await expect(marked).toBeFocused();
+
+            const markRing = await ring(marked);
+
+            await page.keyboard.press('Tab');
+            await expect(flyer).toBeFocused();
+            expect(markRing, 'the mark\'s focus ring').toBe(await ring(flyer));
+        }
+    });
+
     test('work without JavaScript', async ({ browser, baseURL, isMobile }) => {
         const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
         const page = await context.newPage();

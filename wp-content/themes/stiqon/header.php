@@ -23,8 +23,10 @@ $menu_links = $areas !== [] || $references !== null || $account !== null;
 
 // As on the model: plain words, the current register in ink, the other in grey – no underline, no pill. The colour
 // alone tells them apart, so the grey is the registers' own, 3:1 from ink (app.css); the look's muted is closer.
+// In forced colours – a contrast theme of the system – every word takes the one colour of links: there, and only
+// there, the current register is underlined, as the areas' row marks the current area.
 $register = static fn (array $item): string => '<a href="'.esc_url($item['url']).'"'.($item['current'] !== null ? ' aria-current="'.esc_attr($item['current']).'"' : '')
-    .' class="'.esc_attr(stiqon_classes(['text-action inline-flex h-11 items-center rounded-full px-2.5 text-[1.0625rem] transition-colors duration-200 ease-soft', 'text-ink' => $item['current'] !== null, 'text-register-muted hover:text-ink' => $item['current'] === null])).'">'
+    .' class="'.esc_attr(stiqon_classes(['text-action inline-flex h-11 items-center rounded-full px-2.5 text-[1.0625rem] transition-colors duration-200 ease-soft', 'text-ink forced-colors:underline forced-colors:decoration-2 forced-colors:underline-offset-[6px]' => $item['current'] !== null, 'text-register-muted hover:text-ink' => $item['current'] === null])).'">'
     .esc_html($item['label']).'</a>';
 
 // The areas' row: plain words like the registers, only smaller; the current area – or a product's – is underlined.
@@ -34,12 +36,15 @@ $link = 'text-action relative inline-flex h-10 items-center rounded-full px-2.5 
 
 // An entry of the phone's menu. The page's area – or the references – is the choice made, and the look sets a choice
 // in ink with paper lettering, as a chosen chip or the open page of the account: a grey field stood 1.12:1 from the panel.
+// Forced colours paint every ground in the canvas, the ink too; there the mark takes the system's colours for a selection
+// and keeps them as its own (forced-color-adjust): left to the browser, its words would lie on a plate in the canvas
+// colour and vanish. Its focus ring then takes the system's colour, as the browser gives the other entries'.
 // The entries after the areas, one to a line ($single), are at least as wide as an area's: a mark across the whole panel
 // read as its button, one step above the motif button below it.
 $entry = static fn (bool $current, bool $single = false): string => stiqon_classes([
     'text-action flex h-12 items-center rounded-control px-4 text-lg',
     'min-w-[calc(50%-0.125rem)] self-start' => $single,
-    'bg-ink text-paper' => $current,
+    'bg-ink text-paper forced-colors:forced-color-adjust-none forced-colors:bg-[color:Highlight] forced-colors:text-[color:HighlightText] forced-colors:focus-visible:outline-[color:Highlight]' => $current,
     'hover:bg-mist' => ! $current,
 ]);
 ?>
