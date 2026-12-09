@@ -28,6 +28,9 @@ const KB = 1024;
 // The phone's menu leaves the registers to their row above it: every page has two
 // links fewer, and the dot that marked the current one – about 0.1 kB of each document,
 // 3 elements (2 on a page of no register) and 0.1 kB of the theme's stylesheet.
+//
+// The registers' own grey, the ink that marks the menu's area and a link around the logo as tall as a
+// finger needs add a few bytes to the documents and the theme's stylesheet: none moved by more than 0.1 kB.
 const pages = {
     // The home page's assortment: ten pictures of together 53 kB. The test's browser fetches them
     // with the page – without a known connection type Chromium loads lazy pictures that begin less
@@ -38,8 +41,9 @@ const pages = {
     // Since pull request #8 the areas' own pictures carry a motif each: 0.6 kB more.
     // In the look's composition the test's browser fetches all ten pictures, where it fetched
     // nine before: 5.8 kB and one request more, besides the headline face.
-    // Measured: document 21.1, images 75.1, all 199.3 kB in 17 requests, 1071 elements.
-    '/': { document: 21.6, total: 204, elements: 1170, image: 79, requests: 18 },
+    // The look takes 49 elements off the page, and the limit comes down with them: about 50 above, as before.
+    // Measured: document 21.1, images 75.1, all 199.4 kB in 17 requests, 1071 elements.
+    '/': { document: 21.6, total: 204, elements: 1120, image: 79, requests: 18 },
     // Twenty cards, each an inline drawing: about 800 elements. On top of what the
     // home page loads come the gallery's own script and the serif face of the samples.
     // Every page carries about 0.3 kB for a header that knows when it is older than
@@ -48,11 +52,14 @@ const pages = {
     // phone's menu and the footer –, the others twice: in the menu and the footer. That is
     // about 0.7 kB and 50 elements more than the two areas were.
     // In the shop's own look the related area closes every area page on a field of its own tint,
-    // 264 px high on a phone. Here it moves the footer's logo to 3950 px, beyond what the test's
-    // browser fetches ahead: its 19.7 kB drop out of the total, about what the headline face adds.
-    // On a shorter page they would come back – about 159 kB in all.
+    // 264 px high on a phone. Here it moves the footer's logo to 3950 px, just beyond what the test's
+    // browser fetches ahead (3843 px): its 19.7 kB drop out of the total, about what the headline face
+    // adds. A page some 110 px shorter – a card or a line of text less – brings them back with nothing
+    // grown: 158.8 kB in 9 requests, measured in a window 110 px taller. The limit holds either way,
+    // with the 3 kB this page had above it, so that such a change does not fail here.
+    // The look adds 0.2 kB to the document: its limit keeps the 0.3 kB above it it had.
     // Measured: document 12.4, all 139.1 kB in 8 requests, 956 elements.
-    '/sticker/': { document: 12.5, total: 143, elements: 990 },
+    '/sticker/': { document: 12.7, total: 162, elements: 990 },
     // The heaviest of the other areas: shirts, hoodies and totes, drawn with their folds and fabric.
     // The shop's own look sets the area on a stage in its tint and closes the page with the related
     // area on a field of its own: about 0.2 kB more.
@@ -66,17 +73,17 @@ const pages = {
     // PHP 8.1 and 8.3. The limits follow CI, the run that decides: logos plus the examples × 1.19,
     // and a few percent on top.
     // Measured on Ubuntu 24.04: document 7.8, images 130.9 (logos 41.8, examples 89.1 – about
-    // 106 on CI), all 220.2 kB (about 237 on CI) in 15 requests, 259 elements.
+    // 106 on CI), all 220.3 kB (about 237 on CI) in 15 requests, 259 elements.
     '/design/': { document: 8, total: 244, elements: 275, image: 153, requests: 15 },
     // One design large, two more below it, and the small script that hands it to the motif.
     // Measured on Ubuntu 24.04: document 6.9, images 92.7 (logos 41.8, pictures 50.9 – about 61
-    // on CI), all 181.7 kB (about 191 on CI) in 11 requests, 205 elements.
+    // on CI), all 181.8 kB (about 191 on CI) in 11 requests, 205 elements.
     '/design/beispiel-neu-eroeffnet/': { document: 7.2, total: 197, elements: 216, image: 107, requests: 11 },
     // A page of text from the editor – the legal pages. It carries the styles for
     // editor content in its document and nothing of WooCommerce: no stylesheet, no
     // script, no jQuery (it used to load 180 kB of each). It belongs to no register: the
     // areas are in the menu and the footer only.
-    // Measured: document 8.9, all 132.2 kB in 7 requests, 175 elements.
+    // Measured: document 8.9, all 132.3 kB in 7 requests, 175 elements.
     '/impressum/': { document: 9.2, total: 135, elements: 185 },
     // The pages WooCommerce draws, measured with a product in the cart. They bring
     // what its cart and checkout run on: jQuery (30 kB), the script behind the
@@ -88,7 +95,7 @@ const pages = {
     // the pages it reworked: the products on their areas' tints, the empty cart as a stage – also
     // when WooCommerce's script empties it in place –, the account's menu and its last order, a ring
     // on the row of search the arrow keys are on, and the search's sheet held inside a short window.
-    // Measured: document 10.5, stylesheets 19.1, scripts 91.0, all 231.1 kB in 21 requests, 338 elements.
+    // Measured: document 10.5, stylesheets 19.1, scripts 91.0, all 231.2 kB in 21 requests, 338 elements.
     '/warenkorb/': { withCart: true, document: 10.7, total: 237, elements: 350, stylesheet: 19.3, script: 94, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
@@ -96,7 +103,7 @@ const pages = {
     // its two stylesheets as on the cart with the pass over the buying pages and the shop's own look.
     // The note on personal data above the terms – WooCommerce's sentence, put back where Germanized
     // takes it out – adds 0.2 kB to the document.
-    // Measured: document 13.5, stylesheets 20.4, scripts 104.7, all 252.3 kB in 28 requests, 525 elements.
+    // Measured: document 13.6, stylesheets 20.4, scripts 104.7, all 252.4 kB in 28 requests, 525 elements.
     '/kasse/': { withCart: true, document: 13.9, total: 257, elements: 540, stylesheet: 20.7, script: 108, requests: 29 },
 };
 
