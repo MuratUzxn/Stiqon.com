@@ -17,9 +17,10 @@ $areas = stiqon_areas();
 $references = array_values(array_filter(stiqon_navigation(), static fn (array $item): bool => $item['slug'] === 'referenzen'))[0] ?? null;
 $cart = stiqon_cart_link();
 
-// As on the model: plain words, the current register in ink, the other in grey – no underline, no pill.
+// As on the model: plain words, the current register in ink, the other in grey – no underline, no pill. The colour
+// alone tells them apart, so the grey is the registers' own, 3:1 from ink (app.css); the look's muted is closer.
 $register = static fn (array $item): string => '<a href="'.esc_url($item['url']).'"'.($item['current'] !== null ? ' aria-current="'.esc_attr($item['current']).'"' : '')
-    .' class="'.esc_attr(stiqon_classes(['text-action inline-flex h-11 items-center rounded-full px-2.5 text-[1.0625rem] transition-colors duration-200 ease-soft', 'text-ink' => $item['current'] !== null, 'text-muted hover:text-ink' => $item['current'] === null])).'">'
+    .' class="'.esc_attr(stiqon_classes(['text-action inline-flex h-11 items-center rounded-full px-2.5 text-[1.0625rem] transition-colors duration-200 ease-soft', 'text-ink' => $item['current'] !== null, 'text-register-muted hover:text-ink' => $item['current'] === null])).'">'
     .esc_html($item['label']).'</a>';
 
 // The areas' row: plain words like the registers, only smaller; the current area – or a product's – is underlined.

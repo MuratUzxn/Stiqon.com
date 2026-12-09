@@ -176,7 +176,10 @@ Adresse an.
 Der Kopf jeder Seite nennt die zwei Register der Website, wie mobbin.com „Apps“ und „Sites“:
 **Design** (`/design/`) und **Produkte** (`/`, die Startseite ist der Anfang des Sortiments).
 Das Register der Seite steht in Tinte, das andere in Grau, ohne Unterstrich
-(`stiqon_registers()` in `inc/site.php`). Zu „Design“ gehören die Liste und die Seiten der
+(`stiqon_registers()` in `inc/site.php`). Weil allein die Farbe die beiden unterscheidet, haben
+die Register ein eigenes Grau (`register-muted` in `app.css`): Es steht 3,4:1 von der Tinte ab;
+das gedämpfte Grau des Looks täte es nur mit 2,75:1, zu wenig, wo eine Farbe allein etwas sagt
+(WCAG 1.4.1). Zu „Design“ gehören die Liste und die Seiten der
 Designs; zu „Produkte“ Startseite, Bereiche, Produkte, Suche, Warenkorb, Kasse und Kundenkonto.
 Rechtstexte (auch das Formular „Vertrag widerrufen“), Referenzen, „nicht gefunden“ und die
 Ankündigung gehören zu keinem. Die Startseite

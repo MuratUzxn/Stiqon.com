@@ -154,6 +154,22 @@ const uncovered = (locator) => locator.evaluate((element) => {
     return top === element || element.contains(top);
 });
 
+/** The contrast of two colours as WCAG reckons it, from what the browser computed for them ("rgb(26, 22, 19)"). */
+function contrast(one, other) {
+    const luminance = (colour) => {
+        const [red, green, blue] = colour.match(/[\d.]+/g).slice(0, 3).map((value) => {
+            const channel = Number(value) / 255;
+
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const [darker, lighter] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
 /** How many of the media chips stand on each line, from the top. */
 const chipLines = (page) => page.getByRole('group', { name: 'Werbemittel' }).getByRole('link').evaluateAll((links) => {
     const lines = new Map();
@@ -328,17 +344,31 @@ test.describe('the registers in the header', () => {
         }
     });
 
-    test('are set like the model\'s: the current one in ink, the other in grey', async ({ page, isMobile }) => {
-        test.skip(isMobile, 'The bar shows the registers from 768 px on.');
+    // Nothing but the colour tells the current register from the other – the same words, weight and size, no
+    // underline, no pill –, so the two colours keep 3:1 apart (WCAG 1.4.1), and the grey stays text on the paper
+    // (4.5:1). The look's muted is 2.75:1 from its ink: too close for this. In the bar and in the phone's row alike.
+    test('are set like the model\'s: the current one in ink, the other in a grey 3:1 apart from it', async ({ page }) => {
+        for (const [path, current, other] of [['/design/', 'Design', 'Produkte'], ['/', 'Produkte', 'Design']]) {
+            await page.goto(path);
 
-        await page.goto('/design/');
+            // Only one of the two navigations of that name is exposed at a width: the bar, or the phone's row.
+            const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+            const look = (name) => navigation.getByRole('link', { name }).evaluate((link) => {
+                const style = getComputedStyle(link);
 
-        const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
-        const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+                return { color: style.color, weight: style.fontWeight, size: style.fontSize, line: style.textDecorationLine, ground: style.backgroundColor };
+            });
+            const [here, there] = [await look(current), await look(other)];
+            const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+            const paper = await page.locator('header').evaluate((header) => getComputedStyle(header).backgroundColor);
 
-        await expect(navigation.getByRole('link', { name: 'Design' })).toHaveCSS('color', ink);
-        await expect(navigation.getByRole('link', { name: 'Produkte' })).toHaveCSS('color', 'rgb(102, 92, 80)');
-        await expect(navigation.getByRole('link', { name: 'Design' })).toHaveCSS('text-decoration-line', 'none');
+            expect(here.color, path).toBe(ink);
+            // Set alike in all but the colour, and neither underlined nor on a pill.
+            expect({ ...there, color: null }, path).toEqual({ ...here, color: null });
+            expect(here, path).toMatchObject({ line: 'none', ground: 'rgba(0, 0, 0, 0)' });
+            expect(contrast(here.color, there.color), `${path}: ${current} ${here.color}, ${other} ${there.color}`).toBeGreaterThanOrEqual(3);
+            expect(contrast(there.color, paper), `${path}: ${other} on ${paper}`).toBeGreaterThanOrEqual(4.5);
+        }
     });
 
     test('work without JavaScript', async ({ browser, baseURL, isMobile }) => {
