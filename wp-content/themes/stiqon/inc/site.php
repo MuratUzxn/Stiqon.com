@@ -161,13 +161,73 @@ add_filter('page_template_hierarchy', static function (mixed $templates): mixed 
 });
 
 /**
+ * What WordPress finds under the address of one of those pages, whatever its
+ * status: the same as get_page_by_path(), which also decides what the address
+ * shows. That is the first page of that name at the top level, should there be
+ * two – a draft may share a name – or else an attachment of that name. Null
+ * while there is none.
+ *
+ * The header, the footer and the home page each ask for every area. Asked one
+ * by one, that is two database queries per page and question – some fifty on
+ * every page of the shop, each a round trip on ordinary hosting. So the pages of
+ * all areas are read at once, with one query, and kept until a post changes.
+ */
+function stiqon_page(string $slug): ?WP_Post
+{
+    global $wpdb;
+
+    // Names the database compares as they are written: get_page_by_path() looks up others in its own way.
+    $slugs = array_values(array_filter(array_keys(stiqon_required_pages()), static fn (string $name): bool => preg_match('/^[a-z0-9-]+$/', $name) === 1));
+
+    if (! in_array($slug, $slugs, true)) {
+        $page = get_page_by_path($slug);
+
+        return $page instanceof WP_Post ? $page : null;
+    }
+
+    // Kept the way WordPress keeps its own answers of get_page_by_path(): until a post changes.
+    $key = 'stiqon_pages:'.md5(implode(',', $slugs));
+    $changed = wp_cache_get_last_changed('posts');
+    $ids = wp_cache_get_salted($key, 'post-queries', $changed);
+
+    if (is_array($ids)) {
+        _prime_post_caches(array_values($ids), false, false);
+    } else {
+        $in = implode(',', array_fill(0, count($slugs), '%s'));
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in holds placeholders only
+        $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->posts} WHERE post_name IN ({$in}) AND post_type IN ('page', 'attachment') AND post_parent = 0 ORDER BY ID", $slugs));
+        $ids = [];
+        $settled = [];
+
+        // Chosen as get_page_by_path() chooses: the first page of a name, else the last attachment.
+        foreach ($rows as $row) {
+            if (! isset($settled[$row->post_name])) {
+                $ids[$row->post_name] = (int) $row->ID;
+            }
+
+            if ($row->post_type === 'page') {
+                $settled[$row->post_name] = true;
+            }
+        }
+
+        // The pages themselves came with the query: get_post() and get_permalink() need no more.
+        update_post_cache($rows);
+        wp_cache_set_salted($key, $ids, 'post-queries', $changed);
+    }
+
+    $page = isset($ids[$slug]) ? get_post($ids[$slug]) : null;
+
+    return $page instanceof WP_Post ? $page : null;
+}
+
+/**
  * Address of one of those pages. It is taken from the page itself, so it is
  * right under every permalink setting; the plain path is only the fallback
  * for a page that does not exist yet.
  */
 function stiqon_page_url(string $slug): string
 {
-    $page = get_page_by_path($slug);
+    $page = stiqon_page($slug);
 
     return $page instanceof WP_Post && $page->post_status === 'publish'
         ? (string) get_permalink($page)
@@ -177,7 +237,7 @@ function stiqon_page_url(string $slug): string
 /** Whether one of those pages is published, so there is something to link to. */
 function stiqon_page_published(string $slug): bool
 {
-    $page = get_page_by_path($slug);
+    $page = stiqon_page($slug);
 
     return $page instanceof WP_Post && $page->post_status === 'publish';
 }

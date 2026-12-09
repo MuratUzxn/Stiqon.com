@@ -2,7 +2,11 @@
 
 namespace Stiqon\Shop\Catalog;
 
+use Stiqon\Shop\Performance\Products;
+use Stiqon\Shop\Plugin;
 use WC_Product;
+use WP_Term;
+use WP_Term_Query;
 
 /**
  * The cards of an area of the shop: one per product and per option that can be
@@ -65,7 +69,123 @@ final class Gallery
      */
     public static function count(string $category): int
     {
-        return count(self::products($category, ['return' => 'ids']));
+        // As a category's slug is looked up in a product query (WP_Tax_Query).
+        return self::counts()[sanitize_title($category)] ?? 0;
+    }
+
+    /**
+     * How many products the page of each category lists, for all categories at
+     * once: the products an area's page may list, read with one query, and their
+     * categories with another – instead of a product query per area, which the
+     * home page asked twelve times (some fifty queries). A product counts under
+     * each of its categories and every category above them, as an area's page
+     * lists what is filed under a sub-category of its category, too; those above
+     * cost a query per level, if any (above()).
+     *
+     * Kept until a post or a term changes – a product's status, password,
+     * catalogue visibility and categories are one or the other, and WordPress
+     * moves its markers for both – within the request, and across requests where
+     * the shop has an object cache. Products that are sold out count, as the
+     * area's page lists them.
+     *
+     * @return array<string, int>  slug of the category => number of products
+     */
+    private static function counts(): array
+    {
+        if (! function_exists('wc_get_products')) {
+            return [];
+        }
+
+        // With the plugin's version: an update may count differently.
+        $key = 'gallery-counts:'.md5(implode('|', [
+            wp_cache_get_last_changed('posts'),
+            wp_cache_get_last_changed('terms'),
+            Plugin::VERSION,
+        ]));
+        $counts = wp_cache_get($key, 'stiqon_shop');
+
+        if (is_array($counts)) {
+            return $counts;
+        }
+
+        $ids = array_map('intval', self::products(null, ['return' => 'ids']));
+        // Asked of WP_Term_Query itself, not through get_terms(): there, on the front end,
+        // WooCommerce also works out its own counts of the categories found (its "get_terms"
+        // filter), which go unused here and cost a query per category while it has none at hand.
+        $terms = $ids === [] ? [] : (new WP_Term_Query())->query(['taxonomy' => 'product_cat', 'object_ids' => $ids, 'fields' => 'all_with_object_id', 'update_term_meta_cache' => false]);
+        $terms = is_array($terms) ? array_values(array_filter($terms, static fn (mixed $term): bool => $term instanceof WP_Term)) : [];
+        self::above($terms);
+        $filed = [];
+
+        foreach ($terms as $term) {
+            foreach ([$term->term_id, ...get_ancestors($term->term_id, 'product_cat', 'taxonomy')] as $id) {
+                $category = get_term((int) $id, 'product_cat');
+
+                if ($category instanceof WP_Term) {
+                    $filed[(int) $term->object_id][] = $category->slug;
+                }
+            }
+        }
+
+        $counts = self::tally($filed);
+        wp_cache_set($key, $counts, 'stiqon_shop');
+
+        return $counts;
+    }
+
+    /**
+     * Reads the categories above the given ones, a level at a time with one
+     * query, for get_ancestors(), which reads each it has not met yet with a
+     * query of its own: products filed only under sub-categories cost a query
+     * per area otherwise.
+     *
+     * @param  list<WP_Term>  $terms
+     */
+    private static function above(array $terms): void
+    {
+        $met = [];
+
+        foreach ($terms as $term) {
+            $met[$term->term_id] = true;
+        }
+
+        while ($terms !== []) {
+            $parents = [];
+
+            foreach ($terms as $term) {
+                if ($term->parent > 0 && ! isset($met[$term->parent])) {
+                    $met[$term->parent] = true;
+                    $parents[] = $term->parent;
+                }
+            }
+
+            if ($parents === []) {
+                return;
+            }
+
+            _prime_term_caches($parents, false);
+            $terms = array_values(array_filter(array_map(static fn (int $id): mixed => get_term($id, 'product_cat'), $parents), static fn (mixed $term): bool => $term instanceof WP_Term));
+        }
+    }
+
+    /**
+     * How many products are filed under each category – each product once per
+     * category, however often it is filed there.
+     *
+     * @param  array<int, list<string>>  $filed  id of a product => slugs of the categories it is filed under
+     * @return array<string, int>  slug of the category => number of products
+     */
+    public static function tally(array $filed): array
+    {
+        $counts = [];
+
+        foreach ($filed as $slugs) {
+            foreach (array_unique($slugs) as $slug) {
+                $counts[$slug] = ($counts[$slug] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
     }
 
     /**
@@ -90,27 +210,30 @@ final class Gallery
      * catalogue, and open to everyone – a product behind a password is for
      * whoever was given its address.
      *
+     * @param  ?string  $category  slug of the area's category; null for the products of every area
      * @param  array<string, mixed>  $more  further arguments for wc_get_products()
      * @return list<WC_Product|int>  products, or their ids where $more asks for them
      */
-    private static function products(string $category, array $more = []): array
+    private static function products(?string $category, array $more = []): array
     {
         // Without WooCommerce – an update that failed, a plugin switched off – there is nothing to show.
         if (! function_exists('wc_get_products')) {
             return [];
         }
 
-        $products = wc_get_products($more + [
-            'category' => [$category],
+        // The ids first: the products are then read together, not one after the other.
+        $ids = wc_get_products(['return' => 'ids'] + $more + ($category === null ? [] : ['category' => [$category]]) + [
             'status' => 'publish',
             'visibility' => 'catalog',
             'has_password' => false,
             'limit' => -1,
-            'orderby' => 'menu_order',
-            'order' => 'ASC',
+            // Products at the same place in the order by their ids, as the shop has always shown
+            // them: asked for ids alone, the database hands over equals in no order of its own.
+            'orderby' => ['menu_order' => 'ASC', 'ID' => 'ASC'],
         ]);
+        $ids = is_array($ids) ? array_map('intval', array_values($ids)) : [];
 
-        return is_array($products) ? array_values($products) : [];
+        return ($more['return'] ?? null) === 'ids' ? $ids : Products::load($ids);
     }
 
     /**

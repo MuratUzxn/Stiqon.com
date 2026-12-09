@@ -27,6 +27,8 @@ done
 wp eval-file "$REPO/tests/integration/security.php" "$TWO_FACTOR_VERSION"
 # The check before opening the shop.
 wp eval-file "$REPO/tests/integration/launch.php"
+# Pages ask the database for what they need once – and are told what they were told before.
+wp eval-file "$REPO/tests/integration/performance.php"
 
 # Switching the plugin off and deleting it, as the administration does: each step a request of
 # its own, its uninstall.php in one without the plugin – then the plugin added again, as after a

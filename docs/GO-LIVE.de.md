@@ -43,6 +43,18 @@ Punkt die Stelle, an der er sich erledigen lässt.
       wenn gerade jemand den Shop besucht.
 - [ ] **Hinter einem Proxy oder CDN:** WordPress erkennt HTTPS (sonst klappt keine Anmeldung). Die
       Anmeldebremse sieht die Adresse der Besucher, nicht die des Proxys (README, „Sicherheit“).
+- [ ] **Seiten-Cache des Hosters**, falls einer läuft: Er darf Seiten für Besucher ohne Warenkorb
+      zwischenspeichern – der Zähler im Kopf holt die Zahl neu, wenn sie nicht passt (README,
+      „Kaufen“). Ausgenommen sind Warenkorb, Kasse, „Mein Konto“ und „Vertrag widerrufen“ und
+      jeder, der ein Cookie `woocommerce_items_in_cart`, `wp_woocommerce_session_…`,
+      `wordpress_logged_in_…` oder `wp-postpass_…` (Produkt mit Passwort) mitschickt. WordPress,
+      WooCommerce und das Theme verbieten dort das Zwischenspeichern, aber nicht jeder Cache hält
+      sich daran. Ein Objekt-Cache ist nicht nötig.
+- [ ] **Schlüssel für Germanized:** In `wp-config.php` steht
+      `define( 'WC_GZD_ENCRYPTION_KEY', '…' );`. Germanized schlägt den Wert in seinem Hinweis
+      in der Verwaltung vor und bietet an, ihn selbst einzutragen. Ohne ihn leitet es seinen
+      Schlüssel aus `LOGGED_IN_KEY` ab; ändert sich der, kann es Daten, die es verschlüsselt
+      gespeichert hat, nicht mehr lesen.
 - [ ] **Konten:** Nur, wer den Shop wirklich betreut, hat ein Verwaltungskonto. Jedes davon meldet
       sich mit zweitem Faktor an und hat seine Wiederherstellungscodes.
 
