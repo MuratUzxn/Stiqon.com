@@ -217,6 +217,31 @@ test.describe('a site open to search engines', () => {
     });
 });
 
+test.describe('addresses that lead elsewhere', () => {
+    test('lead there for good, so search engines keep the one address', async ({ request, baseURL, isMobile }) => {
+        test.skip(isMobile, 'Addresses are the same on every screen.');
+
+        const where = async (address) => {
+            const response = await request.get(address, { maxRedirects: 0 });
+
+            return [response.status(), response.headers().location ?? null];
+        };
+
+        // WooCommerce's lists lead to the shop's own (inc/shop.php) …
+        expect(await where('/shop/')).toEqual([301, `${baseURL}/`]);
+        expect(await where('/?post_type=product')).toEqual([301, `${baseURL}/`]);
+        expect(await where('/produktkategorie/sticker/')).toEqual([301, `${baseURL}/sticker/`]);
+        // … but the private link of the announcement only for now: where it leads depends on its key.
+        expect(await where('/shop/?woo-share=abc')).toEqual([302, `${baseURL}/sticker/?woo-share=abc`]);
+
+        // A single page has no second page.
+        expect(await where('/sticker/page/2/')).toEqual([301, `${baseURL}/sticker/`]);
+        expect(await where('/produkt/runde-sticker/page/2/?utm_source=x')).toEqual([301, `${baseURL}/produkt/runde-sticker/`]);
+        // The lists in an account count their pages by other means.
+        expect(await where(cli('eval', 'echo wc_get_endpoint_url("orders", "2", get_permalink(wc_get_page_id("myaccount")));'))).toEqual([200, null]);
+    });
+});
+
 test.describe('a site closed to search engines', () => {
     searchEngines(false);
 

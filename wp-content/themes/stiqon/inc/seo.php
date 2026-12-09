@@ -234,6 +234,24 @@ function stiqon_product_breadcrumb_data(): void
 add_action('woocommerce_single_product_summary', 'stiqon_product_breadcrumb_data', 5);
 
 /**
+ * WordPress answers for every page and product under /page/2/ and beyond as
+ * well, with the same content – an area page even calls itself "Seite 2" then.
+ * Those addresses lead back to the page itself, so it is found under one.
+ * (Nothing on a single page is divided into numbered pages: an account's lists
+ * and the comments count by other means.)
+ */
+add_action('template_redirect', static function (): void {
+    if (is_singular() && ! is_preview() && (int) get_query_var('paged') > 1) {
+        $address = get_permalink(get_queried_object());
+
+        if (is_string($address)) {
+            wp_safe_redirect($address, 301);
+            exit;
+        }
+    }
+});
+
+/**
  * WordPress' sitemap lists every published page and product, but not every one
  * is a page to be found: the shop page leads to the home page (inc/shop.php);
  * cart, checkout, account and the form for withdrawing from a contract ask
