@@ -1,0 +1,720 @@
+@import 'tailwindcss' source(none);
+
+/* Self-hosted fonts (bundled by Vite; no font CDN at build time or in the browser).
+   Instrument Sans carries the interface and all running text. Fraunces, in one
+   weight, sets the large headlines. Instrument Serif only appears inside some of
+   the sample motifs – it is artwork there, not interface type – and loads only on
+   pages that show such a motif. */
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource/fraunces/700.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+
+/* Only this theme's and the plugin's own templates and scripts are scanned for classes. */
+@source '../../../';
+@source '../../../../../plugins/stiqon-shop';
+
+@plugin '@tailwindcss/typography';
+
+/*
+ | Design tokens
+ |
+ | The look of a print shop, after shops in Mobbin's collection that sell paper
+ | and printed goods (seen in December 2026; README, "Gestaltung"): warm paper
+ | instead of white, large serif headlines, the products on fields of colour –
+ | one tint per area of the shop – and yellow, the gold of the line inside the
+ | logo, brightened, for the one button a page is about. Still without borders
+ | and without shadows on the interface itself.
+ |
+ | Every pair of text and ground is held to WCAG AA. Measured:
+ |   ink    #1a1613 – 17:1 on paper, 12:1 on sun, 13:1 or more on every tint
+ |   muted  #665c50 – 6.2:1 on paper, 5.6:1 on mist, 4.8:1 or more on every tint
+ |   control #8c8273 – 3.6:1 on paper, 3.2:1 on mist, for the edges of form fields
+ | Muted text does not go on a translucent grey button that lies on a tint:
+ | there it falls to about 4.1:1, and to 3.6:1 under the pointer.
+ */
+/* "static": every token becomes a variable, used in this file or not – shop.css
+   is built on its own and relies on them. */
+@theme static {
+    --color-*: initial;
+    --color-transparent: transparent;
+    --color-current: currentColor;
+    --color-white: #ffffff;
+    --color-black: #000000;
+
+    --color-ink: #1a1613;
+    --color-ink-soft: #3d352d;
+    --color-muted: #665c50;
+    --color-control: #8c8273;
+    --color-line: #e5dccb;
+    --color-mist: #f3ecdf;
+    --color-mist-deep: #e9e0d0;
+    --color-paper: #fcf9f3;
+
+    --color-night: #1a1613;
+    --color-on-night: #fcf9f3;
+    --color-on-night-muted: #b5ab9c;
+    /* The one button a page is about, and under the pointer. */
+    --color-sun: #ffcf3a;
+    --color-sun-deep: #f4bb14;
+    /* Keyboard focus on dark surfaces. */
+    --color-gold: #d6b92c;
+    /* A field that needs another look, and the sentence that says why: 6.2:1 on paper, 5.6:1 on mist. */
+    --color-alert: #b3261e;
+
+    /* The fields of colour products lie on, one per area (Mockup\Stage in the plugin). */
+    --color-butter: #ffeaa3;
+    --color-peach: #ffd6bf;
+    --color-sky: #d3e2f6;
+    --color-mint: #d2e9d6;
+    --color-lilac: #e5daf6;
+    --color-rose: #f9d3da;
+
+    --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Fraunces', ui-serif, Georgia, serif;
+    /* Used by sample motifs only. */
+    --font-accent: 'Instrument Serif', ui-serif, Georgia, serif;
+
+    --radius-control: 0.875rem;
+    --radius-card: 1.5rem;
+    --radius-tile: 2rem;
+
+    --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        scroll-padding-top: 2rem;
+    }
+
+    body {
+        background-color: var(--color-paper);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* One focus style everywhere: ink ring on light surfaces, gold on dark ones. */
+    :focus-visible {
+        outline: 2px solid var(--color-ink);
+        outline-offset: 3px;
+    }
+
+    .on-night:focus-visible,
+    .on-night :focus-visible {
+        outline-color: var(--color-gold);
+    }
+
+    ::selection {
+        background-color: var(--color-ink);
+        color: var(--color-paper);
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    /* A motif stored by an earlier page is about to replace the samples (see
+       inc/site.php); until then they stay out of sight but keep their place. */
+    [data-motif='pending'] [data-motif-sample] {
+        visibility: hidden;
+    }
+
+    /* WordPress' and WooCommerce's class for text that is only for screen readers.
+       WordPress styles it in a stylesheet this theme does not always load. */
+    .screen-reader-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* Type styles. Sizes are fluid between phone and desktop. The three largest are
+   set in the display face – a serif with weight, as a printer's own headline
+   would be; everything below them stays in the interface face, except a
+   product's price where it stands with its name (text-price) and the sentence
+   of an empty cart (shop.css). */
+@utility text-display {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 1.25rem + 5.6vw, 5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    text-wrap: balance;
+}
+
+@utility text-cta {
+    font-family: var(--font-display);
+    font-size: clamp(2.125rem, 1.45rem + 3vw, 3.75rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    text-wrap: balance;
+}
+
+@utility text-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.4rem + 1.7vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    text-wrap: balance;
+}
+
+/* A product's price where it stands with its name (under the title, in the
+   quick view): the headline face a step below text-title, so name and price
+   read as one label. Figures inside the configurator (the sum, the prices of
+   the quantities) stay in the interface face. */
+@utility text-price {
+    font-family: var(--font-display);
+    font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+}
+
+@utility text-heading {
+    font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+    font-weight: 650;
+    letter-spacing: -0.005em;
+    line-height: 1.25;
+}
+
+@utility text-lead {
+    font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+    font-weight: 450;
+    line-height: 1.3;
+    text-wrap: pretty;
+}
+
+/* Small labels: breadcrumbs, captions, notes. */
+@utility text-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.0125em;
+    line-height: 1.43;
+}
+
+/* Labels of buttons, chips and navigation links. (Not "text-control": that
+   name is already the text colour of the "control" token.) */
+@utility text-action {
+    font-weight: 600;
+    letter-spacing: 0.0125em;
+}
+
+/* Page gutter and maximum width (the model's content column is 1125 px wide).
+   Not called "page": WordPress puts that class on the body of every page, which
+   would indent the whole document a second time. */
+@utility wrap {
+    margin-inline: auto;
+    max-width: calc(70.5rem + 2 * clamp(1.25rem, 4vw, 2rem));
+    padding-inline: clamp(1.25rem, 4vw, 2rem);
+}
+
+/* A row of cards that scrolls sideways across the whole window: its first card
+   lines up with the page column, the rest runs out under the window's edge. The
+   scroll padding keeps snapped cards on that same line. */
+@utility bleed-row {
+    --bleed-gutter: max(clamp(1.25rem, 4vw, 2rem), calc((100% - 70.5rem) / 2));
+    display: flex;
+    overflow-x: auto;
+    padding-inline: var(--bleed-gutter);
+    scroll-padding-inline: var(--bleed-gutter);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* A row that scrolls sideways fades out at the edge it can still scroll towards.
+   Touch shows that a row moves; a mouse does not, and a cut-off word may look like
+   the end. Driven by the row's own scroll position, without script; a row that fits
+   has no scroll timeline and no fade. Browsers without scroll-driven animations show
+   the row as before. */
+@property --fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes fade-edges {
+    0% {
+        --fade-start: 0px;
+        --fade-end: 2.5rem;
+    }
+    8%,
+    92% {
+        --fade-start: 2.5rem;
+        --fade-end: 2.5rem;
+    }
+    100% {
+        --fade-start: 2.5rem;
+        --fade-end: 0px;
+    }
+}
+
+@utility fade-edges {
+    @supports (animation-timeline: scroll()) {
+        mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+        animation: fade-edges linear both;
+        animation-timeline: scroll(self inline);
+    }
+}
+
+/* Depth for mockups – the only shadows on the site: a tight contact shadow plus
+   a soft, wider one. */
+@utility lift {
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.1)) drop-shadow(0 12px 16px rgb(0 0 0 / 0.13));
+}
+
+@utility lift-faint {
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.06)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.07));
+}
+
+/* A mockup set into a line of headline type, the way the model sets app icons
+   between its words. The drawing has air around the sticker, so it is sized a
+   little over one em and pulled into the line. */
+@utility inline-mockup {
+    display: inline-block;
+    width: 1.06em;
+    height: auto;
+    margin-inline: -0.03em;
+    margin-block: -0.2em;
+    vertical-align: -0.2em;
+}
+
+/* The quick view of a gallery and the search: sheets over the dimmed page.
+   While one is open the page behind it does not scroll, and keeps its width. */
+@layer components {
+    .quick-view::backdrop,
+    .search-panel::backdrop {
+        background-color: rgb(26 22 19 / 0.55);
+    }
+
+    /* The browser holds a modal sheet to the window's height less 2em and 6px and
+       knows nothing of the margin above the search (10vh): on a short window the
+       sheet ended below the window, its last suggestion out of reach – with the
+       wider spacing of WCAG 1.4.12, the suggestion's whole second line. */
+    .search-panel {
+        max-height: calc(100% - max(0.75rem, 10vh) - 0.75rem);
+    }
+
+    /* Where scrollbars take up room, that room is kept, or the page would jump
+       sideways. The strip shows the colour of the root element – given here the
+       colour the dimmed page has, or it would stand out as a white stripe. */
+    html:has(.quick-view[open], .search-panel[open]) {
+        overflow: hidden;
+        scrollbar-gutter: stable;
+        background-color: #807c78;
+    }
+
+    /* The browser's own "clear" cross in search fields: the sheet has a button
+       to close it, and the results page keeps the query to be edited. */
+    input[type='search']::-webkit-search-cancel-button {
+        display: none;
+    }
+
+    /* A search result's small picture: the outline of what was found – a round
+       sticker unless the entry says otherwise – as a paper shape on the tint of
+       its area (search.js), grey where the entry names none. */
+    .search-glyph {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: var(--radius-control);
+        background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+    }
+
+    .search-glyph::before {
+        width: 1.375rem;
+        height: 1.375rem;
+        border-radius: 999px;
+        background-color: var(--color-paper);
+        content: '';
+        filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.16));
+    }
+
+    .search-glyph[data-glyph='sticker-square']::before {
+        border-radius: 0.3125rem;
+    }
+
+    .search-glyph[data-glyph='sticker-rect']::before,
+    .search-glyph[data-glyph='sticker-oval']::before {
+        width: 1.625rem;
+        height: 1.0625rem;
+        border-radius: 0.25rem;
+    }
+
+    .search-glyph[data-glyph='sticker-oval']::before {
+        border-radius: 50%;
+    }
+
+    .search-glyph[data-glyph='sticker-contour']::before {
+        border-radius: 62% 38% 46% 54% / 44% 58% 42% 56%;
+    }
+
+    .search-glyph[data-glyph^='flyer']::before {
+        width: 1.0625rem;
+        height: 1.5rem;
+        border-radius: 0.125rem;
+    }
+
+    .search-glyph[data-glyph='flyer-lang']::before {
+        width: 0.75rem;
+    }
+
+    .search-glyph[data-glyph='flyer-quadrat']::before {
+        width: 1.3125rem;
+        height: 1.3125rem;
+    }
+
+    /* The other kinds, each by its outline: upright sheets, landscape cards,
+       tall stands, a shirt. A kind the shop learns later keeps the dot. */
+    .search-glyph:is([data-glyph^='letter'], [data-glyph^='notepad'], [data-glyph^='brochure'], [data-glyph^='poster'], [data-glyph^='folder'], [data-glyph^='standee'], [data-glyph='calendar'], [data-glyph^='calendar-wall'])::before {
+        width: 1.0625rem;
+        height: 1.5rem;
+        border-radius: 0.125rem;
+    }
+
+    .search-glyph:is([data-glyph^='card'], [data-glyph^='envelope'], [data-glyph^='calendar-desk'], [data-glyph^='calendar-planner'])::before {
+        width: 1.625rem;
+        height: 1.0625rem;
+        border-radius: 0.1875rem;
+    }
+
+    .search-glyph[data-glyph='card-quadrat']::before {
+        width: 1.3125rem;
+        height: 1.3125rem;
+    }
+
+    .search-glyph[data-glyph^='leaflet']::before,
+    .search-glyph[data-glyph='card-lang']::before {
+        width: 0.8125rem;
+        height: 1.5rem;
+        border-radius: 0.125rem;
+    }
+
+    .search-glyph[data-glyph='card-lang']::before {
+        width: 1.625rem;
+        height: 0.8125rem;
+    }
+
+    .search-glyph[data-glyph^='rollup']::before,
+    .search-glyph[data-glyph^='bottle']::before {
+        width: 0.6875rem;
+        height: 1.625rem;
+        border-radius: 0.125rem;
+    }
+
+    .search-glyph[data-glyph^='bottle']::before {
+        border-radius: 0.3125rem 0.3125rem 0.1875rem 0.1875rem;
+    }
+
+    .search-glyph[data-glyph^='banner']::before {
+        width: 1.75rem;
+        height: 0.75rem;
+        border-radius: 0.0625rem;
+    }
+
+    .search-glyph:is([data-glyph^='box'], [data-glyph^='bag'], [data-glyph^='tote'], [data-glyph^='mug'])::before {
+        width: 1.25rem;
+        height: 1.25rem;
+        border-radius: 0.125rem;
+    }
+
+    .search-glyph[data-glyph^='mug']::before {
+        border-radius: 0.125rem 0.125rem 0.375rem 0.375rem;
+    }
+
+    .search-glyph[data-glyph='coaster-square']::before {
+        width: 1.3125rem;
+        height: 1.3125rem;
+        border-radius: 0.25rem;
+    }
+
+    .search-glyph[data-glyph^='shirt']::before {
+        width: 1.625rem;
+        height: 1.375rem;
+        border-radius: 0;
+        clip-path: polygon(32% 0, 68% 0, 100% 22%, 86% 44%, 78% 38%, 78% 100%, 22% 100%, 22% 38%, 14% 44%, 0 22%);
+    }
+}
+
+/* The row of the search the arrow keys are on, where Enter leads: the focus stays
+   in the field, so the row's mist (1.12:1 on the sheet) was the only mark of it.
+   A ring, not a shadow, so that it stays in forced colours. In the utilities layer,
+   where it beats the row's outline-none; among the components it would lose. */
+@layer utilities {
+    #suche-treffer [aria-selected='true'] {
+        outline: 2px solid var(--color-ink);
+        outline-offset: -2px;
+    }
+}
+
+/*
+ | Markup that WooCommerce and Germanized print themselves. It carries their
+ | class names, not this theme's, so it is styled here by those names. Their
+ | own stylesheets are not loaded on the pages this covers (see inc/shop.php).
+ */
+@layer components {
+    /* --- Product page: the price and the notes around it ------------------------ */
+    /* The product's price in the face of its name (text-price). Germanized's
+       unit price also carries the class "price"; it stays a note. */
+    .summary p.price:not(.wc-gzd-additional-info) {
+        margin-top: 1rem;
+        margin-bottom: 0.375rem;
+        font-family: var(--font-display);
+        font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.1;
+    }
+
+    /* A struck-out price keeps the interface face: the serif has no 450. */
+    .summary .price del {
+        margin-right: 0.5rem;
+        color: var(--color-muted);
+        font-family: var(--font-sans);
+        font-weight: 450;
+    }
+
+    .summary .price ins {
+        text-decoration: none;
+    }
+
+    /* "inkl. MwSt.", "zzgl. Versandkosten", delivery time … */
+    .wc-gzd-additional-info {
+        color: var(--color-muted);
+        font-size: 0.875rem;
+        font-weight: 500;
+        letter-spacing: 0.0125em;
+        line-height: 1.43;
+    }
+
+    .wc-gzd-additional-info a {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .wc-gzd-additional-info a:hover {
+        color: var(--color-ink);
+    }
+
+    /* Germanized keeps empty places for notes a variation may bring. */
+    .wc-gzd-additional-info-placeholder:empty {
+        display: none;
+    }
+
+    .legal-price-info {
+        margin-top: 0.5rem;
+    }
+
+    /* The notes German law asks for and the net price on one line. The dot
+       between them is not read out where the browser knows the alternative text. */
+    .summary .legal-price-info,
+    .summary .legal-price-info > p,
+    .summary [data-net-price]:not([hidden]) {
+        display: inline;
+    }
+
+    .summary [data-net-price]:not([hidden])::before {
+        content: ' · ';
+        content: ' · ' / '';
+    }
+
+    /* How long delivery takes, below the product's short description. */
+    .summary .delivery-time-info {
+        margin-top: 0.75rem;
+    }
+
+    /* --- Product page: what WooCommerce says about the chosen variation --------- */
+    /* Its price is the one shown above; the copy here stays for screen readers,
+       which hear this block when the choice changes. */
+    .woocommerce-variation-price {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .woocommerce-variation-description:not(:empty),
+    .woocommerce-variation-availability:not(:empty) {
+        margin-bottom: 1rem;
+        color: var(--color-muted);
+    }
+
+    /* WooCommerce marks the button like this while no variation is chosen. */
+    .single_add_to_cart_button.disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+
+    /* A product sold one at a time has no number to choose: WooCommerce prints a hidden field in
+       an empty box and hides the box with its script. Until then – and without script for good –
+       the box took a gap in the button's row, and the button began 12 px in from the column. */
+    .quantity:has(> .qty[type='hidden']) {
+        display: none;
+    }
+
+    .quantity .qty {
+        width: 5rem;
+        height: 3rem;
+        border-radius: 999px;
+        background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+        font-weight: 600;
+        text-align: center;
+    }
+
+    /* --- Messages ("… wurde Ihrem Warenkorb hinzugefügt") ----------------------- */
+    .woocommerce-notices-wrapper:not(:empty) {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 2rem;
+    }
+
+    /* The theme's templates set shop-notice. Messages that scripts write into the
+       page themselves (a failed order, Germanized's withdrawal form) carry only
+       WooCommerce's classes – they get the same card. */
+    .shop-notice,
+    :is(.woocommerce-error, .woocommerce-message, .woocommerce-info) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1.5rem;
+        border-radius: var(--radius-card);
+        background-color: var(--color-mist);
+        padding: 1rem 1.5rem;
+    }
+
+    :is(.shop-notice, .woocommerce-error, .woocommerce-message, .woocommerce-info):focus-visible {
+        outline-offset: -2px;
+    }
+
+    /* Several messages in one card (what went wrong at the checkout): a line each. */
+    .shop-notice--list {
+        display: grid;
+        justify-content: stretch;
+        gap: 0.5rem;
+    }
+
+    /* A line with a button is laid out like a card of its own. The others are
+       running text: WooCommerce's checkout script wraps each in a link to its
+       field, which falls into pieces where the message has links itself. */
+    .shop-notice--list > li:has(> .button) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.5rem;
+    }
+
+    .shop-notice--list > li > a:not(.button) {
+        font-weight: 500;
+    }
+
+    :is(.shop-notice, .woocommerce-error, .woocommerce-message, .woocommerce-info) a:not(.button) {
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    /* The button that belongs to a message stands after its sentence (inc/shop.php). */
+    :is(.shop-notice, .woocommerce-error, .woocommerce-message, .woocommerce-info) .button {
+        display: inline-flex;
+        height: 2.75rem;
+        flex-shrink: 0;
+        align-items: center;
+        border-radius: 999px;
+        background-color: var(--color-sun);
+        padding-inline: 1rem;
+        color: var(--color-ink);
+        font-weight: 600;
+        letter-spacing: 0.0125em;
+        white-space: nowrap;
+        transition: background-color 200ms var(--ease-soft);
+    }
+
+    :is(.shop-notice, .woocommerce-error, .woocommerce-message, .woocommerce-info) .button:hover {
+        background-color: var(--color-sun-deep);
+    }
+
+    /* On a product page the message is a dark card (woocommerce/notices/success.php):
+       the check stands at its start, and the button is paper, as on the footer –
+       one yellow in the card is enough. */
+    .shop-notice.on-night {
+        padding-left: 4.25rem;
+    }
+
+    /* WooCommerce passes the whole message through its filter, which keeps an
+       svg's drawing but drops its attributes: the check gets its line here. */
+    .shop-notice.on-night > span > svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .shop-notice.on-night .button {
+        background-color: var(--color-paper);
+    }
+
+    .shop-notice.on-night .button:hover {
+        background-color: var(--color-mist-deep);
+    }
+}
+
+/* Running text from the editor – the legal pages, a product's description – in
+   the look's warm inks instead of the typography plugin's cool greys. The
+   plugin's .prose is built into the utilities layer, so the override follows it
+   there; in components it would lose. */
+@layer utilities {
+    .prose {
+        --tw-prose-body: var(--color-ink-soft);
+        --tw-prose-headings: var(--color-ink);
+        --tw-prose-lead: var(--color-muted);
+        --tw-prose-links: var(--color-ink);
+        --tw-prose-bold: var(--color-ink);
+        --tw-prose-counters: var(--color-muted);
+        --tw-prose-bullets: var(--color-control);
+        --tw-prose-hr: var(--color-line);
+        --tw-prose-quotes: var(--color-ink);
+        --tw-prose-quote-borders: var(--color-line);
+        --tw-prose-captions: var(--color-muted);
+        --tw-prose-th-borders: var(--color-line);
+        --tw-prose-td-borders: var(--color-line);
+    }
+}
