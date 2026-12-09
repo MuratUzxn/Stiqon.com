@@ -142,3 +142,13 @@ add_filter('wp_robots', static function (mixed $robots): mixed {
 add_filter('pre_get_document_title', static function (mixed $title): mixed {
     return stiqon_announcement_is_shown() ? get_bloginfo('name').' öffnet bald' : $title;
 });
+
+/**
+ * Those pages ask search engines to stay away, and WordPress' sitemap would
+ * still offer them. So it is closed while the shop is announced – and with it
+ * its line in robots.txt – until the shop opens. Where only the shop's pages
+ * are announced, the others are left out of it until then as well.
+ */
+add_filter('wp_sitemaps_enabled', static function (mixed $enabled): bool {
+    return (bool) $enabled && get_option('woocommerce_coming_soon') !== 'yes';
+});

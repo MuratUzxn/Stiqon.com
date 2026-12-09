@@ -234,6 +234,57 @@ function stiqon_product_breadcrumb_data(): void
 add_action('woocommerce_single_product_summary', 'stiqon_product_breadcrumb_data', 5);
 
 /**
+ * WordPress' sitemap lists every published page and product, but not every one
+ * is a page to be found: the shop page leads to the home page (inc/shop.php);
+ * cart, checkout, account and the form for withdrawing from a contract ask
+ * search engines to stay away; the sample sheet is for whoever looks after the
+ * site's appearance. Nor is anything behind a password, or a product hidden
+ * from catalogue and search alike ("Sichtbarkeit: Versteckt"). Listed, each
+ * costs search engines a visit that finds nothing to take in.
+ */
+add_filter('wp_sitemaps_posts_query_args', static function (mixed $args, mixed $type): mixed {
+    if (! is_array($args)) {
+        return $args;
+    }
+
+    $args['has_password'] = false;
+
+    if ($type === 'page') {
+        $hidden = function_exists('wc_get_page_id') ? array_map('wc_get_page_id', ['shop', 'cart', 'checkout', 'myaccount']) : [];
+        $hidden[] = function_exists('eu_owb_get_withdrawal_page_id') ? (int) eu_owb_get_withdrawal_page_id() : 0;
+        $hidden[] = stiqon_page('musterbogen')?->ID ?? 0;
+
+        $args['post__not_in'] = array_values(array_unique(array_filter(
+            array_map('intval', [...(array) ($args['post__not_in'] ?? []), ...$hidden]),
+            static fn (int $id): bool => $id > 0,
+        )));
+    }
+
+    if ($type === 'product' && function_exists('wc_get_product_visibility_term_ids')) {
+        $terms = wc_get_product_visibility_term_ids();
+
+        // Hidden is both at once: left out of only one of the two, a product can still be found.
+        $listed = [
+            'relation' => 'OR',
+            ['taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => [(int) ($terms['exclude-from-catalog'] ?? 0)], 'operator' => 'NOT IN'],
+            ['taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => [(int) ($terms['exclude-from-search'] ?? 0)], 'operator' => 'NOT IN'],
+        ];
+
+        $args['tax_query'] = empty($args['tax_query']) ? [$listed] : ['relation' => 'AND', $args['tax_query'], $listed];
+    }
+
+    return $args;
+}, 10, 2);
+
+/**
+ * Nor are WooCommerce's lists of a category, tag or other property of products:
+ * the theme leads them to the area pages and the home page (inc/shop.php).
+ */
+add_filter('wp_sitemaps_taxonomies', static function (mixed $taxonomies): mixed {
+    return is_array($taxonomies) ? array_diff_key($taxonomies, array_flip(get_object_taxonomies('product'))) : $taxonomies;
+});
+
+/**
  * What the theme adds to the page's head for search engines, and for the sites
  * a link to it is shared on.
  */

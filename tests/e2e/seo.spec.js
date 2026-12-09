@@ -162,6 +162,59 @@ test.describe('a site open to search engines', () => {
         expect(product.filter((node) => node['@type'] === 'Product')).toHaveLength(1);
         expect(product.filter((node) => ['OnlineStore', 'WebSite'].includes(node['@type']))).toEqual([]);
     });
+
+    test('the sitemap lists only pages search engines may take in', async ({ request, isMobile }) => {
+        test.skip(isMobile, 'The sitemap is the same on every screen.');
+        test.setTimeout(120_000);
+
+        // The addresses a sitemap lists.
+        const addresses = async (sitemap) => {
+            const response = await request.get(sitemap);
+
+            expect(response.status(), sitemap).toBe(200);
+
+            return [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, address]) => address);
+        };
+
+        const sitemaps = await addresses('/wp-sitemap.xml');
+
+        // WooCommerce's lists of a category or another property of products lead elsewhere (inc/shop.php).
+        expect(sitemaps.filter((sitemap) => /taxonomies-(product_|pa_)/.test(sitemap))).toEqual([]);
+
+        const listed = (await Promise.all(sitemaps.map(addresses))).flat();
+        const shopPages = JSON.parse(cli('eval', 'echo wp_json_encode(array_map("get_permalink", [wc_get_page_id("shop"), wc_get_page_id("cart"), wc_get_page_id("checkout"), wc_get_page_id("myaccount"), eu_owb_get_withdrawal_page_id()]));'));
+
+        expect(listed).toEqual(expect.arrayContaining([expect.stringMatching(/\/sticker\/$/), expect.stringMatching(/\/produkt\/runde-sticker\/$/), expect.stringMatching(/\/impressum\/$/)]));
+        expect(shopPages).toHaveLength(5);
+        expect(listed.filter((address) => shopPages.includes(address))).toEqual([]);
+
+        // Every address listed answers itself – no redirect, no error – and lets search engines in.
+        for (let start = 0; start < listed.length; start += 6) {
+            await Promise.all(listed.slice(start, start + 6).map(async (address) => {
+                const response = await request.get(address, { maxRedirects: 0 });
+
+                expect(response.status(), address).toBe(200);
+                expect(response.headers()['x-robots-tag'] ?? '', address).not.toContain('noindex');
+                expect(await response.text(), address).not.toMatch(/<meta name=["']robots["'] content=["'][^"']*noindex/);
+            }));
+        }
+    });
+
+    test('while the shop is announced, there is no sitemap', async ({ request, baseURL, isMobile }) => {
+        test.skip(isMobile, 'The sitemap is the same on every screen.');
+
+        const before = cli('option', 'get', 'woocommerce_coming_soon');
+
+        try {
+            cli('option', 'update', 'woocommerce_coming_soon', 'yes');
+            expect((await request.get('/wp-sitemap.xml')).status()).toBe(404);
+            expect(await (await request.get('/robots.txt')).text()).not.toContain('Sitemap:');
+        } finally {
+            cli('option', 'update', 'woocommerce_coming_soon', before);
+        }
+
+        expect(await (await request.get('/robots.txt')).text()).toContain(`Sitemap: ${baseURL}/wp-sitemap.xml`);
+    });
 });
 
 test.describe('a site closed to search engines', () => {
