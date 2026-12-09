@@ -75,7 +75,98 @@ function stiqon_meta_description(): ?string
 }
 
 /**
- * What the theme adds to the page's head for search engines.
+ * What a link to the page shows where it is shared – in a messenger, on a
+ * social network: its title, description and picture (Open Graph, which X
+ * reads as well). Only for the home page and single pages; empty elsewhere.
+ *
+ * @return array<string, string> Property => content.
+ */
+function stiqon_link_preview(): array
+{
+    $post = is_singular() ? get_queried_object() : null;
+
+    // The home page by the name it has in the browser's tab – also where it is a page of the
+    // site (Einstellungen › Lesen): front-page.php draws it all the same.
+    if (is_front_page()) {
+        $title = wp_get_document_title();
+        $url = home_url('/');
+    } elseif ($post instanceof WP_Post) {
+        $title = single_post_title('', false);
+        $url = wp_get_canonical_url($post);
+    } else {
+        return [];
+    }
+
+    // The language and country of the site's language: "de_DE" also for the formal "de_DE_formal".
+    $locale = preg_match('/^[a-z]{2,3}_[A-Z]{2}/', get_locale(), $match) === 1 ? $match[0] : '';
+    $image = stiqon_share_image();
+
+    return array_filter([
+        'og:site_name' => get_bloginfo('name'),
+        'og:type' => 'website',
+        'og:locale' => $locale,
+        'og:title' => (string) $title,
+        'og:url' => is_string($url) ? $url : '',
+        'og:description' => (string) stiqon_meta_description(),
+        'og:image' => $image['url'],
+        'og:image:width' => (string) $image['width'],
+        'og:image:height' => (string) $image['height'],
+        'og:image:alt' => $image['alt'],
+    ], static fn (string $content): bool => $content !== '');
+}
+
+/**
+ * The picture a link to the page is shown with: the page's own (its featured
+ * image – a product photo, once there is one), the photo of its area, the site
+ * icon, the theme's icon. With its size, and a text for those who do not see it.
+ *
+ * @return array{url: string, width: int, height: int, alt: string}
+ */
+function stiqon_share_image(): array
+{
+    $post = is_singular() ? get_queried_object() : null;
+
+    if ($post instanceof WP_Post && has_post_thumbnail($post)) {
+        $id = (int) get_post_thumbnail_id($post);
+        $image = wp_get_attachment_image_src($id, 'large');
+
+        if (is_array($image)) {
+            $alt = trim((string) get_post_meta($id, '_wp_attachment_image_alt', true));
+
+            return ['url' => $image[0], 'width' => (int) $image[1], 'height' => (int) $image[2], 'alt' => $alt !== '' ? $alt : get_the_title($post)];
+        }
+    }
+
+    // An area page shows its photo; a product the one of its area.
+    $area = stiqon_current_area();
+
+    if ($area === null && $post instanceof WP_Post && $post->post_type === 'product' && function_exists('wc_get_product')) {
+        $product = wc_get_product($post);
+        $slug = $product instanceof WC_Product ? (stiqon_product_area($product)['slug'] ?? null) : null;
+        $area = $slug !== null ? (stiqon_area_definitions()[$slug] ?? null) : null;
+    }
+
+    $photo = $area['photo'] ?? null;
+
+    if (is_array($photo)) {
+        $file = "assets/brand/sortiment/{$photo['file']}.webp";
+        $size = is_file(get_theme_file_path($file)) ? wp_getimagesize(get_theme_file_path($file)) : false;
+
+        if (is_array($size)) {
+            return ['url' => get_theme_file_uri($file), 'width' => (int) $size[0], 'height' => (int) $size[1], 'alt' => $photo['alt']];
+        }
+    }
+
+    if (has_site_icon()) {
+        return ['url' => get_site_icon_url(512), 'width' => 512, 'height' => 512, 'alt' => get_bloginfo('name')];
+    }
+
+    return ['url' => get_theme_file_uri('assets/brand/icon-512.png'), 'width' => 512, 'height' => 512, 'alt' => get_bloginfo('name')];
+}
+
+/**
+ * What the theme adds to the page's head for search engines, and for the sites
+ * a link to it is shared on.
  */
 function stiqon_head_meta(): void
 {
@@ -98,6 +189,17 @@ function stiqon_head_meta(): void
 
     if ($description !== null) {
         printf('<meta name="description" content="%s">'."\n", esc_attr($description));
+    }
+
+    $preview = stiqon_link_preview();
+
+    foreach ($preview as $property => $content) {
+        printf('<meta property="%s" content="%s">'."\n", esc_attr($property), in_array($property, ['og:url', 'og:image'], true) ? esc_url($content) : esc_attr($content));
+    }
+
+    // The small card: the pictures at hand are square or small.
+    if ($preview !== []) {
+        echo '<meta name="twitter:card" content="summary">'."\n";
     }
 }
 

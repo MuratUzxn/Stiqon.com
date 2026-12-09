@@ -69,6 +69,33 @@ $product->save();
 $visit(['p' => $id, 'post_type' => 'product']);
 $expect(stiqon_meta_description() === null, 'A product behind a password is described by its short description.');
 
+// The picture a shared link shows: the page's own first – a product photo, once there is one.
+$upload = wp_upload_bits('stiqon-teilen-'.strtolower(wp_generate_password(6, false, false)).'.png', null, (string) file_get_contents(get_theme_file_path('assets/brand/icon-512.png')));
+$photo = $upload['error'] === false ? wp_insert_attachment(['post_mime_type' => 'image/png', 'post_title' => 'Foto (Prüfung)', 'post_status' => 'inherit'], $upload['file']) : 0;
+
+if ($photo > 0) {
+    wp_update_attachment_metadata($photo, ['width' => 512, 'height' => 512, 'file' => _wp_relative_upload_path($upload['file']), 'sizes' => []]);
+    update_post_meta($photo, '_wp_attachment_image_alt', 'Foto des Produkts (Prüfung)');
+
+    $product->set_post_password('');
+    $product->set_image_id($photo);
+    $product->save();
+    $visit(['p' => $id, 'post_type' => 'product']);
+    $image = stiqon_share_image();
+    $expect($image['url'] === wp_get_attachment_url($photo) && $image['alt'] === 'Foto des Produkts (Prüfung)', 'A product\'s own photo is not the picture its link is shared with: '.$image['url']);
+
+    // Without a picture of its own, the home page is shown with the site icon, once one is chosen.
+    $icon = get_option('site_icon');
+    update_option('site_icon', $photo);
+    $visit([]);
+    $expect(stiqon_share_image()['url'] === wp_get_attachment_url($photo), 'The home page is not shared with the site icon: '.stiqon_share_image()['url']);
+    update_option('site_icon', $icon);
+
+    wp_delete_attachment($photo, true);
+} else {
+    $problems[] = 'Could not upload a photo for the check of link previews.';
+}
+
 $product->delete(true);
 
 update_option('blog_public', $public);

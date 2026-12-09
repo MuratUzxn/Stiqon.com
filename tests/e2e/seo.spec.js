@@ -72,6 +72,60 @@ test.describe('a site open to search engines', () => {
             await page.goto(path);
             await expect(page.locator('meta[name="robots"]'), path).toHaveAttribute('content', /noindex/);
             expect(await description(page), path).toBeNull();
+            await expect(page.locator('meta[property^="og:"]'), path).toHaveCount(0);
+        }
+    });
+
+    test('a shared link shows the page\'s title, description and picture', async ({ page, request, baseURL }) => {
+        // The tags of the link preview, each once.
+        const preview = async (path) => {
+            await page.goto(path);
+
+            const tags = await page.locator('meta[property^="og:"], meta[name^="twitter:"]').evaluateAll((found) => found.map((tag) => [tag.getAttribute('property') ?? tag.getAttribute('name'), tag.content]));
+            const names = tags.map(([name]) => name);
+
+            expect(names, path).toEqual([...new Set(names)]);
+
+            return Object.fromEntries(tags);
+        };
+
+        // The picture is there, and is one.
+        const shown = async (tags) => {
+            const response = await request.get(tags['og:image']);
+
+            expect(response.status(), tags['og:image']).toBe(200);
+            expect(response.headers()['content-type'], tags['og:image']).toMatch(/^image\//);
+            expect(Number(tags['og:image:width'])).toBeGreaterThan(0);
+            expect(Number(tags['og:image:height'])).toBeGreaterThan(0);
+            expect(tags['og:image:alt']).not.toBe('');
+        };
+
+        const home = await preview('/');
+
+        expect(home).toMatchObject({ 'og:site_name': 'Stiqon', 'og:type': 'website', 'og:locale': 'de_DE', 'og:title': await page.title(), 'og:url': `${baseURL}/`, 'og:description': await description(page), 'twitter:card': 'summary' });
+        await shown(home);
+
+        // The photo an area is shown with on the home page, with its text.
+        const photo = page.locator('img[src$="/sortiment/aufkleber.webp"]').first();
+        const photoText = await photo.getAttribute('alt');
+
+        for (const path of ['/sticker/', '/produkt/runde-sticker/']) {
+            const tags = await preview(path);
+
+            expect(tags, path).toMatchObject({ 'og:title': (await page.getByRole('heading', { level: 1 }).textContent()).trim(), 'og:url': await page.locator('link[rel="canonical"]').getAttribute('href'), 'og:description': await description(page) });
+            // A product has no photo of its own: it is shown with the photo of its area.
+            expect(tags['og:image'], path).toMatch(/\/sortiment\/aufkleber\.webp$/);
+            expect(tags['og:image:alt'], path).toBe(photoText);
+            await shown(tags);
+        }
+
+        // An area without a photo, and a page of text: the shop's icon.
+        for (const path of ['/flyer/', '/impressum/']) {
+            const tags = await preview(path);
+
+            expect(tags['og:image'], path).toMatch(/\/brand\/icon-512\.png$/);
+            expect(tags['og:image:alt'], path).toBe('Stiqon');
+            await shown(tags);
         }
     });
 });
