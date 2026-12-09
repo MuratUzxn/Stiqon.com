@@ -170,6 +170,14 @@ function contrast(one, other) {
     return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** A ground as it shows on another, opaque one: laid over it with its alpha ("rgba(255, 255, 255, 0.08)" on white is white). */
+function over(colour, ground) {
+    const [red, green, blue, alpha = 1] = colour.match(/[\d.]+/g).map(Number);
+    const below = ground.match(/[\d.]+/g).map(Number);
+
+    return `rgb(${[red, green, blue].map((value, index) => Math.round(value * alpha + below[index] * (1 - alpha))).join(', ')})`;
+}
+
 /** How many of the media chips stand on each line, from the top. */
 const chipLines = (page) => page.getByRole('group', { name: 'Werbemittel' }).getByRole('link').evaluateAll((links) => {
     const lines = new Map();
@@ -726,6 +734,40 @@ test.describe('the list of designs', () => {
             expect(Math.min(...lines), `${address}: ${lines}`).toBeGreaterThan(1);
             expect(await noScroll(page), address).toBe(0);
         }
+    });
+
+    // In forced colours – a contrast theme of the system – the browser paints every ground in its canvas and sets
+    // every link in one colour: the chosen chip's ink becomes the canvas, as the others' grey does, and the line
+    // under the chosen occasion, a ground of its own, too. There the chosen chip takes the colours of a selection,
+    // as the phone menu's mark does, and keeps them as its own – left to the browser, its words would lie on a plate
+    // in the canvas colour –, and the occasion's line takes the colour of links. Compared as they show on the page.
+    test('tells the chosen medium and occasion apart in forced colours', async ({ page }) => {
+        await page.emulateMedia({ forcedColors: 'active' });
+        await page.goto('/design/?werbemittel=flyer&anlass=eroeffnung');
+
+        const media = page.getByRole('group', { name: 'Werbemittel' });
+        const occasions = page.getByRole('group', { name: 'Anlass' });
+        const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        // The chip is the link's pill inside it.
+        const chip = (name) => media.getByRole('link', { name, exact: true }).evaluate((link) => {
+            const style = getComputedStyle(link.firstElementChild);
+
+            return { ground: style.backgroundColor, words: style.color, own: style.forcedColorAdjust };
+        });
+
+        await expect(media.getByRole('link', { name: 'Flyer' })).toHaveAttribute('aria-current', 'page');
+        await expect(occasions.getByRole('link', { name: 'Eröffnung' })).toHaveAttribute('aria-current', 'page');
+
+        const [chosen, other] = [await chip('Flyer'), await chip('Sticker')];
+
+        expect(over(chosen.ground, ground), `the chosen chip's ground ${chosen.ground} beside another's ${other.ground}`).not.toBe(over(other.ground, ground));
+        expect(over(chosen.ground, ground), `the chosen chip's ground ${chosen.ground} on the page's ${ground}`).not.toBe(ground);
+        expect(chosen.words, 'the chosen chip\'s words beside another\'s').not.toBe(other.words);
+        expect(chosen.own, 'the chosen chip keeps its colours from the browser').toBe('none');
+
+        const line = await occasions.getByRole('link', { name: 'Eröffnung' }).evaluate((link) => getComputedStyle(link, '::after').backgroundColor);
+
+        expect(over(line, ground), `the line under the chosen occasion, ${line}, on the page's ${ground}`).not.toBe(ground);
     });
 
     test('takes an unknown filter for none', async ({ page }) => {

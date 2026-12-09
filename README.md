@@ -812,8 +812,11 @@ das für die Startseite fest).
 - Filter-Chips als Links (`stiqon_chip_links()`: wie die Chips der Bereichsseiten, der gewählte
   dunkel, 44 px hoch für den Finger; sie brechen um, damit auch zwölf auf ein Telefon passen)
   und Reiter (`stiqon_tabs()`: der gewählte in Tinte und unterstrichen) folgen im Aufbau
-  mobbin.com; ihre Farben sind die des Looks.
-  Beide sind Links mit `aria-current="page"`, ihr Aussehen hängt an diesem Attribut.
+  mobbin.com; ihre Farben sind die des Looks. Beide sind Links, der gewählte mit
+  `aria-current="page"`. In erzwungenen Farben – einem Kontrastdesign des Systems, das jedem Grund
+  eine Farbe gibt und allen Links eine andere – sähe der gewählte Chip aus wie die anderen, und der
+  Strich unter dem gewählten Reiter verschwände; dort trägt der Chip, wie die Markierung im Menü,
+  die Farben einer Auswahl, und der Strich steht in der Farbe der Links.
 - Links in Karten und Kacheln umschließen nur den Titel und sind über die ganze Fläche gespannt.
   Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext. Ein
   zusammengesetzter Titel einer Kachel der Startseite trägt an der Wortfuge ein weiches

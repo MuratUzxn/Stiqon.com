@@ -180,7 +180,7 @@ function stiqon_chip(string $label, array $options = []): string
  * entries than a segmented control holds (the designs' media: up to all of the
  * shop's areas). They wrap rather than scroll, so every entry – the current
  * one above all – stays in sight. The current one carries aria-current="page"
- * and is set in ink; the look follows the attribute.
+ * and is set in ink, with paper lettering.
  *
  * Its own navigation landmark by default; a filter among others of one list is
  * a labelled group inside that list's navigation instead.
@@ -197,9 +197,17 @@ function stiqon_chip_links(array $items, string $label, string $class = '', bool
     foreach ($items as $item) {
         // The link is as tall as a finger needs (44 px); the chip inside keeps the 36 px of the area pages' chips.
         // Set in a line on a phone, it keeps to the line's top, and its margin stands in for the row's gap.
+        // Forced colours paint every ground in the canvas, the current chip's ink too: there it takes the system's
+        // colours for a selection and keeps them as its own (forced-color-adjust), with the classes of the phone
+        // menu's mark (header.php) – left to the browser, its words would lie on a plate in the canvas colour. The
+        // link around it keeps the focus ring the browser gives every link.
         $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
             .' class="group/chip text-action inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm text-ink focus-visible:outline-offset-0 max-sm:mr-2 max-sm:align-top">'
-            .'<span class="inline-flex h-9 items-center rounded-full bg-ink/8 px-3.5 transition-colors duration-200 ease-soft group-hover/chip:bg-ink/14 group-aria-[current=page]/chip:bg-ink group-aria-[current=page]/chip:text-paper">'
+            .'<span class="'.esc_attr(stiqon_classes([
+                'inline-flex h-9 items-center rounded-full px-3.5 transition-colors duration-200 ease-soft',
+                'bg-ink text-paper forced-colors:forced-color-adjust-none forced-colors:bg-[color:Highlight] forced-colors:text-[color:HighlightText]' => $item['current'],
+                'bg-ink/8 group-hover/chip:bg-ink/14' => ! $item['current'],
+            ])).'">'
             .esc_html($item['label']).'</span></a>';
     }
 
@@ -220,9 +228,11 @@ function stiqon_tabs(array $items, string $label, string $class = '', bool $land
     $html = stiqon_link_group($label, $landmark, stiqon_classes(['flex flex-wrap items-center gap-x-3 sm:gap-x-5', $class]));
 
     foreach ($items as $item) {
+        // The current one's line is a ground of its own (::after), which forced colours paint in the canvas like any
+        // other: there it takes the colour of links, as its words do.
         $html .= '<a href="'.esc_url($item['url']).'"'.($item['current'] ? ' aria-current="page"' : '')
             .' class="text-action relative inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-md text-sm text-muted sm:text-[0.9375rem] transition-colors duration-200 ease-soft hover:text-ink focus-visible:outline-offset-0'
-            .' aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-1 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-ink">'
+            .' aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-1 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-ink forced-colors:aria-[current=page]:after:bg-[color:LinkText]">'
             .esc_html($item['label']).'</a>';
     }
 
