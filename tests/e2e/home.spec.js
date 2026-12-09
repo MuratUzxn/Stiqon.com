@@ -246,6 +246,37 @@ test.describe('mobile navigation', () => {
         await expect(navigation).toBeHidden();
     });
 
+    // Every control of the header has room for a finger, 44 px each way – the logo, the way home, too: its
+    // link reaches above and below the 32 px picture, inside the bar, which keeps its height (the menu's
+    // panel reckons with it, see header.php).
+    test('every control of the header takes a finger\'s tap on 44 px, the logo too', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Phone widths.');
+
+        for (const width of [360, 390]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/');
+
+            // Shown ones only: the closed menu's entries keep their boxes, unrendered.
+            const targets = await page.locator('header').locator('a:visible, summary:visible, button:visible').evaluateAll((elements) => elements
+                .map((element) => {
+                    const box = element.getBoundingClientRect();
+
+                    return { name: element.getAttribute('aria-label') ?? element.innerText.trim(), width: Math.round(box.width), height: Math.round(box.height) };
+                }));
+
+            expect(targets.map(({ name }) => name), `${width} px`).toContain('Stiqon – zur Startseite');
+            expect(targets.filter((target) => target.width < 44 || target.height < 44), `${width} px`).toEqual([]);
+
+            // The header's; the footer has a way home of its own.
+            const logo = page.locator('header').getByRole('link', { name: 'Stiqon – zur Startseite' });
+            const [link, picture, bar, header] = await Promise.all([logo, logo.locator('img'), page.locator('header > div').first(), page.locator('header')].map((element) => element.boundingBox()));
+
+            expect(picture.height, `${width} px`).toBe(32);
+            expect(picture.y - link.y, `${width} px`).toBe(link.y + link.height - (picture.y + picture.height));
+            expect([bar.height, header.height], `${width} px`).toEqual([72, 112]);
+        }
+    });
+
     // Open, the panel lies over the page. A keyboard that tabs past its last entry must not land on links
     // hidden under it (WCAG 2.4.11): the menu closes as the focus leaves it. Escape closes it too, back
     // to its toggle, and so does a tap beside it. The same holds at 400 % zoom on a laptop, which is this width.

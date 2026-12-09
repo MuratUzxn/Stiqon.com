@@ -58,7 +58,8 @@ $entry = static fn (bool $current): string => stiqon_classes(['text-action flex 
 <?php // Logged in, WordPress' own bar stands above the header: on a phone 46 px, which the panel leaves to it as well. ?>
 <header class="relative z-40 bg-paper [--phone-header:7rem] in-[.admin-bar]:[--phone-header:calc(7rem+46px)]">
     <div class="wrap flex h-18 items-center gap-3 lg:h-23 lg:gap-6">
-        <a href="<?php echo esc_url(home_url('/')); ?>" class="shrink-0 rounded-sm" aria-label="Stiqon – zur Startseite">
+        <?php // The way home takes a finger's 44 px like every control here; the logo keeps its 32 px in the middle of the bar. ?>
+        <a href="<?php echo esc_url(home_url('/')); ?>" class="inline-flex h-11 shrink-0 items-center rounded-sm" aria-label="Stiqon – zur Startseite">
             <?php echo stiqon_logo(['class' => 'h-8 w-auto']); ?>
         </a>
 
