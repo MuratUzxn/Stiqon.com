@@ -107,6 +107,14 @@ test.describe('"coming soon" for the whole site', () => {
             );
             expect(await accessibilityViolations(page)).toEqual([]);
 
+            // The way home takes a finger's 44 px, as in the shop's header; the logo keeps its 32 px, as high on the
+            // page as on the announcement itself.
+            const home = page.getByRole('link', { name: 'Stiqon – zur Startseite' });
+            const [link, logo] = [await home.boundingBox(), await home.locator('img').boundingBox()];
+
+            expect({ width: link.width >= 44, height: link.height >= 44 }, `${name}: ${link.width} x ${link.height}`).toEqual({ width: true, height: true });
+            expect([logo.height, logo.y], name).toEqual([32, 24]);
+
             await page.goBack();
         }
 
