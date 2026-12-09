@@ -17,8 +17,10 @@ Punkt die Stelle, an der er sich erledigen lässt.
   - der zweite Faktor für jedes Verwaltungskonto,
   - HTTPS,
   - keine Spuren der Entwicklung.
-- **Empfehlungen:** Suchmaschinen zulassen, automatische Sicherheitsupdates, PHP-Version,
-  geplante Aufgaben, Datenschutz-Voreinstellungen.
+- **Empfehlungen:** Suchmaschinen zulassen, keine eigene robots.txt, die sie aussperrt oder die
+  Sitemap verschweigt, lesbare Adressen, WordPress' Beispielbeitrag und Beispielseite nicht mehr
+  veröffentlicht, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
+  Datenschutz-Voreinstellungen.
 
 ## 2. Was keine Prüfung sehen kann
 
@@ -57,6 +59,12 @@ Punkt die Stelle, an der er sich erledigen lässt.
       gespeichert hat, nicht mehr lesen.
 - [ ] **Konten:** Nur, wer den Shop wirklich betreut, hat ein Verwaltungskonto. Jedes davon meldet
       sich mit zweitem Faktor an und hat seine Wiederherstellungscodes.
+- [ ] **Texte für Suchergebnisse:** Jedes Produkt hat eine Kurzbeschreibung, und Seiten, die
+      gefunden werden sollen, haben einen Textauszug – sie sind ihre Beschreibung in den
+      Suchergebnissen (README, „Suchmaschinen“).
+- [ ] **Bei den Suchmaschinen anmelden:** Nach der Eröffnung die Domain in der Google Search
+      Console und in den Bing Webmaster Tools bestätigen und dort die Sitemap
+      `https://<Ihre Domain>/wp-sitemap.xml` einreichen.
 
 ## 3. Eröffnen
 
