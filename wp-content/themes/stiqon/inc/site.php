@@ -416,9 +416,9 @@ add_action('wp_head', function (): void {
 }, 1);
 
 /**
- * Icons for browser tabs and home screens, and a description for the home page.
- * The theme brings its own icons. Once a site icon is chosen under
- * Einstellungen › Allgemein, WordPress prints that one and the theme's stay out.
+ * Icons for browser tabs and home screens. The theme brings its own icons. Once
+ * a site icon is chosen under Einstellungen › Allgemein, WordPress prints that
+ * one and the theme's stay out.
  */
 add_action('wp_head', function (): void {
     if (! has_site_icon()) {
@@ -428,10 +428,6 @@ add_action('wp_head', function (): void {
     }
 
     echo '<meta name="theme-color" content="#fcf9f3">'."\n";
-
-    if (is_front_page()) {
-        echo '<meta name="description" content="Werbemittel mit Ihrem Motiv – Sticker, Flyer, Visitenkarten, Plakate, Kalender, Textilien und mehr: Bild wählen, Vorschau auf jedem Produkt ansehen.">'."\n";
-    }
 }, 2);
 
 /**

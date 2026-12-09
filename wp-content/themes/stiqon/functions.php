@@ -21,3 +21,4 @@ require __DIR__.'/inc/shop.php';
 require __DIR__.'/inc/orders.php';
 require __DIR__.'/inc/search.php';
 require __DIR__.'/inc/announcement.php';
+require __DIR__.'/inc/seo.php';
