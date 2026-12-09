@@ -108,7 +108,8 @@ $entry = static fn (bool $current): string => stiqon_classes(['text-action flex 
                     <?php echo stiqon_icon('x', 'hidden group-open/menu:block'); ?>
                 </summary>
                 <?php // As high as the window below the header allows (--phone-header, see above); a longer list scrolls inside. ?>
-                <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(0_0_0/0.18)]">
+                <?php // It lies over the page, set off from it by a soft shadow in the look's ink (#1a1613), not in black. ?>
+                <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(26_22_19/0.18)]">
                     <?php // Named after the control that opens it; "Hauptnavigation" is the registers' row, at every width. ?>
                     <nav aria-label="Menü" class="wrap flex flex-col gap-1 pt-1 pb-4">
                         <?php // Not the registers: their row stays in sight right above the open panel, and the menu would only repeat it. ?>
