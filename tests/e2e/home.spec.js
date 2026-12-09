@@ -294,7 +294,7 @@ test.describe('mobile navigation', () => {
         const entries = await menu.locator('nav a:visible, nav button:visible').count();
 
         // Every area, and the account and the motif button after them.
-        expect(entries).toBeGreaterThan(areas.length);
+        expect(entries).toBeGreaterThanOrEqual(areas.length + 2);
 
         let left = false;
 
