@@ -53,13 +53,14 @@ const pages = {
     // about 0.7 kB and 50 elements more than the two areas were.
     // In the shop's own look the related area closes every area page on a field of its own tint,
     // 264 px high on a phone. Here it moves the footer's logo to 3950 px, just beyond what the test's
-    // browser fetches ahead (3843 px): its 19.7 kB drop out of the total, about what the headline face
-    // adds. A page some 110 px shorter – a card or a line of text less – brings them back with nothing
-    // grown: 158.8 kB in 9 requests, measured in a window 110 px taller. The limit holds either way,
-    // with the 3 kB this page had above it, so that such a change does not fail here.
+    // browser fetches ahead (3843 px): a page some 110 px shorter – a card or a line of text less –
+    // fetches its 19.7 kB, a page as long as this one does not. A limit that allows for both would let
+    // as much grow unseen while the logo stays out. So the test weighs this page down to its footer,
+    // as a visitor who reads to the end loads it (toFooter): the same weight wherever the logo begins,
+    // and the limit keeps the 3 kB above it this page had.
     // The look adds 0.2 kB to the document: its limit keeps the 0.3 kB above it it had.
-    // Measured: document 12.4, all 139.1 kB in 8 requests, 956 elements.
-    '/sticker/': { document: 12.7, total: 162, elements: 990 },
+    // Measured: document 12.4, all 158.8 kB in 9 requests, 956 elements.
+    '/sticker/': { document: 12.7, total: 162, elements: 990, toFooter: true },
     // The heaviest of the other areas: shirts, hoodies and totes, drawn with their folds and fabric.
     // The shop's own look sets the area on a stage in its tint and closes the page with the related
     // area on a field of its own: about 0.2 kB more.
@@ -161,6 +162,15 @@ test.describe('weight of the first load on a phone', () => {
 
             await page.goto(path, { waitUntil: 'load' });
             await page.evaluate(() => document.fonts.ready);
+
+            // Down to the footer, its logo fetched (see the page's comment above).
+            if (limits.toFooter) {
+                const logo = page.getByRole('contentinfo').getByRole('link', { name: 'Stiqon – zur Startseite' }).locator('img');
+
+                await logo.scrollIntoViewIfNeeded();
+                await expect.poll(() => logo.evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+            }
+
             // The checkout fetches its overview once more after loading; that counts.
             await page.waitForTimeout(limits.withCart ? 1500 : 500);
 
