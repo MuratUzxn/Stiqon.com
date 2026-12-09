@@ -74,6 +74,10 @@ Gut zu wissen:
   zu einem Preis, Vorkasse, Kundenkonto auf Wunsch, die klassischen Seiten für Warenkorb und
   Kasse, Rechtsseiten. Beträge, Bankverbindung, Adresse und Rechtstexte darin sind Beispiele und
   als solche beschriftet. Auf dem echten Shop sind das Einstellungen des Inhabers.
+- `tools/dev/example-designs.php` legt Beispieldesigns an (siehe „Designs“): acht gezeigte für
+  Sticker, Flyer, Plakate und Textilien, dazu
+  eines ohne Freigabe und eines ohne Vorschaubild. Die Bilder zeichnet das Skript mit PHPs GD aus
+  Formen; jeder Lauf macht dieselben Dateien.
 - `tools/dev/wp.sh` führt WP-CLI in der lokalen Installation aus, zum Beispiel
   `tools/dev/wp.sh plugin list`.
 - Nach Änderungen an Styles oder Skripten: `npm run build` (oder `npm run watch`).
@@ -164,11 +168,53 @@ Adresse an.
 | `/?s=…` | `search.php` | Ergebnisseite der Suche |
 | `/warenkorb/`, `/kasse/`, `/mein-konto/` | `page.php` | Die Seiten, die WooCommerce zeichnet – siehe „Kaufen“ |
 | `/agb/`, `/impressum/` … | `page.php` | Geschriebene Seiten aus dem Editor. Welche davon AGB, Widerruf, Versand, Datenschutz und Impressum sind, steht in den Einstellungen von WooCommerce und Germanized; der Fuß verlinkt sie von dort |
+| `/design/` | `archive-stiqon_design.php` | Die Designs (Inhaltstyp des Plugins, in der Verwaltung unter „Designs“): Übersicht nach Werbemittel und Anlass (nur auf der ersten, ungefilterten Seite), Chips für die Werbemittel (sie brechen um, statt seitlich zu rollen – auf dem Handy in gleichmäßig langen Zeilen, damit kein Chip allein steht) und Reiter für die Anlässe als Filter, 24 Karten je Seite. Gefiltert wird über `?werbemittel=…` und `?anlass=…` – Links, die ohne Skript funktionieren. Ohne gezeigtes Design steht dort „Die ersten Designs entstehen gerade.“ |
+| `/design/<name>/` | `single-stiqon_design.php` | Ein Design groß, Werbemittel und Anlass als Links zur gefilterten Liste, „Als Motiv ausprobieren“ und „<Bereich> ansehen“ (ohne Bereich: „Zu den Produkten“), darunter weitere Designs für dasselbe Werbemittel |
 | `/referenzen/` | `archive-stiqon_referenz.php` | Referenzen: gelieferte Arbeiten mit Foto, Name und ein, zwei Sätzen (Inhaltstyp des Plugins, in der Verwaltung unter „Referenzen“). Die Seite und alle Links darauf gibt es erst, wenn eine Referenz veröffentlicht ist und ein Foto hat |
 | `/musterbogen/` | `page-musterbogen.php` | Logo, Schrift, Farben und Mockups auf einer Seite. Nur wer das Erscheinungsbild der Website verwalten darf, sieht sie; alle anderen bekommen „nicht gefunden“ – auch wenn die Seite versehentlich veröffentlicht wurde |
 
-Fehlt eine der Bereichsseiten oder fehlen dem Theme seine gebauten Dateien, weist die
-Verwaltung darauf hin (`inc/checks.php`).
+Der Kopf jeder Seite nennt die zwei Register der Website, wie mobbin.com „Apps“ und „Sites“:
+**Design** (`/design/`) und **Produkte** (`/`, die Startseite ist der Anfang des Sortiments).
+Das Register der Seite steht in Tinte, das andere in Grau, ohne Unterstrich
+(`stiqon_registers()` in `inc/site.php`). Weil allein die Farbe die beiden unterscheidet, haben
+die Register ein eigenes Grau (`register-muted` in `app.css`): Es steht 3,4:1 von der Tinte ab;
+das gedämpfte Grau des Looks täte es nur mit 2,75:1, zu wenig, wo eine Farbe allein etwas sagt
+(WCAG 1.4.1). Zu „Design“ gehören die Liste und die Seiten der
+Designs; zu „Produkte“ Startseite, Bereiche, Produkte, Suche, Warenkorb, Kasse und Kundenkonto.
+Rechtstexte (auch das Formular „Vertrag widerrufen“), Referenzen, „nicht gefunden“ und die
+Ankündigung gehören zu keinem. Die Startseite
+eines Registers trägt `aria-current="page"`, jede andere Seite darin `aria-current="true"`.
+Die zwölf Bereiche sind der Inhalt von „Produkte“: Ab 768 px stehen sie auf dessen Seiten als
+zweite Zeile unter den Registern (Navigation „Bereiche“). Ist das Fenster zu schmal für alle (unter
+74rem), stehen sie in zwei etwa gleich langen Zeilen, statt seitlich zu rollen – mit der Maus wären
+die Wörter jenseits des Rands nicht zu erreichen. Jeder Link nimmt einen Finger auf 44 px auf, ohne
+den Kopf höher zu machen. Es erscheinen nur Bereiche, deren Seite veröffentlicht ist; auf einer
+Bereichsseite ist ihr Bereich unterstrichen, auf einem Produkt der Bereich, den sein Pfad nennt.
+Auf den Seiten der Designs und auf Seiten ohne Register steht die erste Zeile allein. Die
+Bereichsseiten selbst führen mit dem Pfad zurück zur Startseite und mit „<verwandter Bereich>
+ansehen“ weiter, solange dessen Seite veröffentlicht ist. Unter 768 px passen die Register nicht
+mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine eigene Zeile unter
+der Leiste, und nur dort: Das Menü öffnet sich unter dieser Zeile, die sichtbar bleibt, und
+wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten – ohne Überschrift, denn
+„Produkte“ steht direkt darüber, und die Bereiche sind nach ihrer Ware benannt –, danach folgen
+die Referenzen und das Kundenkonto, je in einer Zeile und mindestens so breit wie ein Bereich.
+Markiert ist im Menü nur der Bereich der Seite oder die Referenzen, und zwar wie jede getroffene
+Wahl: dunkel, mit heller Schrift (ein Feld in Nebel hob sich mit 1,12:1 kaum vom Papier ab; ein
+dunkler Balken über das ganze Menü sähe aus wie dessen Button). In erzwungenen Farben – einem
+Kontrastdesign des Systems, das jedem Grund eine Farbe gibt und allen Links eine andere – trägt die
+Markierung die Farben einer Auswahl, und das Register der Seite ist unterstrichen, nur dort. Das
+Kundenkonto nennt der Kopf nur, solange die Kontoseite von WooCommerce veröffentlicht ist und kein
+Passwort hat; ist eine gewählt, die kein Besucher öffnen kann, weist die Verwaltung darauf hin, denn
+auch die Links von WooCommerce dorthin – in seinen E-Mails, an der Kasse, „Passwort vergessen?“ –
+führen dann ins Leere. Hat das Menü keinen Link – keine Bereichsseite veröffentlicht, keine
+Referenz, keine Kontoseite, wie in einem Shop, der gerade eingerichtet wird –, bliebe darin nur der
+Motiv-Button: Dann bietet der Kopf das Menü nur unter 640 px und mit Skript an, wo es den Button
+zeigt; sonst öffnete es ein leeres Feld. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
+Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf nennt
+nur „Produkte“.
+
+Fehlt eine der Bereichsseiten, kann kein Besucher die gewählte Kontoseite öffnen oder fehlen dem
+Theme seine gebauten Dateien, weist die Verwaltung darauf hin (`inc/checks.php`).
 
 Alle Produktansichten zeichnet das Plugin (`src/Mockup`, Vorlagen unter `templates`) – Fotos gibt es
 nur auf der Startseite. Jede Art von Produkt ist eine Klasse, die `Mockup\Kind` erfüllt: Sticker,
@@ -210,7 +256,10 @@ Theme; gemeinsame Fälle in `tests/fixtures/choice-cases.json`).
 
 Ein Bereich ist eine Produktkategorie der obersten Ebene, für die das Theme eine Seite hat; ein
 Produkt gehört zum Bereich über seinen Kategorien. Welche Seite das ist, sagt das Theme dem Plugin
-über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite). Ein Produkt mit Passwort
+über den Filter `stiqon_shop_area_url` (leer für Kategorien ohne Seite); welche Bereiche es gibt,
+in ihrer Reihenfolge, über den Filter `stiqon_shop_areas` (`Catalog\Areas::all()`) – beides aus
+`stiqon_area_definitions()`. Das Plugin hängt damit nicht vom Theme ab: Ohne die Filter kennt es
+keine Bereiche. Ein Produkt mit Passwort
 erscheint weder in der Galerie noch in der Suche – es ist für die gedacht, die seine Adresse
 bekommen haben.
 
@@ -246,12 +295,145 @@ Das Beispielsortiment (`tools/dev/example-assortment.php`, angelegt von
 Kombination eine Variante sein kann. Die Preise sind erfunden und als Beispiele beschriftet; die echten
 kommen vom Lieferanten oder vom Inhaber. Kein Lieferant wird im Shop genannt.
 
+## Designs
+
+Designs sind Vorlagen, die Besucher auf den Produkten ausprobieren: ein Bild, ein Werbemittel,
+für das es gemacht ist, und ein Anlass. In der Verwaltung stehen sie unter **Designs**
+(`src/Content/Designs.php` im Plugin).
+
+- **Daten:** Inhaltstyp `stiqon_design` mit Titel, Beschreibung, Vorschaubild und Textauszug.
+  Zwei Listen von Begriffen: **Werbemittel** (`stiqon_design_medium`) und **Anlass**
+  (`stiqon_design_occasion`), frei, etwa „Eröffnung“. Begriffe haben keine eigenen Seiten;
+  gefiltert wird die Liste.
+- **Werbemittel sind die zwölf Bereiche.** Das Plugin legt für jeden Bereich, den das Theme nennt
+  (`stiqon_shop_areas`), einen Begriff mit dessen Namen und Kürzel an – einmal, und wieder, wenn
+  sich die Bereiche ändern. Der Editor bietet genau diese Bereiche zum Ankreuzen an, statt eines
+  Felds für beliebige Wörter; der Hinweis unter dem Titel nennt sie. Ein Begriff, dessen Kürzel kein
+  Bereich ist, zählt nirgends: Die Filter bieten ihn nicht an, die Karten und die Designseite nennen
+  ihn nicht, und der Editor sagt, dass er beim Speichern wegfällt. Liste und Filter zeigen nur
+  Werbemittel, die ein gezeigtes Design trägt, in der Reihenfolge der Bereiche. Ist ein Anlass
+  gewählt, bietet der Filter nur die Werbemittel an, zu denen es für diesen Anlass ein Design
+  gibt, und umgekehrt – keine Wahl führt zu einer leeren Liste; die gewählte bleibt immer stehen. Die Designseite führt
+  mit „<Bereich> ansehen“ und mit „Als Motiv ausprobieren“ zum Bereich ihres Werbemittels; hat sie
+  mehrere, zum ersten in der Reihenfolge der Bereiche. Wie die Navigation führt sie nur zu Bereichen,
+  deren Seite veröffentlicht ist; ohne einen solchen führt „Zu den Produkten“ zur Startseite. In der
+  Liste und ihren Filtern bleibt das Design unter seinem Werbemittel stehen.
+- **Wann ein Design erscheint:** Es ist veröffentlicht, hat ein Vorschaubild, und genau dieses Bild
+  ist freigegeben. Die Freigabe gilt dem geprüften Bild (gespeichert wird dessen Nummer): Ein neues
+  oder ausgetauschtes Vorschaubild nimmt das Design aus dem Shop, bis jemand es geprüft und erneut
+  freigegeben hat. Die Regel steht an einer Stelle (`Designs::shown()`, Unit-Tests in
+  `tests/php/Content`); die Spalte „Freigabe“ der Verwaltung sagt je Design, ob es erscheint, und
+  wenn nicht, warum. In der Sitemap von WordPress stehen Designs vorerst nicht.
+- **Solange ein Design nicht erscheint,** steht es – ob veröffentlicht oder ein Entwurf, geplant,
+  privat oder im Papierkorb – in keiner Liste und zählt in keinem Filter. Ebenso verborgen sind
+  seine Bilder – das Vorschaubild, auch eines aus der Mediathek, und was für das Design hochgeladen
+  wurde –, seine automatischen Zwischenspeicherungen und Werbemittel und Anlässe, die kein gezeigtes
+  Design trägt. Nach seiner Nummer oder seinem genauen Namen
+  gefragt, antwortet der Shop Besuchern und angemeldeten Kunden genau wie bei einer Nummer oder
+  einem Namen, die es nicht gibt: Status, jede Kopfzeile außer Datum und Nonce, und Inhalt. Was die
+  Anfrage selbst nennt, kann wiederkehren, wie bei einer fehlenden Nummer auch; sonst nichts –
+  keine Adresse, kein Titel, keine Datei, kein Typ. So weit reicht das:
+  - **Seiten des Shops:** die Adresse des Designs und seiner Bilder, ihre Einbettung (oEmbed),
+    `?p=`, `?page_id=`, `?attachment_id=` und `?subpost_id=` mit der Nummer – auch mit
+    `?preview=true`, einem überzähligen `&`, über `/index.php`, `robots.txt` und die Sitemaps –,
+    der genaue Name in der Adresse auch so, wie WordPress sie aufräumt (Satzzeichen, ein
+    geschütztes Leerzeichen oder `/index.php` am Ende, doppelte Schrägstriche, und neben
+    `robots.txt` oder dem Stylesheet der Sitemaps die Endungen weiterer Seiten und von Feeds wie
+    `/page/2/`, `/comment-page-2/`, `/feed/` oder `/rss2/`), ein Trackback und die alte Adresse
+    eines umbenannten Designs. Keine Weiterleitung führt dorthin oder zur Datei
+    eines solchen Bilds (`Designs::byNumber()`, `onlyShown()`, `noWayToHidden()`).
+    Eine Liste von Designs und anderen Beiträgen zählt und blättert nur die gezeigten (`listed()`);
+    Feeds hat der Shop keine.
+  - **Seitentüren:** WordPress' Formular für Kommentare (`wp-comments-post.php`) und WooCommerces
+    Warenkorb (`?wc-ajax=add_to_cart`) antworten auf eine solche Nummer wie auf eine, die es nicht
+    gibt (`commentByNumber()`, `cartByNumber()`); der Warenkorb der Store API tut das von sich aus.
+    Das Formular nimmt auch einen Kommentar dazu als den, auf den jemand antwortet
+    (`comment_parent`), für einen, den es nicht gibt. Ebenso die Anfragen der Verwaltung
+    (`admin-ajax.php`), die WordPress jedem Angemeldeten beantwortet, auch Kunden: einen Beitrag
+    entsperren (`wp-remove-post-lock`), einen Kommentar löschen oder freigeben (`delete-comment`,
+    `dim-comment`); ein Kommentar dazu ist einer, den es nicht gibt. Die Vorschau von Medien im
+    Editor (`parse-media-shortcode`), die Bilder nach ihrer Nummer zeigt, bekommt nur, wer
+    Beiträge schreiben darf (`ajaxByNumber()`).
+  - **WordPress' Schnittstelle** (`/wp-json/…`) listet nichts davon – weder unter den Designs noch
+    in der Suche, der Mediathek (auch nicht für `?include=` oder `?parent=<Nummer>`) oder den
+    Kommentaren. Nach einer Nummer davon gefragt, antwortet sie wie bei einer, die es nicht gibt,
+    samt erlaubten Methoden, Summen und Links zu weiteren Seiten: in jeder Schreibweise der Adresse,
+    beim Lesen, Ändern und Löschen, für automatische Zwischenspeicherungen und die Verarbeitung
+    eines Bilds, als `?post=<Nummer>` jeder Liste von Begriffen und der Liste der Kommentare, für
+    einen neuen Kommentar und für einen Kommentar dazu unter dessen eigener Nummer
+    (`DesignsRestGate::byNumber()`). Die übrigen Adressen, die die Nummer eines Beitrags nehmen –
+    Beiträge, Seiten, Blöcke, Menüs, Navigation, Revisionen, WooCommerces Store API –, antworten von
+    sich aus so. Nach Anzahl sortiert (`?orderby=count`), folgen Werbemittel und Anlässe der Zahl
+    gezeigter Designs, die die Schnittstelle auch nennt; gleich viele nach ihrer Nummer.
+  - **Ein Bild, das ein gezeigtes Design von einem übernimmt, das nicht erscheint** – für dieses
+    hochgeladen –, erscheint mit ihm, führt Besucher aber nicht zum anderen: Seine Adresse ist
+    `?attachment_id=<Nummer>`, und die Schnittstelle nennt keinen Beitrag dazu und verlinkt keinen
+    (`pictureAddress()`, `DesignsRestGate::picture()`).
+
+  Offen bleibt:
+  - Die Dateien der Bilder sind unter ihrer Adresse erreichbar, wie jede hochgeladene Datei.
+  - Ein übernommenes Bild verrät durch die Form seiner Adresse und weil es unter `?parent=0` fehlt,
+    dass es zu einem Beitrag gehört, den der Besucher nicht sieht – nicht, zu welchem. Unter der
+    Adresse eines Bilds ohne Beitrag (`/<Name>/`) fände WordPress es nicht.
+  - Ein Bild aus der Mediathek, das ein Design als Vorschaubild hat, solange es nicht erscheint –
+    ein veröffentlichtes, das auf seine Freigabe wartet, ebenso wie ein Entwurf –, ohne dass es für
+    dieses hochgeladen wurde, nach seinem genauen Namen als Seite gefragt (`/<Name>/`, `?pagename=`):
+    WordPress sucht einen solchen Pfad unter Seiten und Bildern, schon während es die Adresse
+    liest (`get_page_by_path()`), und behandelt die Anfrage von da an als eine nach einem Bild.
+    Der Shop nimmt das Bild aus dem Ergebnis, sodass die Adresse allein wie ein fehlender Name
+    antwortet. Was WordPress aus weiteren Angaben der Anfrage macht, macht es aber für ein Bild,
+    und dann antwortet der Shop anders als für einen fehlenden Namen – etwa neben der Nummer eines
+    anderen Beitrags (`p`, `attachment_id`, `subpost_id`), einem Autor (`author`, `author_name`),
+    einem Feed oder Trackback (`feed`, `tb`), neben `robots.txt` oder dem Stylesheet der Sitemaps
+    mit einer weiteren Seite (`/page/2/`, `/comment-page-2/`, `/2/`, `paged`, `cpage`) oder mit
+    `page_id`; und seine Vermutung, welche Adresse gemeint war, sucht es dann nur unter Bildern,
+    nicht beim veröffentlichten Beitrag, dessen Name damit beginnt. Das zu verbergen hieße, die
+    Adresse an WordPress' Stelle zu lesen oder seinen Speicher für Seitenpfade nachzuahmen.
+  - Neben einer größeren Nummer gefragt, verhält sich eine solche Nummer nur dann wie eine fehlende,
+    wenn unterhalb der größeren eine Nummer frei ist (`Designs::missing()`).
+
+  Wer ein Design bearbeiten darf, sieht und bearbeitet es in der Verwaltung und in WordPress'
+  Schnittstelle wie jedes andere; im Shop zeigt es ihm nur die Vorschau (`?preview=true`). Wer sonst
+  Beiträge schreiben darf, gilt als Mitarbeiter (`Designs::seesAll()`). In der Schnittstelle
+  antwortet ihm nur das Design selbst wie eine fehlende Nummer; Bilder, Begriffe und Kommentare
+  zeigt WordPress ihm wie sonst. In den Anfragen der Verwaltung antwortet WordPress ihm auch zum
+  Design wie sonst – beim Entsperren (`wp-remove-post-lock`) etwa `-1` für eine solche Nummer und
+  `0` für eine fehlende. Im Formular für Kommentare antwortet ihm die Nummer eines solchen Designs
+  oder Bilds wie eine fehlende, wie jedem Besucher; einen Kommentar dazu, auf den er antwortet
+  (`comment_parent`), nimmt es, wie er ist.
+- **Herkunft und Freigabe** (Kasten unter dem Text, nur in der Verwaltung): Higgsfield-
+  Auftragsnummer; Vorbilder – je Zeile eine Adresse und ihre Klasse, A für eine Anregung in Stil
+  oder Aufbau, B für ein enges Vorbild; Prüfnotiz; und das Häkchen „Freigegeben: Ähnlichkeits-
+  und Markenprüfung erledigt“.
+- **„Als Motiv ausprobieren“** holt das Vorschaubild von der Adresse des Shops und übergibt es dem
+  Motiv des Besuchers, genau wie eine Datei, die er mit „Eigenes Motiv“ wählt – nichts wird
+  hochgeladen (`assets/src/js/design.js`). Danach geht es zum Bereich des Werbemittels, wo alle
+  Ansichten das Design zeigen. Behält der Browser das Motiv nicht (privates Fenster), bleibt die
+  Seite stehen und sagt das.
+
+So wird ein Design, das mit Higgsfield entstanden ist, zum Eintrag:
+
+1. Unter **Designs → Hinzufügen** einen Titel und ein, zwei Sätze Beschreibung eingeben.
+2. Das Bild als **Vorschaubild** hochladen: PNG, JPEG oder WebP; für Sticker am besten mit
+   durchsichtigem Hintergrund, für Flyer und Plakate im Format des Blatts.
+3. Unter **Werbemittel** den Bereich ankreuzen, für den das Design gemacht ist (Sticker, Flyer,
+   Visitenkarten … Werbeartikel), und einen **Anlass** setzen.
+4. Unter **Herkunft und Freigabe** die Auftragsnummer und die Vorbilder eintragen.
+5. Veröffentlichen. Das Design erscheint noch nicht.
+6. Prüfen, ob es einem Vorbild oder einer Marke zu nahe kommt, das Ergebnis als Prüfnotiz
+   festhalten und erst dann **Freigegeben** anhaken und speichern.
+7. Wird später das Vorschaubild ausgetauscht, verschwindet das Design wieder („neues
+   Vorschaubild, nicht freigegeben“ in der Spalte „Freigabe“): das neue Bild prüfen und erneut
+   freigeben.
+
 ## Kaufen
 
 Warenkorb, Kasse, Bestellbestätigung und Kundenkonto sind die klassischen Seiten von WooCommerce
 (Shortcodes `[woocommerce_cart]`, `[woocommerce_checkout]`, `[woocommerce_my_account]`), nicht
 die aus Blöcken: Die wogen je rund 1,5 MB und bringen ihr eigenes Aussehen mit. Nutzt eine der
-Seiten doch den Block, weist die Verwaltung darauf hin.
+Seiten doch den Block, weist die Verwaltung darauf hin – ebenso, wenn kein Besucher die gewählte
+Kontoseite öffnen kann: nicht veröffentlicht (Entwurf, ausstehend, geplant, privat, im Papierkorb),
+hinter einem Passwort oder gelöscht.
 
 - **Markup bleibt, Aussehen kommt vom Theme.** Das Theme überschreibt hier keine Vorlagen:
   Zahlungs-Plugins und das Plugin des Lieferanten erwarten WooCommerces Markup und seine Skripte.
@@ -423,9 +605,13 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   liefert der Webserver ohne WordPress aus; dieselben Header setzt dort, wer möchte, in der
   Konfiguration des Servers.
 - **Geschlossen:** XML-RPC (alte Schnittstelle für Blog-Programme und Pingbacks – Anmeldungen an
-  Bremse und zweitem Faktor vorbei); der Datei-Editor der Verwaltung (der kürzeste Weg von einer
-  gestohlenen Sitzung zu Code auf dem Server – Plugins installieren können Administratoren
-  weiterhin; ihre Sitzungen schützt der zweite Faktor); Anwendungspasswörter
+  Bremse und zweitem Faktor vorbei); Trackbacks (der Shop nimmt keine an, auch nicht für einen
+  Beitrag, dessen Pings offen sind; `?tb=1`, `…/trackback/` und `wp-trackback.php` antworten mit
+  „nicht gefunden“ und leiten nirgends hin – WordPress schickte sonst jeden, der keinen Trackback
+  sendet, zur Adresse des Beitrags, dessen Nummer er nennt); der Datei-Editor
+  der Verwaltung (der kürzeste Weg von einer gestohlenen Sitzung zu Code auf dem Server –
+  Plugins installieren können Administratoren weiterhin; ihre Sitzungen schützt der zweite
+  Faktor); Anwendungspasswörter
   (Anmeldungen für Programme ohne zweiten Faktor; WooCommerces REST-Schlüssel sind davon
   getrennt und funktionieren weiter). Und alles, was die Namen der Konten zeigt, also die Hälfte
   einer Anmeldung: Autorenseiten (auch `/?author=1`, das WordPress sonst auf den Namen
@@ -439,11 +625,12 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
 
 ## Vor dem Start
 
-- **Go-Live-Prüfung** (Verwaltung → Stiqon; `src/Launch/` im Plugin): zehn Pflichtpunkte, ohne die
+- **Go-Live-Prüfung** (Verwaltung → Stiqon; `src/Launch/` im Plugin): elf Pflichtpunkte, ohne die
   der Shop nicht eröffnen sollte – Rechtstexte ohne Platzhalter, Angaben zum Unternehmen und
   Bankverbindung ohne Beispielwerte, echte Versandkosten und Lieferzeit, keine veröffentlichten
-  Beispielprodukte, eine Zahlungsart (Mollie, falls aktiv, im Live-Modus mit Schlüssel), der zweite
-  Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und fünf Empfehlungen:
+  Beispielprodukte, keine veröffentlichten Beispieldesigns, eine Zahlungsart (Mollie, falls aktiv,
+  im Live-Modus mit Schlüssel), der zweite Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren
+  der Entwicklung – und fünf Empfehlungen:
   Suchmaschinen, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
   Datenschutz-Voreinstellungen. Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle,
   an der es sich ändern lässt – sofern das Konto sie öffnen darf; sonst steht dort „nur für
@@ -482,12 +669,13 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   WooCommerce → Einstellungen → Konten & Datenschutz – so, wie der Rechtsberater es vorgibt. Wer
   Germanizeds eigene Checkbox für die Registrierung einschaltet, bekommt dort diese statt des
   Satzes.
-- **Plugin ausschalten** nimmt die Adresse `/referenzen/` aus WordPress' Liste der Adressen; sie
-  und alles darunter antworten dann mit „nicht gefunden“. **Plugin löschen** entfernt außerdem
-  seine Einstellungen, das Suchverzeichnis und die Zähler der Anmeldebremse (`uninstall.php`).
-  Produkte mit ihren Einstellungen für die Zeichnung, Referenzen und Bestellungen bleiben – und der
-  Vermerk, welche Voreinstellungen schon gesetzt wurden: Wer das Plugin löscht und wieder
-  hinzufügt, behält, was er seitdem geändert hat.
+- **Plugin ausschalten** nimmt die Adressen `/referenzen/` und `/design/` aus WordPress' Liste
+  der Adressen; sie und alles darunter antworten dann mit „nicht gefunden“. **Plugin löschen**
+  entfernt außerdem seine Einstellungen, das Suchverzeichnis und die Zähler der Anmeldebremse
+  (`uninstall.php`). Produkte mit ihren Einstellungen für die Zeichnung, Referenzen, Designs mit
+  ihren Werbemitteln und Anlässen und Bestellungen bleiben – und der Vermerk, welche
+  Voreinstellungen schon gesetzt wurden: Wer das Plugin löscht und wieder hinzufügt, behält, was
+  er seitdem geändert hat.
 
 ## Suche
 
@@ -509,6 +697,9 @@ alle seine Varianten; eine Variante erscheint, wenn nach ihr gefragt ist („kra
   in wessen Anfrage es entsteht.
 - Eine Suche nur nach Produkten (`/?s=…&post_type=product`, das Suchfeld von WooCommerce) führt auf
   dieselbe Ergebnisseite.
+- Designs kennt die Suche nicht. Findet sie nichts, während sie über der Liste oder einer Seite der
+  Designs geöffnet ist, sagt sie, dass Designs über Werbemittel und Anlass zu finden sind, und führt
+  zur Liste.
 - Solange WooCommerce den Shop als „Demnächst verfügbar“ ankündigt, findet die Suche für Besucher
   nichts; wer den Shop verwaltet, sucht normal.
 
@@ -540,7 +731,8 @@ das für die Startseite fest).
   [Yellowbird](https://mobbin.com/sites/sections/52ad00dc-133b-4d95-8b9a-c3c7bde88887?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp)
   und [Mailchimp](https://mobbin.com/sites/sections/406a32a0-f61e-4f4c-b976-63e4a99fccdd?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
   Übernommen sind Muster, nicht das Aussehen eines anderen Shops. Geblieben sind die großen
-  Rundungen, die Pill-Buttons, der dunkle Fuß und die Oberfläche ohne Rahmen und ohne Schatten.
+  Rundungen, die Pill-Buttons, der dunkle Fuß und die Oberfläche ohne Rahmen und ohne Schatten –
+  bis auf das Menü auf Telefonen, das über der Seite liegt.
   Bis Dezember 2026 trug der Shop den Look von mobbin.com selbst: Weiß, eine Grotesk, Grau, Schwarz.
 - Die Tokens tragen den Look, sodass jede Seite ihm folgt, auch die, die WooCommerce zeichnet:
   - Papier (`#fcf9f3`), Tinte (`#1a1613`) und die Grautöne sind warm. Jedes Paar aus Text und
@@ -607,16 +799,26 @@ das für die Startseite fest).
   müssten sie durch Übersetzungsfunktionen ersetzt werden.
 - Verhalten im Browser liegt in `assets/src/js` als benannte Alpine-Komponenten; Vorlagen
   verweisen nur auf deren Eigenschaften und Methoden. `app.js` lädt jede Seite; was nur eine
-  Seitenart braucht (Galerie, Produktseite) oder erst auf Wunsch (Suche), liegt in eigenen Dateien
-  und wird nur dort geholt. Das Menü für kleine Bildschirme kommt ohne Skript aus.
+  Seitenart braucht (Galerie, Produktseite, Seite eines Designs) oder erst auf Wunsch (Suche), liegt in eigenen Dateien
+  und wird nur dort geholt. Das Menü für kleine Bildschirme kommt ohne Skript aus; mit Skript schließt
+  es sich wie ein Menü – wenn der Fokus es verlässt, bei Escape (zurück auf den Knopf „Menü“) und bei
+  einem Tipp daneben –, damit die Tastatur nicht auf Links unter dem offenen Feld landet.
 - Die Hilfsklasse für den Seitenrand heißt `wrap`, nicht `page`: WordPress setzt die Klasse `page`
   auf den `body` jeder Seite.
-- Vorlagen, die ganz aus eigenem Markup bestehen (Startseite, Bereiche, 404, Musterbogen), rufen
+- Vorlagen, die ganz aus eigenem Markup bestehen (Startseite, Bereiche, Designs, 404, Musterbogen), rufen
   vor dem Kopf `stiqon_declare_lean_page()` auf. Nur solche Seiten lassen die Stylesheets für
   Editor-Inhalte und die Skripte von WooCommerce weg. Die Entscheidung hängt bewusst an der Vorlage
   und nicht an der Adresse: WooCommerce zeigt im Modus „Demnächst verfügbar“ unter denselben
   Adressen seine Ankündigung. Die Seiten, die WooCommerce zeichnet, erklären sich mit
   `stiqon_declare_shop_page()` (siehe „Kaufen“).
+- Filter-Chips als Links (`stiqon_chip_links()`: wie die Chips der Bereichsseiten, der gewählte
+  dunkel, 44 px hoch für den Finger; sie brechen um, damit auch zwölf auf ein Telefon passen)
+  und Reiter (`stiqon_tabs()`: der gewählte in Tinte und unterstrichen) folgen im Aufbau
+  mobbin.com; ihre Farben sind die des Looks. Beide sind Links, der gewählte mit
+  `aria-current="page"`. In erzwungenen Farben – einem Kontrastdesign des Systems, das jedem Grund
+  eine Farbe gibt und allen Links eine andere – sähe der gewählte Chip aus wie die anderen, und der
+  Strich unter dem gewählten Reiter verschwände; dort trägt der Chip, wie die Markierung im Menü,
+  die Farben einer Auswahl, und der Strich steht in der Farbe der Links.
 - Links in Karten und Kacheln umschließen nur den Titel und sind über die ganze Fläche gespannt.
   Um die Zeichnung herumgelegt, würde die Beschriftung des Beispielmotivs zum Linktext. Ein
   zusammengesetzter Titel einer Kachel der Startseite trägt an der Wortfuge ein weiches

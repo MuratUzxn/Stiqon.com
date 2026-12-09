@@ -13,7 +13,7 @@ const stylesheets = (page) => page.evaluate(() => [...document.querySelectorAll(
 const set = (option, value) => cli('option', 'update', option, value);
 
 test.describe('the theme\'s own pages', () => {
-    for (const path of ['/', '/sticker/', '/flyer/', '/?s=folie']) {
+    for (const path of ['/', '/sticker/', '/flyer/', '/?s=folie', '/design/', '/design/beispiel-neu-eroeffnet/']) {
         test(`${path} carries the theme's stylesheet and none for editor content or shop markup`, async ({ page }) => {
             await page.goto(path);
 
@@ -101,11 +101,19 @@ test.describe('"coming soon" for the whole site', () => {
 
             // In the frame of the announcement: nothing here offers a shop that is not open.
             // Every way on leads to the announcement or to the other of these two pages.
-            await expect(page.locator('[data-cart-count], [data-search-open], nav[aria-label="Hauptnavigation"]')).toHaveCount(0);
+            await expect(page.locator('[data-cart-count], [data-search-open], nav[aria-label="Hauptnavigation"], nav[aria-label="Menü"]')).toHaveCount(0);
             expect(await page.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent.trim() || link.getAttribute('aria-label')))).toEqual(
                 ['Zum Inhalt springen', 'Stiqon – zur Startseite', 'Impressum', 'Datenschutzerklärung'],
             );
             expect(await accessibilityViolations(page)).toEqual([]);
+
+            // The way home takes a finger's 44 px, as in the shop's header; the logo keeps its 32 px, as high on the
+            // page as on the announcement itself.
+            const home = page.getByRole('link', { name: 'Stiqon – zur Startseite' });
+            const [link, logo] = [await home.boundingBox(), await home.locator('img').boundingBox()];
+
+            expect({ width: link.width >= 44, height: link.height >= 44 }, `${name}: ${link.width} x ${link.height}`).toEqual({ width: true, height: true });
+            expect([logo.height, logo.y], name).toEqual([32, 24]);
 
             await page.goBack();
         }
@@ -187,6 +195,12 @@ test.describe('"coming soon" for the shop pages only', () => {
             // Not to be found under the page's own name while the announcement stands in for it.
             await expect(page, path).toHaveTitle('Stiqon öffnet bald');
             await expect(page.locator('header nav[aria-label="Hauptnavigation"]').first(), path).toBeAttached();
+            // The announcement belongs to neither register.
+            await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]'), path).toHaveCount(0);
+            // Nor any area in the menu: the announcement stands in for the area or the product.
+            await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]'), path).toHaveCount(0);
+            // Nor does the row of the areas, which belongs to "Produkte".
+            await expect(page.locator('header nav[aria-label="Bereiche"]'), path).toHaveCount(0);
             await expect(page.locator('footer nav[aria-labelledby="footer-legal"]'), path).toBeAttached();
             await expect(page.getByRole('button', { name: 'In den Warenkorb' }), path).toHaveCount(0);
             await expect(page.locator('main [data-mockup], main [data-card]'), path).toHaveCount(0);

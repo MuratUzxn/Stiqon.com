@@ -26,6 +26,33 @@ test.describe('smoke', () => {
         await expect(page.locator('header nav[aria-label="Hauptnavigation"]').first()).toBeAttached();
     });
 
+    test('the designs and a design\'s page render in their templates, and a design becomes the motif', async ({ page }) => {
+        const list = await page.goto('/design/');
+
+        expect(list.status()).toBe(200);
+        // The register's own templates, not the theme's fallback (index.php): the list's filters …
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Designs');
+        await expect(page.getByRole('navigation', { name: 'Designs filtern' }).getByRole('group', { name: 'Werbemittel' })).toBeAttached();
+
+        const link = page.locator('section[aria-labelledby="alle-designs"] li h3 a').first();
+        const title = (await link.textContent()).trim();
+
+        // … and the design's page, whose script comes on demand, in a file of its own
+        // (assets/src/js/design.js, built into assets/build/assets/design-….js).
+        const script = page.waitForResponse((response) => /\/assets\/build\/assets\/design-[^/]+\.js$/.test(new URL(response.url()).pathname));
+        const design = await page.goto(await link.getAttribute('href'));
+
+        expect(design.status()).toBe(200);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+        await expect(page.getByRole('main').getByRole('link', { name: 'Alle Designs', exact: true })).toHaveAttribute('href', /\/design\/$/);
+        expect((await script).status()).toBe(200);
+
+        // The script works: the design becomes the motif, and its area shows it.
+        await page.getByRole('button', { name: 'Als Motiv ausprobieren' }).click();
+        await expect(page).not.toHaveURL(/\/design\//);
+        await expect(page.getByRole('group', { name: 'Ihr Motiv' })).toContainText(title);
+    });
+
     test('WooCommerce\'s own list pages lead to the shop\'s areas', async ({ page }) => {
         // The shop's lists are the area pages; nobody should land on an unstyled archive.
         await page.goto('/produktkategorie/sticker/');

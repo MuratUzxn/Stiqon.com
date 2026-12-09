@@ -94,6 +94,15 @@ $expect($named !== [] && ! in_array(false, $named, true), 'The theme\'s build na
 $expect(stiqon_setup_problems() === [], 'The theme from the package reports: '.implode(' ', stiqon_setup_problems()));
 $expect(is_file($plugin.'/uninstall.php'), 'The plugin\'s package lacks what deleting it runs.');
 
+// The register of designs: its two templates, and the script of a design's page – a file
+// of its own in the build, which the page's script fetches on demand.
+foreach (['archive-stiqon_design.php', 'single-stiqon_design.php'] as $template) {
+    $expect(is_file($theme.'/'.$template), "The theme's package lacks {$template}.");
+}
+
+$design = stiqon_build_manifest()['assets/src/js/design.js']['file'] ?? null;
+$expect(stiqon_built_asset('assets/src/js/design.js') !== null && is_file($theme.'/assets/build/'.$design), 'The theme\'s build in the package has no script for a design\'s page ('.($design ?? 'not in the manifest').').');
+
 // Versions that agree: the plugin's header, its code, the theme's header.
 require_once ABSPATH.'wp-admin/includes/plugin.php';
 $header = get_plugin_data($plugin.'/stiqon-shop.php', false, false)['Version'] ?? '';

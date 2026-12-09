@@ -119,7 +119,7 @@ get_header();
 
 <div class="wrap pb-16 lg:pb-28">
     <p class="mx-auto max-w-2xl rounded-card bg-mist px-6 py-5 text-center text-muted">
-        Der Look eines Druckshops, nach Vorbildern aus der Sammlung von Mobbin: warmes Papier statt Weiß, große Überschriften in einer Serifenschrift, die Produkte auf Farbfeldern – eine Farbe je Bereich – und Gelb für den einen Button, um den es auf einer Seite geht. Wie bisher ohne Rahmen und ohne Schatten an der Oberfläche.
+        Der Look eines Druckshops, nach Vorbildern aus der Sammlung von Mobbin: warmes Papier statt Weiß, große Überschriften in einer Serifenschrift, die Produkte auf Farbfeldern – eine Farbe je Bereich – und Gelb für den einen Button, um den es auf einer Seite geht. Wie bisher ohne Rahmen und ohne Schatten an der Oberfläche – bis auf das Menü auf Telefonen, das über der Seite liegt.
     </p>
 
     <?php // Logo ?>

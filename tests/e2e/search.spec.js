@@ -103,6 +103,22 @@ test.describe('search over the page', () => {
         await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
     });
 
+    test('opened among the designs, it says that it knows the products, and where the designs are', async ({ page }) => {
+        // A design's title or occasion is not among what the search knows.
+        await open(page, '/design/');
+        await field(page).fill('sommerkonzert');
+
+        await expect(panel(page)).toContainText('Dazu haben wir nichts gefunden.');
+        await expect(panel(page)).toContainText('Designs finden Sie über Werbemittel und Anlass:');
+        await expect(panel(page).getByRole('link', { name: 'Alle Designs' })).toHaveAttribute('href', /\/design\/$/);
+
+        // Among the products the advice stays theirs.
+        await open(page, '/');
+        await field(page).fill('regenschirm');
+        await expect(panel(page)).toContainText('Dazu haben wir nichts gefunden.');
+        await expect(panel(page)).not.toContainText('Designs finden Sie');
+    });
+
     test('Enter without a chosen row leads to the results page', async ({ page }) => {
         await open(page);
         await field(page).fill('holo');
