@@ -199,16 +199,18 @@ wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten – ohne Übe
 „Produkte“ steht direkt darüber, und die Bereiche sind nach ihrer Ware benannt –, danach folgen
 die Referenzen und das Kundenkonto. Markiert ist im Menü nur der Bereich der Seite oder die
 Referenzen, und zwar wie jede getroffene Wahl: dunkel, mit heller Schrift (ein Feld in Nebel hob
-sich mit 1,12:1 kaum vom Papier ab). Das Kundenkonto nennt der Kopf nur, solange die Kontoseite
-von WooCommerce veröffentlicht ist. Hat das Menü keinen Link – keine Bereichsseite veröffentlicht,
-keine Referenz, keine Kontoseite, wie in einem Shop, der gerade eingerichtet wird –, bliebe darin
-nur der Motiv-Button: Dann bietet der Kopf das Menü nur unter 640 px und mit Skript an, wo es den
-Button zeigt; sonst öffnete es ein leeres Feld. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
-Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf
-nennt nur „Produkte“.
+sich mit 1,12:1 kaum vom Papier ab). Das Kundenkonto nennt der Kopf nur, solange die Kontoseite von
+WooCommerce veröffentlicht ist und kein Passwort hat; sonst weist die Verwaltung darauf hin, denn
+auch die Links von WooCommerce dorthin – in seinen E-Mails, an der Kasse, „Passwort vergessen?“ –
+führen dann ins Leere. Hat das Menü keinen Link – keine Bereichsseite veröffentlicht, keine
+Referenz, keine Kontoseite, wie in einem Shop, der gerade eingerichtet wird –, bliebe darin nur der
+Motiv-Button: Dann bietet der Kopf das Menü nur unter 640 px und mit Skript an, wo es den Button
+zeigt; sonst öffnete es ein leeres Feld. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
+Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf nennt
+nur „Produkte“.
 
-Fehlt eine der Bereichsseiten oder fehlen dem Theme seine gebauten Dateien, weist die
-Verwaltung darauf hin (`inc/checks.php`).
+Fehlt eine der Bereichsseiten, kann kein Besucher die Kontoseite öffnen oder fehlen dem Theme
+seine gebauten Dateien, weist die Verwaltung darauf hin (`inc/checks.php`).
 
 Alle Produktansichten zeichnet das Plugin (`src/Mockup`, Vorlagen unter `templates`) – Fotos gibt es
 nur auf der Startseite. Jede Art von Produkt ist eine Klasse, die `Mockup\Kind` erfüllt: Sticker,
@@ -425,7 +427,8 @@ So wird ein Design, das mit Higgsfield entstanden ist, zum Eintrag:
 Warenkorb, Kasse, Bestellbestätigung und Kundenkonto sind die klassischen Seiten von WooCommerce
 (Shortcodes `[woocommerce_cart]`, `[woocommerce_checkout]`, `[woocommerce_my_account]`), nicht
 die aus Blöcken: Die wogen je rund 1,5 MB und bringen ihr eigenes Aussehen mit. Nutzt eine der
-Seiten doch den Block, weist die Verwaltung darauf hin.
+Seiten doch den Block, weist die Verwaltung darauf hin – ebenso, wenn kein Besucher die Kontoseite
+öffnen kann: als Entwurf, privat, im Papierkorb, hinter einem Passwort oder gelöscht.
 
 - **Markup bleibt, Aussehen kommt vom Theme.** Das Theme überschreibt hier keine Vorlagen:
   Zahlungs-Plugins und das Plugin des Lieferanten erwarten WooCommerces Markup und seine Skripte.

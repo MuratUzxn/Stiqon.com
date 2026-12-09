@@ -631,7 +631,9 @@ test.describe('the account', () => {
     });
 
     // WooCommerce keeps the number of its account page in its settings, whatever became of the page. One that is
-    // not published – a draft, or in the bin – or one that is gone leads a visitor nowhere: the header leaves it out.
+    // not published – a draft, a private page –, one that is gone, or one behind a password, where a visitor finds
+    // WordPress' password form instead of the log-in: the header leaves it out (and the administration says why,
+    // tests/integration/setup-problems.php).
     test('an account page no visitor can open is not offered', async ({ page, isMobile }) => {
         const account = cli('option', 'get', 'woocommerce_myaccount_page_id');
         const offered = async () => {
@@ -648,13 +650,17 @@ test.describe('the account', () => {
         try {
             cli('post', 'update', account, '--post_status=draft');
             expect(await offered(), 'a draft').toBe(0);
-            cli('post', 'update', account, '--post_status=publish');
+            cli('post', 'update', account, '--post_status=private');
+            expect(await offered(), 'a private page').toBe(0);
+            cli('post', 'update', account, '--post_status=publish', '--post_password=probe');
+            expect(await offered(), 'behind a password').toBe(0);
+            cli('post', 'update', account, '--post_password=');
             // A number no post has on the test site.
             cli('option', 'update', 'woocommerce_myaccount_page_id', '999999999');
             expect(await offered(), 'a page that is gone').toBe(0);
         } finally {
             cli('option', 'update', 'woocommerce_myaccount_page_id', account);
-            cli('post', 'update', account, '--post_status=publish');
+            cli('post', 'update', account, '--post_status=publish', '--post_password=');
         }
 
         expect(await offered(), 'published').toBe(1);

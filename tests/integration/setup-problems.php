@@ -59,9 +59,52 @@ if (stiqon_setup_problems() !== []) {
     $problems[] = 'With the classic cart page back, the theme still reports: '.implode(' | ', stiqon_setup_problems());
 }
 
+// WooCommerce keeps the number of its account page in its settings, whatever became of the page. While no
+// visitor can open it, the header leaves the account out and WooCommerce's own links to it lead nowhere:
+// the theme says so, naming the page – or, for a number no post has, saying it is gone.
+$account = get_post(wc_get_page_id('myaccount'));
+
+if (! $account instanceof WP_Post) {
+    WP_CLI::error('WooCommerce has no account page; the setup script should have created it.');
+}
+
+foreach (['a draft' => ['post_status' => 'draft'], 'private' => ['post_status' => 'private'], 'behind a password' => ['post_password' => 'probe']] as $state => $change) {
+    try {
+        wp_update_post(['ID' => $account->ID] + $change);
+
+        $reported = stiqon_setup_problems();
+
+        if (count($reported) !== 1 || ! str_contains($reported[0], "„{$account->post_title}“")) {
+            $problems[] = "With the account page {$state}, the theme reports: ".($reported === [] ? 'nothing' : implode(' | ', $reported));
+        }
+
+        if (stiqon_account_url() !== null) {
+            $problems[] = "With the account page {$state}, the header still offers it.";
+        }
+    } finally {
+        wp_update_post(['ID' => $account->ID, 'post_status' => $account->post_status, 'post_password' => $account->post_password]);
+    }
+}
+
+try {
+    update_option('woocommerce_myaccount_page_id', 999999999);
+
+    $reported = stiqon_setup_problems();
+
+    if (count($reported) !== 1 || ! str_contains($reported[0], 'gibt es nicht mehr')) {
+        $problems[] = 'With the account page gone, the theme reports: '.($reported === [] ? 'nothing' : implode(' | ', $reported));
+    }
+} finally {
+    update_option('woocommerce_myaccount_page_id', $account->ID);
+}
+
+if (stiqon_setup_problems() !== [] || stiqon_account_url() !== get_permalink($account->ID)) {
+    $problems[] = 'With the account page back, the theme still reports: '.implode(' | ', stiqon_setup_problems()).' – and offers '.var_export(stiqon_account_url(), true);
+}
+
 if ($problems !== []) {
     WP_CLI::error_multi_line($problems);
     WP_CLI::halt(1);
 }
 
-WP_CLI::success('A missing page and a cart or checkout built from blocks are reported, and only while that is so.');
+WP_CLI::success('A missing page, a cart or checkout built from blocks and an account page no visitor can open are reported, and only while that is so.');
