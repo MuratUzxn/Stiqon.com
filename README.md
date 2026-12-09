@@ -431,8 +431,9 @@ So wird ein Design, das mit Higgsfield entstanden ist, zum Eintrag:
 Warenkorb, Kasse, Bestellbestätigung und Kundenkonto sind die klassischen Seiten von WooCommerce
 (Shortcodes `[woocommerce_cart]`, `[woocommerce_checkout]`, `[woocommerce_my_account]`), nicht
 die aus Blöcken: Die wogen je rund 1,5 MB und bringen ihr eigenes Aussehen mit. Nutzt eine der
-Seiten doch den Block, weist die Verwaltung darauf hin – ebenso, wenn kein Besucher die Kontoseite
-öffnen kann: als Entwurf, privat, im Papierkorb, hinter einem Passwort oder gelöscht.
+Seiten doch den Block, weist die Verwaltung darauf hin – ebenso, wenn kein Besucher die gewählte
+Kontoseite öffnen kann: nicht veröffentlicht (Entwurf, ausstehend, geplant, privat, im Papierkorb),
+hinter einem Passwort oder gelöscht.
 
 - **Markup bleibt, Aussehen kommt vom Theme.** Das Theme überschreibt hier keine Vorlagen:
   Zahlungs-Plugins und das Plugin des Lieferanten erwarten WooCommerces Markup und seine Skripte.
