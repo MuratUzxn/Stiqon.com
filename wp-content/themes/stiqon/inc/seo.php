@@ -165,6 +165,75 @@ function stiqon_share_image(): array
 }
 
 /**
+ * Who runs the shop and what the site is called, for search engines: the name
+ * they show with its results, and the logo beside it (structured data, on the
+ * home page). The address stays out: whether the shop's address is the one of
+ * the imprint is the owner's to say.
+ *
+ * @return array<string, mixed>
+ */
+function stiqon_site_data(): array
+{
+    $home = home_url('/');
+    $name = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
+
+    return [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'OnlineStore',
+                '@id' => $home.'#organization',
+                'name' => $name,
+                'url' => $home,
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    'url' => has_site_icon() ? get_site_icon_url(512) : get_theme_file_uri('assets/brand/icon-512.png'),
+                    'width' => 512,
+                    'height' => 512,
+                ],
+            ],
+            [
+                '@type' => 'WebSite',
+                '@id' => $home.'#website',
+                'name' => $name,
+                'url' => $home,
+                'inLanguage' => get_bloginfo('language'),
+                'publisher' => ['@id' => $home.'#organization'],
+            ],
+        ],
+    ];
+}
+
+/**
+ * The path a product page shows (Start › Sticker), for search engines, which
+ * show it with the result in place of the address. Handed to WooCommerce: it
+ * prints it together with the product's own structured data.
+ */
+function stiqon_product_breadcrumb_data(): void
+{
+    global $product;
+
+    if (! $product instanceof WC_Product || ! is_product() || $product->get_id() !== get_queried_object_id()
+        || ! class_exists('WC_Breadcrumb') || ! WC()->structured_data instanceof WC_Structured_Data || stiqon_seo_plugin_active()) {
+        return;
+    }
+
+    $path = new WC_Breadcrumb();
+    $path->add_crumb('Start', home_url('/'));
+    $area = stiqon_product_area($product);
+
+    if ($area !== null) {
+        $path->add_crumb($area['label'], $area['url']);
+    }
+
+    $path->add_crumb($product->get_name(), (string) get_permalink($product->get_id()));
+
+    WC()->structured_data->generate_breadcrumblist_data($path);
+}
+
+add_action('woocommerce_single_product_summary', 'stiqon_product_breadcrumb_data', 5);
+
+/**
  * What the theme adds to the page's head for search engines, and for the sites
  * a link to it is shared on.
  */
@@ -200,6 +269,10 @@ function stiqon_head_meta(): void
     // The small card: the pictures at hand are square or small.
     if ($preview !== []) {
         echo '<meta name="twitter:card" content="summary">'."\n";
+    }
+
+    if (is_front_page() && ! is_paged()) {
+        printf('<script type="application/ld+json">%s</script>'."\n", wp_json_encode(stiqon_site_data(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
     }
 }
 

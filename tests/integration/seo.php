@@ -40,9 +40,31 @@ $visit([]);
 $expect(is_front_page() && str_contains($head(), '<meta name="description" content="Werbemittel mit Ihrem Motiv'), 'The home page is not described: '.$head());
 $expect(substr_count($head(), 'rel="canonical"') === 1, 'The home page does not name its canonical address once: '.$head());
 
+$expect(substr_count($head(), '<script type="application/ld+json">') === 1, 'The home page does not say who runs the shop: '.$head());
+
 // An SEO plugin prints the same – and only it.
 add_filter('stiqon_seo_plugin_active', '__return_true');
 $expect($head() === '', 'With an SEO plugin active, the theme still prints into the head: '.$head());
+remove_filter('stiqon_seo_plugin_active', '__return_true');
+
+// Nor does it hand WooCommerce a product's path then: the plugin prints its own. (How many
+// paths WooCommerce was handed by one call.)
+$crumbs = static function (int $id): int {
+    global $product;
+
+    $product = wc_get_product($id);
+    $paths = static fn (): int => count(array_filter((array) WC()->structured_data->get_data(), static fn (mixed $node): bool => is_array($node) && ($node['@type'] ?? '') === 'BreadcrumbList'));
+    $before = $paths();
+    stiqon_product_breadcrumb_data();
+
+    return $paths() - $before;
+};
+
+$example = wc_get_product_id_by_sku('beispiel-runde-sticker');
+$visit(['p' => $example, 'post_type' => 'product']);
+$expect($crumbs($example) === 1, 'A product\'s path is not handed to WooCommerce.');
+add_filter('stiqon_seo_plugin_active', '__return_true');
+$expect($crumbs($example) === 0, 'With an SEO plugin active, the theme still hands WooCommerce a product\'s path.');
 remove_filter('stiqon_seo_plugin_active', '__return_true');
 
 // A short description as written in the editor: markup, line breaks and shortcodes become one line of text.

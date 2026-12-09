@@ -128,6 +128,40 @@ test.describe('a site open to search engines', () => {
             await shown(tags);
         }
     });
+
+    test('search engines learn who runs the shop, and where a product belongs', async ({ page, request, baseURL }) => {
+        // Every node of the page's structured data, from all its blocks.
+        const nodes = () => page.locator('script[type="application/ld+json"]').evaluateAll((scripts) => scripts.flatMap((script) => {
+            const data = JSON.parse(script.textContent);
+
+            return data['@graph'] ?? [data];
+        }));
+
+        await page.goto('/');
+
+        const home = await nodes();
+        const store = home.find((node) => node['@type'] === 'OnlineStore');
+
+        expect(store).toMatchObject({ name: 'Stiqon', url: `${baseURL}/`, logo: { '@type': 'ImageObject' } });
+        expect(home.find((node) => node['@type'] === 'WebSite')).toMatchObject({ name: 'Stiqon', url: `${baseURL}/`, inLanguage: 'de', publisher: { '@id': store['@id'] } });
+        expect((await request.get(store.logo.url)).status()).toBe(200);
+
+        // On a product page: the path the page shows, and the product itself at its end.
+        await page.goto('/produkt/runde-sticker/');
+
+        const product = await nodes();
+        const shown = await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link').evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
+        const path = product.filter((node) => node['@type'] === 'BreadcrumbList');
+
+        expect(shown).toEqual([['Start', `${baseURL}/`], ['Sticker', `${baseURL}/sticker/`]]);
+        expect(path).toHaveLength(1);
+        expect(path[0].itemListElement.map((item) => [item.position, item.item.name, item.item['@id']])).toEqual([
+            ...shown.map(([name, address], index) => [index + 1, name, address]),
+            [3, (await page.getByRole('heading', { level: 1 }).textContent()).trim(), page.url()],
+        ]);
+        expect(product.filter((node) => node['@type'] === 'Product')).toHaveLength(1);
+        expect(product.filter((node) => ['OnlineStore', 'WebSite'].includes(node['@type']))).toEqual([]);
+    });
 });
 
 test.describe('a site closed to search engines', () => {
