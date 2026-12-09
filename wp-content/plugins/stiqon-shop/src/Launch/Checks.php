@@ -4,6 +4,7 @@ namespace Stiqon\Shop\Launch;
 
 use Stiqon\Shop\Security\TwoFactorRequired;
 use Stiqon\Shop\Setup\Defaults;
+use WP_Post;
 use WP_Term;
 use WP_User;
 
@@ -64,6 +65,9 @@ final class Checks
             self::https(),
             self::development(),
             self::searchEngines(),
+            self::robotsFile(),
+            self::permalinks(),
+            self::sampleContent(),
             self::updates(),
             self::php(),
             self::cron(),
@@ -688,6 +692,134 @@ final class Checks
             'Einstellungen „Lesen“',
             admin_url('options-reading.php'),
             'manage_options',
+        );
+    }
+
+    /**
+     * A file robots.txt in the folder the domain is served from replaces the one
+     * WordPress writes – with the address of the sitemap in it. One a hoster or a
+     * test system left behind ("Disallow: /") keeps search engines out, whatever
+     * the setting above says.
+     */
+    private static function robotsFile(): array
+    {
+        $files = [];
+
+        foreach (self::domainRoots() as $root) {
+            $real = realpath($root.'robots.txt');
+
+            if (is_string($real) && is_file($real)) {
+                $files[$real] = $root.'robots.txt';
+            }
+        }
+
+        if ($files === []) {
+            return self::check('robots-file', 'Datei robots.txt', false, true, 'Im Webverzeichnis liegt keine eigene robots.txt: WordPress schreibt sie selbst – sobald Suchmaschinen zugelassen sind, mit der Adresse der Sitemap.');
+        }
+
+        $found = [];
+
+        foreach ($files as $real => $file) {
+            // Search engines read the first 500 KiB of it.
+            $text = (string) file_get_contents($real, false, null, 0, 500 * 1024);
+
+            if (RobotsFile::shutsOut($text)) {
+                $found[] = sprintf('Die Datei %s sperrt alle Suchmaschinen aus („Disallow: /“).', $file);
+            } elseif (! RobotsFile::namesSitemap($text)) {
+                $found[] = sprintf('Die Datei %s nennt keine Sitemap.', $file);
+            }
+        }
+
+        $ok = $found === [];
+
+        return self::check(
+            'robots-file',
+            'Datei robots.txt',
+            false,
+            $ok,
+            $ok
+                ? sprintf('Die Datei %s steht an Stelle der robots.txt, die WordPress schreibt. Sie lässt Suchmaschinen herein und nennt eine Sitemap.', self::listed(array_values($files)))
+                : implode(' ', $found).sprintf(' Sie steht an Stelle der robots.txt, die WordPress schreibt. Beim Hoster löschen oder berichtigen – die Sitemap des Shops ist %s.', home_url('/wp-sitemap.xml')),
+        );
+    }
+
+    /**
+     * The folders a file at the root of the shop's domain is served from: the web
+     * server's document root for the request at hand and, where the shop is the
+     * domain's root, the installation – or, where WordPress lives in a folder of
+     * its own, the folder above it (siteRoots()).
+     *
+     * @return list<string>
+     */
+    private static function domainRoots(): array
+    {
+        $roots = array_filter([self::documentRoot('DOCUMENT_ROOT')]);
+
+        if (trim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/') === '') {
+            if (trim((string) wp_parse_url(site_url(), PHP_URL_PATH), '/') === '') {
+                $roots[] = ABSPATH;
+            }
+
+            array_push($roots, ...self::siteRoots());
+        }
+
+        return array_values(array_unique(array_map(static fn (string $root): string => trailingslashit(wp_normalize_path($root)), $roots)));
+    }
+
+    private static function permalinks(): array
+    {
+        $ok = (string) get_option('permalink_structure') !== '';
+
+        return self::check(
+            'permalinks',
+            'Lesbare Adressen',
+            false,
+            $ok,
+            $ok
+                ? 'Die Adressen sind lesbar, etwa /sticker/.'
+                : 'Die Adressen bestehen aus Nummern (etwa /?page_id=12). Lesbare Adressen wie /sticker/ sagen Kunden und Suchmaschinen, was sie finden. Am besten vor dem Start „Beitragsname“ wählen – WordPress leitet die alten Adressen dann weiter.',
+            'Einstellungen „Permalinks“',
+            admin_url('options-permalink.php'),
+            'manage_options',
+        );
+    }
+
+    /**
+     * WordPress' own sample post and sample page, as a new installation publishes
+     * them – in English, or in the site's language. Found by their address and
+     * title, so a page that was given the same address and a text of its own is
+     * left alone.
+     */
+    private static function sampleContent(): array
+    {
+        $titles = array_unique(['Hello world!', __('Hello world!'), 'Sample Page', __('Sample Page')]);
+        $names = array_unique(['hello-world', sanitize_title(_x('hello-world', 'Default post slug')), 'sample-page', sanitize_title(__('sample-page'))]);
+
+        $found = array_values(array_filter(get_posts([
+            'post_type' => ['post', 'page'],
+            'post_status' => 'publish',
+            'post_name__in' => $names,
+            'numberposts' => -1,
+            'suppress_filters' => true,
+        ]), static fn (WP_Post $post): bool => in_array($post->post_title, $titles, true)));
+
+        $posts = array_filter($found, static fn (WP_Post $post): bool => $post->post_type === 'post');
+
+        return self::check(
+            'sample-content',
+            'Beispielinhalte von WordPress',
+            false,
+            $found === [],
+            $found === []
+                ? 'Beispielbeitrag und Beispielseite von WordPress sind nicht veröffentlicht.'
+                : sprintf(
+                    'Noch veröffentlicht: %s. Suchmaschinen finden sie in der Sitemap. Bitte löschen oder in den Entwurf nehmen%s.',
+                    self::listed(array_map(static fn (WP_Post $post): string => '„'.$post->post_title.'“', $found)),
+                    $posts !== [] ? ' – ohne den Beitrag verschwindet auch seine Kategorie aus der Sitemap' : '',
+                ),
+            $posts !== [] ? 'Beiträge' : 'Seiten',
+            admin_url($posts !== [] ? 'edit.php' : 'edit.php?post_type=page'),
+            $posts !== [] ? 'edit_posts' : 'edit_pages',
         );
     }
 

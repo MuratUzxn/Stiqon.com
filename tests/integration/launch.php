@@ -26,7 +26,7 @@ $expect = static function (bool $holds, string $problem) use (&$problems): void 
 $checks = static fn (): array => array_column(Checks::all(), null, 'id');
 $found = $checks();
 
-$expect(array_keys($found) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development', 'search-engines', 'updates', 'php', 'cron', 'privacy'], 'The checks are not the expected ones, in that order: '.implode(', ', array_keys($found)).'.');
+$expect(array_keys($found) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development', 'search-engines', 'robots-file', 'permalinks', 'sample-content', 'updates', 'php', 'cron', 'privacy'], 'The checks are not the expected ones, in that order: '.implode(', ', array_keys($found)).'.');
 $expect(array_keys(array_filter($found, static fn (array $check): bool => $check['required'])) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development'], 'Not exactly the expected checks are required.');
 
 foreach ($found as $id => $check) {
@@ -47,6 +47,7 @@ $lacking = [
     'https' => 'https://',
     'development' => 'stiqon-dev-login.php',
     'search-engines' => 'nicht aufzunehmen',
+    'sample-content' => '„Hello world!“',
     'updates' => 'AUTOMATIC_UPDATER_DISABLED',
 ];
 
@@ -284,6 +285,70 @@ if (mkdir($roots.'/kontext', 0777, true) && mkdir($roots.'/server') && mkdir($ro
 
 $serverOf->setValue(null, null);
 $tidy([$roots.'/kontext/'.$name, $roots.'/server/'.$name, $roots.'/kontext', $roots.'/server', $roots.'/echt/unter/tiefer', $roots.'/verweis', $roots.'/echt/unter', $roots.'/echt', $roots.'/anderswo', $roots]);
+
+// A robots.txt in the folder the domain is served from stands in for the one WordPress writes: one
+// that shuts search engines out, or names no sitemap, is reported – by its path.
+$robots = ABSPATH.'robots.txt';
+$documentRoot = sys_get_temp_dir().'/stiqon-domain-'.strtolower(wp_generate_password(6, false, false));
+$expect(! file_exists($robots) && $checks()['robots-file']['ok'], 'Without a robots.txt of its own, the site is reported to have one: '.$checks()['robots-file']['detail']);
+
+try {
+    file_put_contents($robots, "User-agent: *\nDisallow: /\n");
+    $expect(! $checks()['robots-file']['ok'] && str_contains($checks()['robots-file']['detail'], $robots) && str_contains($checks()['robots-file']['detail'], 'sperrt alle Suchmaschinen aus'), 'A robots.txt in the installation that shuts search engines out goes unnoticed: '.$checks()['robots-file']['detail']);
+    file_put_contents($robots, "User-agent: *\nDisallow: /wp-admin/\n");
+    $expect(! $checks()['robots-file']['ok'] && str_contains($checks()['robots-file']['detail'], 'nennt keine Sitemap'), 'A robots.txt without the sitemap goes unnoticed: '.$checks()['robots-file']['detail']);
+    file_put_contents($robots, "User-agent: *\nDisallow: /wp-admin/\n\nSitemap: ".home_url('/wp-sitemap.xml')."\n");
+    $expect($checks()['robots-file']['ok'] && str_contains($checks()['robots-file']['detail'], $robots), 'A robots.txt that lets search engines in and names the sitemap is reported: '.$checks()['robots-file']['detail']);
+
+    // Where the shop is a folder of a domain, the installation is not where the domain's robots.txt lies.
+    $folder = untrailingslashit(home_url()).'/laden';
+    $inFolder = static fn (): string => $folder;
+    file_put_contents($robots, "User-agent: *\nDisallow: /\n");
+    add_filter('pre_option_home', $inFolder);
+    $expect($checks()['robots-file']['ok'], 'With the shop in a folder of its domain, a robots.txt in the installation counts as the domain\'s.');
+    remove_filter('pre_option_home', $inFolder);
+    unlink($robots);
+
+    // The document root of the request is the domain's root.
+    if (mkdir($documentRoot)) {
+        file_put_contents($documentRoot.'/robots.txt', "User-agent: *\nDisallow: /\n");
+        $serverOf->setValue(null, ['DOCUMENT_ROOT' => $documentRoot]);
+        $expect(! $checks()['robots-file']['ok'] && str_contains($checks()['robots-file']['detail'], $documentRoot.'/robots.txt'), 'A robots.txt in the document root of a request goes unnoticed: '.$checks()['robots-file']['detail']);
+    } else {
+        $problems[] = 'Could not make a document root for the check of robots.txt.';
+    }
+} finally {
+    $serverOf->setValue(null, null);
+    $tidy([$robots, $documentRoot.'/robots.txt', $documentRoot]);
+}
+
+// Readable addresses: WordPress' "plain" setting numbers them.
+$plain = static fn (): string => '';
+add_filter('pre_option_permalink_structure', $plain);
+$expect(! $checks()['permalinks']['ok'] && str_contains($checks()['permalinks']['detail'], 'page_id'), 'Addresses made of numbers are not noticed.');
+remove_filter('pre_option_permalink_structure', $plain);
+
+// WordPress' sample post and page: once they are drafts, the recommendation is met – and a page that
+// keeps the sample's address with a title of its own is no sample.
+$samples = get_posts(['post_type' => ['post', 'page'], 'post_status' => 'publish', 'post_name__in' => ['hello-world', 'sample-page'], 'numberposts' => -1, 'orderby' => 'ID', 'order' => 'ASC']);
+$expect(count($samples) === 2 && str_contains($found['sample-content']['detail'], '„Sample Page“'), 'The local site\'s sample page is not named: '.$found['sample-content']['detail']);
+
+try {
+    foreach ($samples as $sample) {
+        wp_update_post(['ID' => $sample->ID, 'post_status' => 'draft']);
+    }
+
+    $expect($checks()['sample-content']['ok'], 'WordPress\' samples as drafts still count as published: '.$checks()['sample-content']['detail']);
+
+    if ($samples !== []) {
+        wp_update_post(['ID' => $samples[0]->ID, 'post_status' => 'publish', 'post_title' => 'Über uns (Prüfung)']);
+        $expect($checks()['sample-content']['ok'], 'A page with the address of a sample and a title of its own counts as a sample.');
+    }
+} finally {
+    foreach ($samples as $sample) {
+        wp_update_post(['ID' => $sample->ID, 'post_status' => $sample->post_status, 'post_title' => $sample->post_title]);
+    }
+}
 
 // What a filter of the checks hands back: forgetting to return the list changes nothing; a broken
 // point is an open required one; without any required point the shop does not open.
