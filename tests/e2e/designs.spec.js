@@ -254,13 +254,18 @@ test.describe('the registers in the header', () => {
             await page.locator('header summary').click();
 
             // Set as the look sets a choice made – a chosen chip, the open page of the account –: ink, with paper
-            // lettering. On the look's grey field it stood out from the panel by 1.12:1, too little to be seen.
+            // lettering. On the look's grey field it stood out from the panel by 1.12:1, too little to be seen:
+            // what shows a state keeps 3:1 from what lies around it (WCAG 1.4.11), the mark's own ground as the
+            // browser computes it against the panel's.
             const [ink, paper] = await page.evaluate(() => [getComputedStyle(document.body).color, getComputedStyle(document.body).backgroundColor]);
-            const panel = await page.locator('header details > div').evaluate((element) => getComputedStyle(element).backgroundColor);
+            const ground = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
             await expect(menu).toHaveCSS('background-color', ink);
             await expect(menu).toHaveCSS('color', paper);
-            expect(contrast(ink, panel)).toBeGreaterThanOrEqual(3);
+
+            const [mark, panel] = [await ground(menu), await ground(page.locator('header details > div'))];
+
+            expect(contrast(mark, panel), `the mark ${mark} on the panel ${panel}`).toBeGreaterThanOrEqual(3);
         } else {
             await expect(row).toHaveCSS('text-decoration-line', 'underline');
         }
@@ -1365,10 +1370,12 @@ test.describe('areas whose page is not published', () => {
         const account = cli('option', 'get', 'woocommerce_myaccount_page_id');
         const menu = (on) => on.locator('header details[data-menu]');
 
-        pages(slugs, 'draft');
-        cli('option', 'update', 'woocommerce_myaccount_page_id', '0');
-
+        // Both changes inside the try: should the second fail, the first is undone all the same. Restoring what
+        // did not change does no harm.
         try {
+            pages(slugs, 'draft');
+            cli('option', 'update', 'woocommerce_myaccount_page_id', '0');
+
             // A small tablet, between the bar's motif button (640 px) and the bar's registers (768 px).
             await page.setViewportSize({ width: 700, height: 800 });
             await page.goto('/');
@@ -1394,7 +1401,8 @@ test.describe('areas whose page is not published', () => {
             pages(slugs, 'publish');
         }
 
-        // With an area page, or the account, the menu is there again, at every phone's width and without the script.
+        // With an area page, or the account, the menu is there again where it was hidden, between 640 and 768 px.
+        // (Without the script, a shop with links keeps its menu too: 'work without JavaScript' above.)
         await page.setViewportSize({ width: 700, height: 800 });
         await page.goto('/');
         await expect(menu(page)).toBeVisible();
