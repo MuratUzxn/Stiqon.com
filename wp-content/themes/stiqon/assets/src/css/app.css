@@ -22,8 +22,9 @@
  | and printed goods (seen in December 2026; README, "Gestaltung"): warm paper
  | instead of white, large serif headlines, the products on fields of colour –
  | one tint per area of the shop – and yellow, the gold of the line inside the
- | logo, brightened, for the one button a page is about. Still without borders
- | and without shadows on the interface itself.
+ | logo, brightened, for the one button a page is about. Still without borders,
+ | and without shadows on the interface itself but for the phone's menu, which
+ | lies over the page (header.php).
  |
  | Every pair of text and ground is held to WCAG AA. Measured:
  |   ink    #1a1613 – 17:1 on paper, 12:1 on sun, 13:1 or more on every tint
@@ -294,8 +295,9 @@
     }
 }
 
-/* Depth for mockups – the only shadows on the site: a tight contact shadow plus
-   a soft, wider one. */
+/* Depth for mockups: a tight contact shadow plus a soft, wider one. Besides these,
+   only the search's small paper shapes (below) and the phone's menu, which lies
+   over the page (header.php), cast a shadow. */
 @utility lift {
     filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.1)) drop-shadow(0 12px 16px rgb(0 0 0 / 0.13));
 }

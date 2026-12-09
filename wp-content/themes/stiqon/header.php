@@ -120,7 +120,7 @@ $entry = static fn (bool $current, bool $single = false): string => stiqon_class
                     <?php echo stiqon_icon('x', 'hidden group-open/menu:block'); ?>
                 </summary>
                 <?php // As high as the window below the header allows (--phone-header, see above); a longer list scrolls inside. ?>
-                <?php // It lies over the page, set off from it by a soft shadow in the look's ink (#1a1613), not in black. ?>
+                <?php // It lies over the page, set off from it by a soft shadow in the look's ink (#1a1613), not in black: the one exception to an interface without shadows (app.css). ?>
                 <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(26_22_19/0.18)]">
                     <?php // Named after the control that opens it; "Hauptnavigation" is the registers' row, at every width. ?>
                     <?php // 6 px above the first line: the focus ring reaches 5 px beyond an entry, and the panel cuts off what lies outside it. ?>
