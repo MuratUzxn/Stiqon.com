@@ -35,6 +35,9 @@ const KB = 1024;
 // Marks for a contrast theme of the system (forced colours), the menu's entries after the areas as wide as an
 // area and room for its focus ring add 0.1 kB to the theme's stylesheet and at most 0.1 kB to a document: no
 // total moved by more than 0.2 kB.
+//
+// Room for the focus ring where the menu scrolls, and marks for forced colours on the list of designs, add a
+// few bytes to the theme's stylesheet and the documents: none moved by more than 0.1 kB.
 const pages = {
     // The home page's assortment: ten pictures of together 53 kB. The test's browser fetches them
     // with the page – without a known connection type Chromium loads lazy pictures that begin less
@@ -46,7 +49,7 @@ const pages = {
     // In the look's composition the test's browser fetches all ten pictures, where it fetched
     // nine before: 5.8 kB and one request more, besides the headline face.
     // The look takes 49 elements off the page, and the limit comes down with them: about 50 above, as before.
-    // Measured: document 21.1, images 75.1, all 199.5 kB in 17 requests, 1071 elements.
+    // Measured: document 21.1, images 75.1, all 199.6 kB in 17 requests, 1071 elements.
     '/': { document: 21.6, total: 204, elements: 1120, image: 79, requests: 18 },
     // Twenty cards, each an inline drawing: about 800 elements. On top of what the
     // home page loads come the gallery's own script and the serif face of the samples.
@@ -62,8 +65,8 @@ const pages = {
     // as much grow unseen while the logo stays out. So the test weighs this page down to its footer,
     // as a visitor who reads to the end loads it (toFooter): the same weight wherever the logo begins,
     // and the limit keeps the 3 kB above it this page had.
-    // The look adds 0.2 kB to the document: its limit keeps the 0.3 kB above it it had.
-    // Measured: document 12.5, all 159.0 kB in 9 requests, 956 elements.
+    // The look adds 0.2 kB to the document: its limit is 0.2 kB above it.
+    // Measured: document 12.5, all 159.1 kB in 9 requests, 956 elements.
     '/sticker/': { document: 12.7, total: 162, elements: 990, toFooter: true },
     // The heaviest of the other areas: shirts, hoodies and totes, drawn with their folds and fabric.
     // The shop's own look sets the area on a stage in its tint and closes the page with the related
@@ -77,7 +80,7 @@ const pages = {
     // than on Ubuntu 24.04 (six of them weighed 81 kB there against 68 kB here) – the same on
     // PHP 8.1 and 8.3. The limits follow CI, the run that decides: logos plus the examples × 1.19,
     // and a few percent on top.
-    // Measured on Ubuntu 24.04: document 7.8, images 130.9 (logos 41.8, examples 89.1 – about
+    // Measured on Ubuntu 24.04: document 7.9, images 130.9 (logos 41.8, examples 89.1 – about
     // 106 on CI), all 220.5 kB (about 237 on CI) in 15 requests, 259 elements.
     '/design/': { document: 8, total: 244, elements: 275, image: 153, requests: 15 },
     // One design large, two more below it, and the small script that hands it to the motif.
@@ -100,7 +103,7 @@ const pages = {
     // the pages it reworked: the products on their areas' tints, the empty cart as a stage – also
     // when WooCommerce's script empties it in place –, the account's menu and its last order, a ring
     // on the row of search the arrow keys are on, and the search's sheet held inside a short window.
-    // Measured: document 10.5, stylesheets 19.2, scripts 91.0, all 231.3 kB in 21 requests, 338 elements.
+    // Measured: document 10.5, stylesheets 19.3, scripts 91.0, all 231.3 kB in 21 requests, 338 elements.
     '/warenkorb/': { withCart: true, document: 10.7, total: 237, elements: 350, stylesheet: 19.3, script: 94, requests: 22 },
     // Mollie adds three small files of its own to the checkout (2 kB): the styles of its card fields
     // and payment icons, and a script for surcharges. With an API key its card fields come on top (W4a).
@@ -112,7 +115,7 @@ const pages = {
     '/kasse/': { withCart: true, document: 13.9, total: 257, elements: 540, stylesheet: 20.7, script: 108, requests: 29 },
 };
 
-// Stylesheets: the theme's own, measured at 12.4 kB on every page outside WooCommerce's – 0.8 kB of it
+// Stylesheets: the theme's own, measured at 12.6 kB on every page outside WooCommerce's – 0.8 kB of it
 // the shop's own look's.
 // Scripts: the theme's own script with Alpine bundled in.
 // Fonts: the body face (29.4 kB), the headline face (17.8 kB) and, where a drawing sets a word in
