@@ -26,7 +26,7 @@ $expect = static function (bool $holds, string $problem) use (&$problems): void 
 $checks = static fn (): array => array_column(Checks::all(), null, 'id');
 $found = $checks();
 
-$expect(array_keys($found) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development', 'search-engines', 'updates', 'php', 'cron', 'privacy'], 'The checks are not the expected ones, in that order: '.implode(', ', array_keys($found)).'.');
+$expect(array_keys($found) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development', 'search-engines', 'robots-file', 'permalinks', 'sample-content', 'updates', 'php', 'cron', 'privacy'], 'The checks are not the expected ones, in that order: '.implode(', ', array_keys($found)).'.');
 $expect(array_keys(array_filter($found, static fn (array $check): bool => $check['required'])) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development'], 'Not exactly the expected checks are required.');
 
 foreach ($found as $id => $check) {
@@ -47,6 +47,7 @@ $lacking = [
     'https' => 'https://',
     'development' => 'stiqon-dev-login.php',
     'search-engines' => 'nicht aufzunehmen',
+    'sample-content' => '„Hello world!“',
     'updates' => 'AUTOMATIC_UPDATER_DISABLED',
 ];
 
@@ -284,6 +285,141 @@ if (mkdir($roots.'/kontext', 0777, true) && mkdir($roots.'/server') && mkdir($ro
 
 $serverOf->setValue(null, null);
 $tidy([$roots.'/kontext/'.$name, $roots.'/server/'.$name, $roots.'/kontext', $roots.'/server', $roots.'/echt/unter/tiefer', $roots.'/verweis', $roots.'/echt/unter', $roots.'/echt', $roots.'/anderswo', $roots]);
+
+// A robots.txt at the root of the domain, read for Google and Bing: where the shop is the domain, a
+// file in the installation stands in for the one WordPress writes, and one that keeps either out, or
+// does not name the shop's sitemap, is reported – by its path. A robots.txt the site already has is
+// left as it is: these checks need its place.
+$robots = ABSPATH.'robots.txt';
+$documentRoot = sys_get_temp_dir().'/stiqon-domain-'.strtolower(wp_generate_password(6, false, false));
+$robotsCheck = static fn (): array => $checks()['robots-file'];
+$sitemap = home_url('/wp-sitemap.xml');
+
+if (file_exists($robots) || is_link($robots)) {
+    $problems[] = "The installation has a robots.txt of its own ({$robots}): the checks of robots.txt were skipped and the file left as it is. Move it away and run again.";
+} else {
+    $expect($robotsCheck()['ok'], 'Without a robots.txt of its own, the site is reported to have one: '.$robotsCheck()['detail']);
+
+    try {
+        file_put_contents($robots, "User-agent: *\nDisallow: /\n");
+        $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], $robots) && str_contains($robotsCheck()['detail'], 'verbietet Google und Bing, den Shop zu lesen'), 'A robots.txt in the installation that shuts search engines out goes unnoticed: '.$robotsCheck()['detail']);
+
+        // Google and Bing follow the rules that name them – and those for "*" only where none do.
+        file_put_contents($robots, "User-agent: Googlebot/2.1\nDisallow: /\n\nUser-agent: *\nDisallow:\n\nSitemap: {$sitemap}\n");
+        $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'verbietet Google, den Shop zu lesen'), 'A robots.txt that shuts Google out by name goes unnoticed: '.$robotsCheck()['detail']);
+        file_put_contents($robots, "User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nUser-agent: bingbot\nAllow: /\n\nSitemap: {$sitemap}\n");
+        $expect($robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'Crawler ohne eigene Regeln sperrt sie aus'), 'A robots.txt that lets only Google and Bing in is not reported as such: '.$robotsCheck()['detail']);
+
+        file_put_contents($robots, "User-agent: *\nDisallow: /wp-admin/\n");
+        $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'nennt keine Sitemap'), 'A robots.txt without the sitemap goes unnoticed: '.$robotsCheck()['detail']);
+        file_put_contents($robots, "User-agent: *\nDisallow: /wp-admin/\n\nSitemap: https://anderswo.example/sitemap.xml\n");
+        $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'nennt nicht die Sitemap des Shops'), 'A robots.txt naming another site\'s sitemap goes unnoticed: '.$robotsCheck()['detail']);
+        file_put_contents($robots, "User-agent: *\nDisallow: /wp-admin/\n\nSitemap: ".set_url_scheme($sitemap, 'https')."\n");
+        $expect($robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], $robots) && ! str_contains($robotsCheck()['detail'], 'Crawler ohne eigene Regeln'), 'A robots.txt that lets search engines in and names the sitemap is reported: '.$robotsCheck()['detail']);
+        unlink($robots);
+
+        // The document root of the request is the domain's root.
+        if (mkdir($documentRoot)) {
+            $serverOf->setValue(null, ['DOCUMENT_ROOT' => $documentRoot]);
+            file_put_contents($documentRoot.'/robots.txt', "User-agent: *\nDisallow: /\n");
+            $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], $documentRoot.'/robots.txt'), 'A robots.txt in the document root of a request goes unnoticed: '.$robotsCheck()['detail']);
+            unlink($documentRoot.'/robots.txt');
+        } else {
+            $problems[] = 'Could not make a document root for the check of robots.txt.';
+        }
+
+        // Where the shop is a folder of its domain, WordPress writes no robots.txt, and the one in the
+        // installation is not the domain's: the document root's is – read for the shop's folder.
+        $domain = untrailingslashit(home_url());
+        $inFolder = static fn (): string => $domain.'/laden';
+        add_filter('pre_option_home', $inFolder);
+
+        try {
+            $serverOf->setValue(null, null);
+            file_put_contents($robots, "User-agent: *\nDisallow: /\n");
+            $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'im Ordner /laden/') && str_contains($robotsCheck()['detail'], $domain.'/laden/wp-sitemap.xml') && ! str_contains($robotsCheck()['detail'], $robots), 'With the shop in a folder of its domain, the robots.txt that names its sitemap is not asked for, or the installation\'s counts as the domain\'s: '.$robotsCheck()['detail']);
+            unlink($robots);
+
+            if (is_dir($documentRoot)) {
+                $serverOf->setValue(null, ['DOCUMENT_ROOT' => $documentRoot]);
+                $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'auch keine'), 'With the shop in a folder of its domain, a domain without a robots.txt goes unnoticed: '.$robotsCheck()['detail']);
+                file_put_contents($documentRoot.'/robots.txt', "User-agent: *\nDisallow: /laden/\n\nSitemap: {$domain}/laden/wp-sitemap.xml\n");
+                $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'verbietet Google und Bing, den Shop zu lesen'), 'A robots.txt of the domain that shuts the shop\'s folder out goes unnoticed: '.$robotsCheck()['detail']);
+                file_put_contents($documentRoot.'/robots.txt', "User-agent: *\nDisallow:\n\nSitemap: {$domain}/sitemap.xml\n");
+                $expect(! $robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'nennt nicht die Sitemap des Shops'), 'A robots.txt of the domain naming the domain\'s sitemap only goes unnoticed: '.$robotsCheck()['detail']);
+                file_put_contents($documentRoot.'/robots.txt', "User-agent: *\nDisallow: /\nAllow: /laden/\n\nSitemap: {$domain}/laden/wp-sitemap.xml\n");
+                $expect($robotsCheck()['ok'] && str_contains($robotsCheck()['detail'], 'ist die robots.txt der Domain'), 'A robots.txt of the domain that lets the shop\'s folder in and names its sitemap is reported: '.$robotsCheck()['detail']);
+            }
+        } finally {
+            remove_filter('pre_option_home', $inFolder);
+        }
+    } finally {
+        $serverOf->setValue(null, null);
+        $tidy([$robots, $documentRoot.'/robots.txt', $documentRoot]);
+    }
+}
+
+// Readable addresses: WordPress' "plain" setting numbers them.
+$plain = static fn (): string => '';
+add_filter('pre_option_permalink_structure', $plain);
+$expect(! $checks()['permalinks']['ok'] && str_contains($checks()['permalinks']['detail'], 'page_id'), 'Addresses made of numbers are not noticed.');
+remove_filter('pre_option_permalink_structure', $plain);
+
+// WordPress' sample post and page: once they are drafts, the recommendation is met – and a page that
+// keeps the sample's address with a title of its own is no sample.
+$samples = get_posts(['post_type' => ['post', 'page'], 'post_status' => 'publish', 'post_name__in' => ['hello-world', 'sample-page'], 'numberposts' => -1, 'orderby' => 'ID', 'order' => 'ASC']);
+$expect(count($samples) === 2 && str_contains($found['sample-content']['detail'], '„Sample Page“'), 'The local site\'s sample page is not named: '.$found['sample-content']['detail']);
+
+try {
+    foreach ($samples as $sample) {
+        wp_update_post(['ID' => $sample->ID, 'post_status' => 'draft']);
+    }
+
+    $expect($checks()['sample-content']['ok'], 'WordPress\' samples as drafts still count as published: '.$checks()['sample-content']['detail']);
+
+    if ($samples !== []) {
+        wp_update_post(['ID' => $samples[0]->ID, 'post_status' => 'publish', 'post_title' => 'Über uns (Prüfung)']);
+        $expect($checks()['sample-content']['ok'], 'A page with the address of a sample and a title of its own counts as a sample.');
+    }
+} finally {
+    foreach ($samples as $sample) {
+        wp_update_post(['ID' => $sample->ID, 'post_status' => $sample->post_status, 'post_title' => $sample->post_title]);
+    }
+}
+
+// In the administration, WordPress speaks the account's language. A sample written in the site's
+// language is found all the same – also by an account that reads English.
+require_once ABSPATH.'wp-admin/includes/class-wp-screen.php';
+require_once ABSPATH.'wp-admin/includes/screen.php';
+
+$reader = get_users(['role' => 'administrator', 'number' => 1, 'orderby' => 'ID'])[0] ?? null;
+
+if ($reader instanceof WP_User) {
+    $before = get_current_user_id();
+    $language = (string) get_user_meta($reader->ID, 'locale', true);
+    $german = 0;
+
+    try {
+        $german = (int) wp_insert_post(['post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Hallo Welt!', 'post_name' => 'hallo-welt', 'post_content' => 'Willkommen bei WordPress. (Prüfung)']);
+        wp_set_current_user($reader->ID);
+        update_user_meta($reader->ID, 'locale', 'en_US');
+        $GLOBALS['current_screen'] = WP_Screen::get('dashboard');
+        load_default_textdomain();
+        $expect(get_locale() !== 'en_US' && determine_locale() === 'en_US', 'The account of the check of samples does not read English in the administration of a site in another language.');
+        $expect(str_contains($checks()['sample-content']['detail'], '„Hallo Welt!“'), 'WordPress\' sample post in the site\'s language goes unnoticed by an account that reads English: '.$checks()['sample-content']['detail']);
+    } finally {
+        unset($GLOBALS['current_screen']);
+        $language === '' ? delete_user_meta($reader->ID, 'locale') : update_user_meta($reader->ID, 'locale', $language);
+        wp_set_current_user($before);
+        load_default_textdomain();
+
+        if ($german > 0) {
+            wp_delete_post($german, true);
+        }
+    }
+} else {
+    $problems[] = 'No administrator for the check of samples in the site\'s language.';
+}
 
 // What a filter of the checks hands back: forgetting to return the list changes nothing; a broken
 // point is an open required one; without any required point the shop does not open.

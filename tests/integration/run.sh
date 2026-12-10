@@ -27,6 +27,8 @@ done
 wp eval-file "$REPO/tests/integration/security.php" "$TWO_FACTOR_VERSION"
 # The check before opening the shop.
 wp eval-file "$REPO/tests/integration/launch.php"
+# What the theme tells search engines.
+wp eval-file "$REPO/tests/integration/seo.php"
 # Pages ask the database for what they need once – and are told what they were told before.
 wp eval-file "$REPO/tests/integration/performance.php"
 

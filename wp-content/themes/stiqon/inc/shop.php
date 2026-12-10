@@ -293,9 +293,9 @@ add_action('init', function (): void {
 /**
  * WooCommerce has list pages of its own: the shop page, one per category, tag
  * and option. The shop's lists are the area pages, so those addresses lead
- * there – a category to its area, everything else to the home page, which
- * shows all areas. A search for products goes to the shop's one search
- * (inc/search.php).
+ * there for good (301) – a category to its area, everything else to the home
+ * page, which shows all areas. A search for products goes to the shop's one
+ * search (inc/search.php).
  */
 add_action('template_redirect', function (): void {
     if (! function_exists('is_shop') || is_search()) {
@@ -324,7 +324,8 @@ add_action('template_redirect', function (): void {
             $target = add_query_arg('woo-share', rawurlencode($key), stiqon_page_url($area));
         }
 
-        wp_safe_redirect($target, 302);
+        // Where the link leads with a key depends on the key, so that way is not remembered.
+        wp_safe_redirect($target, $target === home_url('/') ? 301 : 302);
         exit;
     }
 });

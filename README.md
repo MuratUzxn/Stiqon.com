@@ -382,11 +382,11 @@ Seiten doch den Block, weist die Verwaltung darauf hin.
   wirklich zurückhalten will, lässt die Produkte bis dahin unveröffentlicht. Ebenso offen bleiben
   WordPress' Suche (`/wp-json/wp/v2/search`), Kategorien, Merkmale und Preisspanne
   (`/wp-json/wp/v2/product_cat`, `/wp-json/wc/store/v1/products/collection-data` und
-  Verwandte), oEmbed einzelner Produkte, die Weiterleitung von `/?p=<id>` und – solange
-  Suchmaschinen zugelassen sind – WordPress' Sitemap mit den Produktadressen; wenn nur die
+  Verwandte), oEmbed einzelner Produkte und die Weiterleitung von `/?p=<id>`; wenn nur die
   Shop-Seiten angekündigt sind, außerdem Kundenkonto und „Vertrag widerrufen“. Was das Theme
   schließen kann, schließt es: Eine Seite, an deren Stelle die Ankündigung steht, bittet
-  Suchmaschinen, sie nicht aufzunehmen, und heißt „Stiqon öffnet bald“; sind nur die
+  Suchmaschinen, sie nicht aufzunehmen, und heißt „Stiqon öffnet bald“; WordPress' Sitemap ist
+  bis zur Eröffnung geschlossen, auch für die Seiten, die nicht angekündigt sind; sind nur die
   Shop-Seiten angekündigt, bieten die übrigen Seiten keinen Warenkorb an, und die Suche sagt,
   dass der Shop bald öffnet.
 - **Anmeldung:** Eine fehlgeschlagene Anmeldung sagt nicht, ob es zu Adresse oder Name ein Konto
@@ -519,11 +519,12 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   der Shop nicht eröffnen sollte – Rechtstexte ohne Platzhalter, Angaben zum Unternehmen und
   Bankverbindung ohne Beispielwerte, echte Versandkosten und Lieferzeit, keine veröffentlichten
   Beispielprodukte, eine Zahlungsart (Mollie, falls aktiv, im Live-Modus mit Schlüssel), der zweite
-  Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und fünf Empfehlungen:
-  Suchmaschinen, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
-  Datenschutz-Voreinstellungen. Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle,
-  an der es sich ändern lässt – sofern das Konto sie öffnen darf; sonst steht dort „nur für
-  Administratoren“. Sie läuft bei jedem Aufruf der Seite neu. Im Einzelnen:
+  Faktor für jedes Verwaltungskonto, HTTPS, keine Spuren der Entwicklung – und acht Empfehlungen:
+  Suchmaschinen, eine eigene robots.txt, lesbare Adressen, WordPress' Beispielinhalte,
+  automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben, Datenschutz-Voreinstellungen.
+  Jeder Punkt nennt, was er gefunden hat, und verlinkt die Stelle, an der es sich ändern lässt –
+  sofern das Konto sie öffnen darf; sonst steht dort „nur für Administratoren“. Sie läuft bei
+  jedem Aufruf der Seite neu. Im Einzelnen:
   - **Beispielwerte** erkennt die Prüfung an den Markierungen der lokalen Einrichtung: Wörter, die
     mit „Beispiel“ beginnen, Adressen bei `example.…`, eine BIC aus „XXXX“. Eine IBAN muss ihre
     Prüfziffer bestehen.
@@ -542,6 +543,18 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
     schreibt in keine Datei, und ein Protokoll, das auf ein Gerät wie `/dev/null` zeigt, kann
     niemand abrufen: Beides zählt nicht. Ein Verweis auf `/dev/stderr` zählt, wo die
     Fehlerausgabe des Webservers in eine Datei geht – dann liefert er sie aus.
+  - **Eine eigene robots.txt** steht an Stelle der, die WordPress schreibt. Die Prüfung sucht sie
+    dort, wo die Domain ihre Dateien hat: in der Installation, wenn der Shop die Domain ist, im
+    Ordner darüber, wenn WordPress in einem eigenen Ordner liegt, und im Wurzelordner des
+    Servers. Sie liest die Datei für Google und Bing, wie deren Crawler sie lesen
+    (`src/Launch/RobotsFile.php`): nach den Regeln, die sie beim Namen nennen, sonst nach denen
+    für `*`. Verbietet die Datei einem von beiden die Startseite des Shops, oder nennt sie nicht
+    dessen Sitemap, ist der Punkt offen. Liegt der Shop in einem Ordner seiner Domain (etwa
+    `/laden/`), schreibt WordPress keine robots.txt; dann zählt nur die im Wurzelordner des
+    Servers, und ohne sie ist der Punkt offen, denn nichts nennt die Sitemap.
+  - **WordPress' Beispielinhalte** sind Beispielbeitrag und Beispielseite einer neuen
+    Installation, erkannt an Adresse und Titel – auf Englisch, in der Sprache der Website oder in
+    der des eigenen Kontos.
   - **Sicherheitsupdates** gelten als aus, wenn WordPress sie nicht selbst einspielt:
     `AUTOMATIC_UPDATER_DISABLED`, `DISALLOW_FILE_MODS`, `WP_AUTO_UPDATE_CORE` auf `false`, ein
     Plugin, oder eine Installation aus einer Versionsverwaltung.
@@ -587,6 +600,56 @@ alle seine Varianten; eine Variante erscheint, wenn nach ihr gefragt ist („kra
   dieselbe Ergebnisseite.
 - Solange WooCommerce den Shop als „Demnächst verfügbar“ ankündigt, findet die Suche für Besucher
   nichts; wer den Shop verwaltet, sucht normal.
+
+## Suchmaschinen
+
+Was eine Seite Suchmaschinen sagt und den Seiten, auf denen ein Link zu ihr geteilt wird, ergänzt
+das Theme dort, wo WordPress und WooCommerce nichts sagen (`inc/seo.php`).
+
+- **Beschreibung in Suchergebnissen:** Die Startseite hat ihren festen Satz. Ein Produkt nimmt
+  seine Kurzbeschreibung, eine Seite oder ein Beitrag den Textauszug – Seiten haben dafür im
+  Editor das Feld „Textauszug“ –, eine Bereichsseite ohne Textauszug ihren Einleitungssatz
+  (`lead` in `stiqon_area_definitions()`). Wo nichts davon da ist, gibt es keine Beschreibung,
+  und die Suchmaschine wählt selbst eine Stelle der Seite; die lange Beschreibung eines Produkts
+  wird dafür nicht gekürzt.
+- **Nur, was aufgenommen werden darf:** Seiten, die Suchmaschinen bitten, sie nicht aufzunehmen,
+  bekommen keine Beschreibung und keine Vorschau: Warenkorb, Kasse, Konto, Suche, „Vertrag
+  widerrufen“, die Ankündigung – und alle, solange unter Einstellungen → Lesen Suchmaschinen
+  ausgeschlossen sind.
+- **Adresse der Startseite:** Für eine Startseite, die auflistet, nennt WordPress keine
+  kanonische Adresse; das Theme nennt `/`. So zählen `/?orderby=…` oder Adressen mit
+  Kampagnenparametern nicht als eigene Seiten.
+- **Vorschau beim Teilen** (Open Graph, auch von X gelesen): Titel, Adresse, Beschreibung,
+  Sprache und ein Bild, für die Startseite und jede einzelne Seite. Das Bild ist das
+  Beitragsbild der Seite – bei Produkten ein Produktfoto, sobald eines gesetzt ist –, sonst das
+  Foto ihres Bereichs (bei Produkten das des Bereichs, zu dem sie gehören), sonst das
+  Website-Icon, sonst das Icon des Themes. Flyer, Werbeartikel und die Textseiten zeigen damit
+  das quadratische Icon; ein eigenes Vorschaubild (etwa 1200 × 630 Pixel) wäre besser.
+- **Strukturierte Daten:** Die Startseite nennt den Shop (`OnlineStore`, mit Website-Icon oder
+  Theme-Icon als Logo) und die Website. Eine Anschrift steht nicht darin: Ob und welche dort
+  stehen soll, entscheidet der Inhaber. Produktseiten geben ihren Pfad (Start › Bereich ›
+  Produkt) als `BreadcrumbList` an WooCommerce, das ihn mit den Produktdaten ausgibt. Ein Bild
+  haben die Produktdaten erst, wenn das Produkt ein Produktfoto hat.
+- **Sitemap** (`/wp-sitemap.xml`, von WordPress): Sie nennt nur Seiten, die Suchmaschinen
+  aufnehmen dürfen. Es fehlen die Shop-Seite (sie führt zur Startseite), Warenkorb, Kasse,
+  Konto, „Vertrag widerrufen“, der Musterbogen, alles hinter einem Passwort, Produkte mit der
+  Sichtbarkeit „Versteckt“ und WooCommerces Listen von Kategorien, Schlagwörtern und Merkmalen.
+  Solange WooCommerce den Shop ankündigt, ist sie geschlossen, und robots.txt nennt sie nicht.
+- **Weiterleitungen:** Die Shop-Seite, `/?post_type=product` und WooCommerces Listen führen
+  dauerhaft (301) zur Startseite bzw. zum Bereich. Nur der private Link der Ankündigung
+  (`?woo-share=…`) führt vorläufig (302) weiter, in den ersten Bereich: Diesen Weg sollen sich
+  Browser und Suchmaschinen nicht merken. `/page/2/` und weiter hinter einer einzelnen Seite oder
+  einem Produkt führen dauerhaft auf die Seite selbst.
+- **Mit einem SEO-Plugin** (Yoast SEO, Rank Math, SEOPress, All in One SEO, The SEO Framework)
+  gibt das Theme Beschreibung, kanonische Adresse der Startseite, Vorschau und strukturierte
+  Daten nicht aus: Das Plugin tut es selbst. Ein anderes Plugin lässt sich über den Filter
+  `stiqon_seo_plugin_active` melden. Die Regeln des Themes, die Seiten aus Suchmaschinen
+  heraushalten, bleiben bestehen, doch solche Plugins setzen oft eigene Angaben und eine eigene
+  Sitemap. Nach dem Einrichten daher prüfen, ob Warenkorb, Kasse, Konto, Suche und „Vertrag
+  widerrufen“ weiterhin „noindex“ tragen und die Sitemap des Plugins sie auslässt.
+- **Was nur der Inhaber kann:** Kurzbeschreibungen der Produkte und Textauszüge der Seiten
+  schreiben, Produktfotos setzen, die Sitemap bei den Suchmaschinen einreichen
+  ([GO-LIVE.de.md](docs/GO-LIVE.de.md)).
 
 ## Druckanbieter
 
