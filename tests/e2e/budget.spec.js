@@ -91,6 +91,11 @@ test.describe('weight of the first load on a phone', () => {
                 await page.goto('/produkt/runde-sticker/');
                 await page.getByRole('button', { name: 'In den Warenkorb' }).click();
                 await expect(page.getByText('wurde Ihrem Warenkorb hinzugefügt')).toBeVisible();
+                // The message is on the screen before the request that wrote it has ended: WooCommerce
+                // notes that it was shown only at the very end of it, and a page asked for sooner shows
+                // it once more – three elements that are not the page's own. The page has loaded once
+                // that request has ended.
+                await page.waitForLoadState('load');
                 // Whatever the product page is still fetching is not the weight of the next page.
                 await page.goto('about:blank');
             }
