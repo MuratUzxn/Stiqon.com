@@ -113,6 +113,15 @@ try {
         $image = stiqon_share_image();
         $expect($image['url'] === wp_get_attachment_url($photo) && $image['alt'] === 'Foto des Produkts (Prüfung)', 'A product\'s own photo is not the picture its link is shared with: '.$image['url']);
 
+        // Behind a password, the photo stays as hidden as the product.
+        $product->set_post_password('geheim');
+        $product->save();
+        $visit(['p' => $id, 'post_type' => 'product']);
+        $image = stiqon_share_image();
+        $expect($image['url'] !== wp_get_attachment_url($photo) && $image['alt'] !== 'Foto des Produkts (Prüfung)', 'A product behind a password is shared with its own photo.');
+        $product->set_post_password('');
+        $product->save();
+
         // Without a picture of its own, the home page is shown with the site icon, once one is chosen.
         update_option('site_icon', $photo);
         $visit([]);

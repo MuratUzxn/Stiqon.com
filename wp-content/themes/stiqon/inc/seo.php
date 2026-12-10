@@ -119,6 +119,7 @@ function stiqon_link_preview(): array
  * The picture a link to the page is shown with: the page's own (its featured
  * image – a product photo, once there is one), the photo of its area, the site
  * icon, the theme's icon. With its size, and a text for those who do not see it.
+ * Behind a password, the page's own picture stays hidden, as the page does.
  *
  * @return array{url: string, width: int, height: int, alt: string}
  */
@@ -126,7 +127,7 @@ function stiqon_share_image(): array
 {
     $post = is_singular() ? get_queried_object() : null;
 
-    if ($post instanceof WP_Post && has_post_thumbnail($post)) {
+    if ($post instanceof WP_Post && ! post_password_required($post) && has_post_thumbnail($post)) {
         $id = (int) get_post_thumbnail_id($post);
         $image = wp_get_attachment_image_src($id, 'large');
 

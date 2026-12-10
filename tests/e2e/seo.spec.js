@@ -97,7 +97,7 @@ test.describe('a site open to search engines', () => {
             expect(response.headers()['content-type'], tags['og:image']).toMatch(/^image\//);
             expect(Number(tags['og:image:width'])).toBeGreaterThan(0);
             expect(Number(tags['og:image:height'])).toBeGreaterThan(0);
-            expect(tags['og:image:alt']).not.toBe('');
+            expect(tags['og:image:alt'], tags['og:image']).toMatch(/\S/);
         };
 
         const home = await preview('/');
