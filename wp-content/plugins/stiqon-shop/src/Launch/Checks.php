@@ -41,6 +41,9 @@ final class Checks
 
     private const MOLLIE = 'mollie-payments-for-woocommerce';
 
+    /** The search engines a robots.txt is read for, by the name its rules use for their crawler. */
+    private const SEARCH_ENGINES = ['Google' => 'Googlebot', 'Bing' => 'bingbot'];
+
     /**
      * The web server's variables for the request at hand; null: those of this
      * request – none on the command line, where WP-CLI makes up a document
@@ -696,13 +699,21 @@ final class Checks
     }
 
     /**
-     * A file robots.txt in the folder the domain is served from replaces the one
-     * WordPress writes – with the address of the sitemap in it. One a hoster or a
+     * The file robots.txt at the root of the shop's domain. Where the shop is the
+     * domain, WordPress writes one itself – with the address of the sitemap in
+     * it –, and a file in the folder the domain is served from stands in its
+     * place; where the shop lives in a folder of its domain, WordPress writes
+     * none, and only the domain's file can name the sitemap. One a hoster or a
      * test system left behind ("Disallow: /") keeps search engines out, whatever
-     * the setting above says.
+     * the setting above says. It is read for Google's and Bing's crawlers, as
+     * they read it: by the rules that name them, else by those for "*".
      */
     private static function robotsFile(): array
     {
+        $path = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
+        $path = $path === '' ? '/' : $path;
+        $inFolder = $path !== '/';
+        $sitemap = home_url('/wp-sitemap.xml');
         $files = [];
 
         foreach (self::domainRoots() as $root) {
@@ -713,34 +724,60 @@ final class Checks
             }
         }
 
-        if ($files === []) {
+        if ($files === [] && ! $inFolder) {
             return self::check('robots-file', 'Datei robots.txt', false, true, 'Im Webverzeichnis liegt keine eigene robots.txt: WordPress schreibt sie selbst – sobald Suchmaschinen zugelassen sind, mit der Adresse der Sitemap.');
         }
 
+        if ($files === []) {
+            $root = self::documentRoot('DOCUMENT_ROOT');
+
+            return self::check('robots-file', 'Datei robots.txt', false, false, sprintf(
+                'Der Shop liegt im Ordner %s seiner Domain, und dafür schreibt WordPress keine robots.txt%s. Die robots.txt der Domain sollte die Sitemap des Shops nennen: „Sitemap: %s“.',
+                $path,
+                $root !== null ? sprintf(' – im Wurzelordner der Domain (%s) liegt auch keine', $root) : '',
+                $sitemap,
+            ));
+        }
+
+        // A sitemap the shop's: at an address of the shop, whether named with http or https.
+        $bare = static fn (string $address): string => strtolower((string) preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', $address));
+        $shop = $bare(home_url('/'));
         $found = [];
+        $othersOut = false;
 
         foreach ($files as $real => $file) {
             // Search engines read the first 500 KiB of it.
             $text = (string) file_get_contents($real, false, null, 0, 500 * 1024);
+            $closed = array_keys(array_filter(self::SEARCH_ENGINES, static fn (string $crawler): bool => RobotsFile::shutsOut($text, $path, $crawler)));
+            $sitemaps = RobotsFile::sitemaps($text);
 
-            if (RobotsFile::shutsOut($text)) {
-                $found[] = sprintf('Die Datei %s sperrt alle Suchmaschinen aus („Disallow: /“).', $file);
-            } elseif (! RobotsFile::namesSitemap($text)) {
+            if ($closed !== []) {
+                $found[] = sprintf('Die Datei %s verbietet %s, den Shop zu lesen.', $file, self::listed($closed));
+            } elseif ($sitemaps === []) {
                 $found[] = sprintf('Die Datei %s nennt keine Sitemap.', $file);
+            } elseif (array_filter($sitemaps, static fn (string $named): bool => str_starts_with($bare($named), $shop)) === []) {
+                $found[] = sprintf('Die Datei %s nennt nicht die Sitemap des Shops.', $file);
             }
+
+            $othersOut = $othersOut || RobotsFile::shutsOut($text, $path);
         }
 
-        $ok = $found === [];
+        $one = count($files) === 1;
 
-        return self::check(
-            'robots-file',
-            'Datei robots.txt',
-            false,
-            $ok,
-            $ok
-                ? sprintf('Die Datei %s steht an Stelle der robots.txt, die WordPress schreibt. Sie lässt Suchmaschinen herein und nennt eine Sitemap.', self::listed(array_values($files)))
-                : implode(' ', $found).sprintf(' Sie steht an Stelle der robots.txt, die WordPress schreibt. Beim Hoster löschen oder berichtigen – die Sitemap des Shops ist %s.', home_url('/wp-sitemap.xml')),
-        );
+        if ($found !== []) {
+            return self::check('robots-file', 'Datei robots.txt', false, false, implode(' ', $found).($inFolder
+                ? sprintf(' Für einen Shop in einem Ordner seiner Domain (%s) schreibt WordPress keine robots.txt. Beim Hoster berichtigen – die Sitemap des Shops ist %s.', $path, $sitemap)
+                : sprintf(' %s an Stelle der robots.txt, die WordPress schreibt. Beim Hoster löschen oder berichtigen – die Sitemap des Shops ist %s.', $one ? 'Sie steht' : 'Sie stehen', $sitemap)));
+        }
+
+        return self::check('robots-file', 'Datei robots.txt', false, true, sprintf(
+            '%s Google und Bing dürfen den Shop lesen, und %s seine Sitemap.%s',
+            $inFolder
+                ? sprintf('Die Datei %s ist die robots.txt der Domain.', self::listed(array_values($files)))
+                : sprintf($one ? 'Die Datei %s steht an Stelle der robots.txt, die WordPress schreibt.' : 'Die Dateien %s stehen an Stelle der robots.txt, die WordPress schreibt.', self::listed(array_values($files))),
+            $one ? 'sie nennt' : 'sie nennen',
+            $othersOut ? ($one ? ' Crawler ohne eigene Regeln sperrt sie aus.' : ' Crawler ohne eigene Regeln sperren sie aus.') : '',
+        ));
     }
 
     /**
@@ -777,7 +814,7 @@ final class Checks
             $ok,
             $ok
                 ? 'Die Adressen sind lesbar, etwa /sticker/.'
-                : 'Die Adressen bestehen aus Nummern (etwa /?page_id=12). Lesbare Adressen wie /sticker/ sagen Kunden und Suchmaschinen, was sie finden. Am besten vor dem Start „Beitragsname“ wählen – WordPress leitet die alten Adressen dann weiter.',
+                : 'Die Adressen bestehen aus Nummern (etwa /?page_id=12). Lesbare Adressen wie /sticker/ sagen Kunden und Suchmaschinen, was sie finden. Am besten vor dem Start „Beitragsname“ wählen: Die alten Adressen von Seiten und Beiträgen leitet WordPress dann weiter, ein Produkt nennt Suchmaschinen unter seiner alten Adresse die neue.',
             'Einstellungen „Permalinks“',
             admin_url('options-permalink.php'),
             'manage_options',
@@ -792,8 +829,25 @@ final class Checks
      */
     private static function sampleContent(): array
     {
-        $titles = array_unique(['Hello world!', __('Hello world!'), 'Sample Page', __('Sample Page')]);
-        $names = array_unique(['hello-world', sanitize_title(_x('hello-world', 'Default post slug')), 'sample-page', sanitize_title(__('sample-page'))]);
+        $titles = ['Hello world!', 'Sample Page'];
+        $names = ['hello-world', 'sample-page'];
+
+        // In the administration, WordPress speaks the account's language; the samples were written
+        // in the site's. Their translations are read in both.
+        $translate = static function () use (&$titles, &$names): void {
+            array_push($titles, __('Hello world!'), __('Sample Page'));
+            array_push($names, sanitize_title(_x('hello-world', 'Default post slug')), sanitize_title(__('sample-page')));
+        };
+
+        $translate();
+
+        if (switch_to_locale(get_locale())) {
+            $translate();
+            restore_previous_locale();
+        }
+
+        $titles = array_values(array_unique($titles));
+        $names = array_values(array_unique($names));
 
         $found = array_values(array_filter(get_posts([
             'post_type' => ['post', 'page'],

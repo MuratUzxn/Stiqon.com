@@ -546,11 +546,15 @@ von `tests/e2e/security.spec.js` und `tests/integration/security.php`):
   - **Eine eigene robots.txt** steht an Stelle der, die WordPress schreibt. Die Prüfung sucht sie
     dort, wo die Domain ihre Dateien hat: in der Installation, wenn der Shop die Domain ist, im
     Ordner darüber, wenn WordPress in einem eigenen Ordner liegt, und im Wurzelordner des
-    Servers. Sie liest die Datei wie Suchmaschinen (`src/Launch/RobotsFile.php`): Sperrt sie alle
-    Suchmaschinen von der Startseite aus („Disallow: /“ für `*`) oder nennt sie keine Sitemap,
-    ist der Punkt offen.
+    Servers. Sie liest die Datei für Google und Bing, wie deren Crawler sie lesen
+    (`src/Launch/RobotsFile.php`): nach den Regeln, die sie beim Namen nennen, sonst nach denen
+    für `*`. Verbietet die Datei einem von beiden die Startseite des Shops, oder nennt sie nicht
+    dessen Sitemap, ist der Punkt offen. Liegt der Shop in einem Ordner seiner Domain (etwa
+    `/laden/`), schreibt WordPress keine robots.txt; dann zählt nur die im Wurzelordner des
+    Servers, und ohne sie ist der Punkt offen, denn nichts nennt die Sitemap.
   - **WordPress' Beispielinhalte** sind Beispielbeitrag und Beispielseite einer neuen
-    Installation, erkannt an Adresse und Titel – auf Englisch oder in der Sprache der Website.
+    Installation, erkannt an Adresse und Titel – auf Englisch, in der Sprache der Website oder in
+    der des eigenen Kontos.
   - **Sicherheitsupdates** gelten als aus, wenn WordPress sie nicht selbst einspielt:
     `AUTOMATIC_UPDATER_DISABLED`, `DISALLOW_FILE_MODS`, `WP_AUTO_UPDATE_CORE` auf `false`, ein
     Plugin, oder eine Installation aus einer Versionsverwaltung.

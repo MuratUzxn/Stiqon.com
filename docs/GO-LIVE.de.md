@@ -17,10 +17,10 @@ Punkt die Stelle, an der er sich erledigen lässt.
   - der zweite Faktor für jedes Verwaltungskonto,
   - HTTPS,
   - keine Spuren der Entwicklung.
-- **Empfehlungen:** Suchmaschinen zulassen, keine eigene robots.txt, die sie aussperrt oder die
-  Sitemap verschweigt, lesbare Adressen, WordPress' Beispielbeitrag und Beispielseite nicht mehr
-  veröffentlicht, automatische Sicherheitsupdates, PHP-Version, geplante Aufgaben,
-  Datenschutz-Voreinstellungen.
+- **Empfehlungen:** Suchmaschinen zulassen, keine robots.txt, die Google oder Bing aussperrt oder
+  die Sitemap des Shops verschweigt, lesbare Adressen, WordPress' Beispielbeitrag und
+  Beispielseite nicht mehr veröffentlicht, automatische Sicherheitsupdates, PHP-Version,
+  geplante Aufgaben, Datenschutz-Voreinstellungen.
 
 ## 2. Was keine Prüfung sehen kann
 
