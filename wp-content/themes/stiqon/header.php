@@ -6,7 +6,9 @@
  * screens. Below it, on wide screens and on the pages of "Produkte", the row of
  * the shop's areas. On phones the registers have a row of their own below the
  * bar, which stays in sight above the open menu; the menu does not repeat them
- * and begins with the areas.
+ * and begins with the areas – under a quiet title "Produkte" on the pages that
+ * are not that register's: the designs, the written pages, the references,
+ * "not found" and the announcement of a shop not yet open.
  */
 
 defined('ABSPATH') || exit;
@@ -20,6 +22,12 @@ $cart = stiqon_cart_link();
 // Whether the phone's menu has a link to hold. A shop being set up may have none: no area page published yet, no
 // reference, no account page a visitor can open (stiqon_account_url()). The motif button is then all it holds.
 $menu_links = $areas !== [] || $references !== null || $account !== null;
+// Where "Produkte" is not the page's register – the designs, the written pages and the withdrawal form, the references,
+// "not found", the announcement standing in for a page of the shop –, the phone's menu sets the word quietly above its
+// areas. There the row above has "Design" in ink, or neither register, and four areas share their names with the
+// designs' filters: "Flyer" could be taken for the flyers among the designs. On the pages of "Produkte" the row names
+// the register in ink right above the open menu, and the areas need no title. Without an area there is nothing to title.
+$areas_titled = $areas !== [] && stiqon_current_register() !== 'produkte';
 
 // As on the model: plain words, the current register in ink, the other in grey – no underline, no pill. The colour
 // alone tells them apart, so the grey is the registers' own, 3:1 from ink (app.css); the look's muted is closer.
@@ -121,18 +129,24 @@ $entry = static fn (bool $current, bool $single = false): string => stiqon_class
                 </summary>
                 <?php // As high as the window below the header allows (--phone-header, see above); a longer list scrolls inside. ?>
                 <?php // There the keyboard scrolls each entry it moves to into view 6 px short of the edge (scroll-py-1.5): room for its focus ring, as above the first line. ?>
-                <?php // So down to a window 171 px tall (217 px under WordPress' bar): lower, the panel is shorter than the first line with its ring (6 + 48 + 5 px), and the ring is cut. ?>
+                <?php // So down to a window 171 px tall (217 px under WordPress' bar), with the areas' title above them or without: lower, the panel is shorter than the first line with its ring (6 + 48 + 5 px), and the ring is cut. ?>
                 <?php // It lies over the page, set off from it by a soft shadow in the look's ink (#1a1613), not in black: the one exception to an interface without shadows (app.css). ?>
                 <div class="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--phone-header))] overflow-y-auto overscroll-contain scroll-py-1.5 rounded-b-card bg-paper pb-2 shadow-[0_24px_32px_-16px_rgb(26_22_19/0.18)]">
                     <?php // Named after the control that opens it; "Hauptnavigation" is the registers' row, at every width. ?>
                     <?php // 6 px above the first line: the focus ring reaches 5 px beyond an entry, and the panel cuts off what lies outside it. ?>
                     <nav aria-label="Menü" class="wrap flex flex-col gap-1 pt-1.5 pb-4">
                         <?php // Not the registers: their row stays in sight right above the open panel, and the menu would only repeat it. ?>
-                        <?php // It begins with the areas, two to a line as in the footer, under no label of their own: "Produkte" stands ?>
-                        <?php // just above in that row, and each area is named after what it sells. Then what lies beside them, one to a line. ?>
-                        <?php // No list without a published area page: an empty one would still be announced. ?>
+                        <?php // It begins with the areas, two to a line as in the footer – titled where "Produkte" is not the page's register ($areas_titled) –, then what lies beside them, one to a line. ?>
+                        <?php // No list without a published area page: an empty one would still be announced, and so would its title. ?>
+                        <?php if ($areas_titled) : ?>
+                            <?php // The look's quiet label, as over the columns of the design list: no link, no register, no choice. Its words on the line of the entries' (px-4). ?>
+                            <?php // A heading that names the list, as the footer's titles do: heard as the list "Produkte", and reached from heading to heading. The ?>
+                            <?php // closed menu is not drawn, so the page's h1 stays its first heading; open, the menu lies above the page, and this comes first. ?>
+                            <?php // 24 px tall (h-6) where its line is 20.02: the panel scrolls by whole pixels, and a fraction cut the first area's ring in the lowest window. ?>
+                            <h2 id="menu-areas" class="text-label h-6 px-4 text-muted">Produkte</h2>
+                        <?php endif; ?>
                         <?php if ($areas !== []) : ?>
-                            <ul class="mb-2 grid grid-cols-2 gap-1">
+                            <ul class="mb-2 grid grid-cols-2 gap-1"<?php echo $areas_titled ? ' aria-labelledby="menu-areas"' : ''; ?>>
                                 <?php foreach ($areas as $area) : ?>
                                     <li>
                                         <a

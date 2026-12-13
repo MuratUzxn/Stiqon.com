@@ -90,6 +90,26 @@ test.describe('references', () => {
         }
     });
 
+    // The list belongs to neither register: the phone's menu sets "Produkte" quietly over its areas, as on the
+    // designs and the written pages (designs.spec.js). A laptop at 400 % zoom has the phone's width, and the menu.
+    test('on the list the menu titles its areas "Produkte", a heading and no link', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/referenzen/');
+        await page.locator('header summary').click();
+
+        const menu = page.getByRole('navigation', { name: 'Menü' });
+        const title = menu.getByRole('heading', { level: 2, name: 'Produkte', exact: true });
+
+        await expect(title).toBeVisible();
+        await expect(menu.getByRole('list', { name: 'Produkte', exact: true }).getByRole('link')).toHaveCount(12);
+        await expect(menu.getByRole('link', { name: 'Produkte' })).toHaveCount(0);
+        await expect(menu.locator('a[aria-current]')).toHaveText(['Referenzen']);
+
+        const [box, first] = [await title.boundingBox(), await menu.locator('li a').first().boundingBox()];
+
+        expect(box.y + box.height).toBeLessThanOrEqual(first.y);
+    });
+
     test('the address of a single reference leads to the list', async ({ page }) => {
         await page.goto('/referenzen/cafe-morgenrot/');
 

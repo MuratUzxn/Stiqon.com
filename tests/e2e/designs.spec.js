@@ -336,14 +336,21 @@ test.describe('the registers in the header', () => {
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
     });
 
+    // The row and the phone menu's title over the areas are each other's counterpart: where the row names the areas
+    // of "Produkte", the menu has them under no title – the register stands in ink right above the open menu –;
+    // where there is no row, the menu sets "Produkte" over them (the next test). Read open or closed, at any width.
     test('have the areas as the second row of "Produkte" only', async ({ page, isMobile }) => {
+        const menu = page.locator('header nav[aria-label="Menü"]');
+        const title = menu.getByRole('heading', { includeHidden: true });
+        const titled = menu.getByRole('list', { name: 'Produkte', includeHidden: true });
+
         // The checkout needs something in the cart: an empty one sends the visitor back to the cart.
         await page.goto('/produkt/runde-sticker/');
         await page.getByRole('button', { name: 'In den Warenkorb' }).click();
         await expect(page.getByText('wurde Ihrem Warenkorb hinzugefügt')).toBeVisible();
 
-        // Pages of "Produkte": the row is there – on a phone the menu holds the areas instead.
-        for (const path of ['/', '/sticker/', '/produkt/runde-sticker/', '/?s=folie', '/warenkorb/', '/kasse/', '/mein-konto/']) {
+        // Pages of "Produkte": the row is there – on a phone the menu holds the areas instead, under no title.
+        for (const path of ['/', '/sticker/', '/produkt/runde-sticker/', '/?s=folie', '/design/?s=folie', '/warenkorb/', '/kasse/', '/mein-konto/']) {
             await page.goto(path);
             await expect(page, path).toHaveURL(new RegExp(`${path.replace(/[?]/g, '\\?')}$`));
 
@@ -354,13 +361,107 @@ test.describe('the registers in the header', () => {
             if (!isMobile) {
                 await expect(row, path).toBeVisible();
             }
+
+            await expect(menu.getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
+            await expect(title, path).toHaveCount(0);
+            await expect(titled, path).toHaveCount(0);
         }
 
-        // "Design" and pages of no register: the first row stands alone. The menu still leads to every area.
-        for (const path of ['/design/', '/design/beispiel-neu-eroeffnet/', '/impressum/', '/gibt-es-nicht/']) {
+        // "Design" and pages of no register: the first row stands alone. The menu still leads to every area, under "Produkte".
+        for (const path of ['/design/', '/design/?werbemittel=flyer', '/design/beispiel-neu-eroeffnet/', '/impressum/', '/gibt-es-nicht/']) {
             await page.goto(path);
             await expect(page.locator('header nav[aria-label="Bereiche"]'), path).toHaveCount(0);
-            await expect(page.locator('header nav[aria-label="Menü"]').getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
+            await expect(menu.getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
+            await expect(title, path).toHaveText(['Produkte']);
+            await expect(titled.getByRole('link', { includeHidden: true }), path).toHaveText(areas);
+        }
+    });
+
+    // Where "Produkte" is not the page's register, the row above the open menu has "Design" in ink, or neither
+    // register, and four areas share their names with the designs' filters: "Flyer" under "Design" could be taken
+    // for the flyers among the designs. So the menu titles its areas – quietly: the look's label, set as over the
+    // columns of the design list, and neither a link nor a register nor a choice. A heading that names the list,
+    // as the footer's titles name theirs. Its words stand on the line of the entries' words, and the areas keep
+    // their two columns, only lower. The references' list is such a page too (references.spec.js).
+    test('title the menu\'s areas "Produkte" where that is not the page\'s register, quietly', async ({ page }) => {
+        // A laptop at 400 % zoom has a phone's width (1560 / 4 = 390 px): the menu is there, too.
+        await page.setViewportSize({ width: 390, height: 844 });
+
+        const menu = page.getByRole('navigation', { name: 'Menü' });
+        const open = async (path) => {
+            await page.goto(path);
+            await page.locator('header summary').click();
+            await expect(menu, path).toBeVisible();
+        };
+        const hundredths = (value) => Math.round(value * 100) / 100;
+        const columns = () => menu.locator('li a').evaluateAll((links) => links.map((link) => {
+            const box = link.getBoundingClientRect();
+
+            return [box.x, box.y, box.width, box.height];
+        }));
+        // Where an element's words begin, as the browser lays out its text.
+        const words = (locator) => locator.evaluate((element) => {
+            const range = document.createRange();
+
+            range.selectNodeContents(element);
+
+            return range.getBoundingClientRect().left;
+        });
+        const look = (locator) => locator.evaluate((element) => {
+            const style = getComputedStyle(element);
+
+            return { color: style.color, size: style.fontSize, weight: style.fontWeight, spacing: style.letterSpacing, line: style.lineHeight, decoration: style.textDecorationLine, ground: style.backgroundColor };
+        });
+
+        // The areas where they stand under no title: on a page of "Produkte".
+        await open('/sticker/');
+
+        const untitled = await columns();
+
+        // The label over the columns of the design list.
+        await page.goto('/design/');
+
+        const label = await look(page.getByRole('navigation', { name: 'Designs entdecken' }).getByRole('heading', { name: 'Werbemittel' }));
+        // The withdrawal form, a written page like the others: its address is the page Germanized uses.
+        const withdrawal = cli('eval', 'echo wp_make_link_relative(eu_owb_get_withdrawal_page_permalink());');
+
+        expect(withdrawal).toMatch(/^\/[a-z-]+\/$/);
+
+        for (const path of ['/design/', '/design/?werbemittel=flyer', '/design/beispiel-neu-eroeffnet/', '/impressum/', withdrawal, '/gibt-es-nicht/']) {
+            await open(path);
+
+            const title = menu.getByRole('heading', { level: 2, name: 'Produkte', exact: true });
+            const first = menu.getByRole('link', { name: areas[0], exact: true });
+
+            await expect(title, path).toBeVisible();
+            // It names the areas' list, and is nothing to choose: no link, no mark, its words alone; its id the page's only one.
+            await expect(menu.getByRole('list', { name: 'Produkte', exact: true }).getByRole('link'), path).toHaveText(areas);
+            await expect(menu.getByRole('link', { name: 'Produkte' }), path).toHaveCount(0);
+            expect(await title.evaluate((element) => ({
+                within: element.children.length,
+                choice: element.closest('a, button, [aria-current]') !== null,
+                id: document.querySelectorAll(`[id="${element.id}"]`).length,
+            })), path).toEqual({ within: 0, choice: false, id: 1 });
+
+            // Set as the design list's labels, and text on the panel's paper.
+            const panel = await page.locator('header details > div').evaluate((element) => getComputedStyle(element).backgroundColor);
+
+            expect(await look(title), path).toEqual(label);
+            expect(contrast(label.color, panel), `${path}: ${label.color} on ${panel}`).toBeGreaterThanOrEqual(4.5);
+
+            // Inside the panel, above the first line of areas, its words on the line of the entries' words.
+            const [box, panelBox, firstBox] = [await title.boundingBox(), await page.locator('header details > div').boundingBox(), await first.boundingBox()];
+
+            expect(box.y, path).toBeGreaterThanOrEqual(panelBox.y);
+            expect(box.y + box.height, path).toBeLessThanOrEqual(firstBox.y);
+            expect(hundredths(await words(title)), path).toBe(hundredths(await words(first)));
+
+            // The two columns as under no title, one title lower: each area as wide and tall, where it was across.
+            const titled = await columns();
+            const lower = titled[0][1] - untitled[0][1];
+
+            expect(lower, `${path}: how much lower the areas begin`).toBeGreaterThan(0);
+            expect(titled.map(([x, y, width, height]) => [x, y - lower, width, height].map(hundredths)), path).toEqual(untitled.map((box) => box.map(hundredths)));
         }
     });
 
@@ -505,8 +606,8 @@ test.describe('the registers in the header', () => {
 
         const menu = page.getByRole('navigation', { name: 'Menü' });
 
-        // The registers stand in their row only, both of them, above the open menu. The menu names neither,
-        // and on a page that is no area's it marks nothing.
+        // The registers stand in their row only, both of them, above the open menu. The menu links to neither –
+        // the title "Produkte" over its areas here is no link –, and on a page that is no area's it marks nothing.
         await expect(menu).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link')).toHaveText(['Design', 'Produkte']);
         await expect(menu.getByRole('link', { name: /^(Design|Produkte)$/ })).toHaveCount(0);
@@ -515,8 +616,8 @@ test.describe('the registers in the header', () => {
         // The areas first, in their order.
         expect((await menu.getByRole('link').allTextContents()).map((text) => text.trim()).slice(0, areas.length)).toEqual(areas);
 
-        // Two to a line, in two columns: the left one where the account's line begins – not set in, as they
-        // were below "Produkte" –, each line below the one before. The account, one to a line, is as wide as an
+        // Two to a line, in two columns: the left one where the account's line begins – not set in under their
+        // title –, each line below the one before. The account, one to a line, is as wide as an
         // area: marked, an entry across the whole panel read as its button (references.spec.js).
         const boxes = await Promise.all(areas.map((name) => menu.getByRole('link', { name, exact: true }).boundingBox()));
         const account = await menu.getByRole('link', { name: 'Kundenkonto' }).boundingBox();
@@ -1423,6 +1524,12 @@ test.describe('areas whose page is not published', () => {
                 await expect(page.locator('header nav[aria-label="Bereiche"]'), path).toHaveCount(0);
                 await expect(page.locator('header details nav ul'), path).toHaveCount(0);
             }
+
+            // Nor a title over no list where "Produkte" is not the page's register.
+            await page.goto('/design/');
+            expect(await registers(page)).toEqual([['Design', 'page'], ['Produkte', null]]);
+            await expect(page.locator('header details nav ul')).toHaveCount(0);
+            await expect(page.locator('header details nav').getByRole('heading', { includeHidden: true })).toHaveCount(0);
         } finally {
             pages(slugs, 'publish');
         }

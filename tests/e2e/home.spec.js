@@ -419,17 +419,23 @@ test.describe('mobile navigation', () => {
     // has to stop short of the edge by as much, or the ring loses its bottom stroke, or its top.
     // That holds down to a window 171 px tall, the last one here: the panel, what the header's 112 px leave of it,
     // then just holds the first line with its ring – 6 px above it, its 48, the ring's 5 below. In a lower window
-    // (under WordPress' bar, which takes 46 px more: lower than 217 px) the ring is cut.
-    for (const [width, height] of [[740, 360], [320, 256], [320, 200], [320, 171]]) {
-        test(`keeps every entry's focus ring whole as it scrolls, in a window of ${width}x${height}`, async ({ page, isMobile }) => {
+    // (under WordPress' bar, which takes 46 px more: lower than 217 px) the ring is cut. It holds where the menu has
+    // its title "Produkte" over the areas, too (designs.spec.js): the panel scrolls the title out of sight to show
+    // the first area whole – by whole pixels, so the title is 24 px tall: one a fraction taller cut the ring's edge.
+    for (const [width, height, path] of [[740, 360, '/'], [320, 256, '/'], [320, 200, '/'], [320, 171, '/'], [320, 171, '/design/']]) {
+        test(`keeps every entry's focus ring whole as it scrolls, in a window of ${width}x${height}${path === '/' ? '' : ` on ${path}`}`, async ({ page, isMobile }) => {
             test.skip(!isMobile, 'The menu only exists on small screens.');
 
             await page.setViewportSize({ width, height });
-            await page.goto('/');
+            await page.goto(path);
             await page.locator('header summary').click();
 
             const panel = page.locator('header details > div');
             const entries = await panel.locator('nav a:visible, nav button:visible').count();
+
+            if (path !== '/') {
+                await expect(panel.getByRole('heading', { name: 'Produkte' }), 'the areas\' title').toBeVisible();
+            }
 
             expect(await panel.evaluate((element) => element.scrollHeight > element.clientHeight), 'the panel scrolls').toBe(true);
 
