@@ -741,10 +741,11 @@ test.describe('the list of designs', () => {
     // as the phone menu's mark does, and keeps them as its own – left to the browser, its words would lie on a plate
     // in the canvas colour –, and the occasion's line takes the colour of links. Compared as they show on the page.
     // Only the pill keeps its colours, not the link around it: the chosen chip's focus ring is the one the browser
-    // gives every link, not the look's ink, unseen on a dark theme's canvas. Compared with another chip's, the chosen
-    // occasion's and – as a change to the whole filter row would take those along with it – the ring of a link
-    // outside the filters: the register "Produkte" in the header, not the current one here, with no colours of its
-    // own in forced colours.
+    // gives every link, not the look's ink, unseen on a dark theme's canvas. Compared – style, colour and width –
+    // with another chip's, the chosen occasion's and, as a change to the whole filter row would take those along
+    // with it, the ring of a link outside the filters: the header's way home, the logo. Unlike the registers, it
+    // has no class in common with the filters' links that sets words (text-action), no transition to read its ring
+    // halfway through, and no colours of its own in forced colours.
     test('tells the chosen medium and occasion apart in forced colours', async ({ page }) => {
         await page.emulateMedia({ forcedColors: 'active' });
         await page.goto('/design/?werbemittel=flyer&anlass=eroeffnung');
@@ -780,14 +781,19 @@ test.describe('the list of designs', () => {
             await page.keyboard.press('Tab');
             await expect(link).toBeFocused();
 
-            return link.evaluate((element) => ({ style: getComputedStyle(element).outlineStyle, colour: getComputedStyle(element).outlineColor }));
+            return link.evaluate((element) => {
+                const style = getComputedStyle(element);
+
+                return { style: style.outlineStyle, colour: style.outlineColor, width: style.outlineWidth };
+            });
         };
         const chosenRing = await ring(media.getByRole('link', { name: 'Flyer', exact: true }));
 
         expect(chosenRing, 'the chosen chip\'s focus ring').toMatchObject({ style: 'solid' });
+        expect(parseFloat(chosenRing.width), 'the width of the chosen chip\'s focus ring').toBeGreaterThan(0);
         expect(chosenRing, 'the chosen chip\'s focus ring beside another\'s').toEqual(await ring(media.getByRole('link', { name: 'Sticker', exact: true })));
         expect(chosenRing, 'the chosen chip\'s focus ring beside the chosen occasion\'s').toEqual(await ring(occasions.getByRole('link', { name: 'Eröffnung', exact: true })));
-        expect(chosenRing, 'the chosen chip\'s focus ring beside a link\'s outside the filters').toEqual(await ring(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Produkte', exact: true })));
+        expect(chosenRing, 'the chosen chip\'s focus ring beside a link\'s outside the filters').toEqual(await ring(page.getByRole('banner').getByRole('link', { name: 'Stiqon – zur Startseite' })));
     });
 
     test('takes an unknown filter for none', async ({ page }) => {
