@@ -38,6 +38,10 @@ const KB = 1024;
 //
 // Room for the focus ring where the menu scrolls, and marks for forced colours on the list of designs, add a
 // few bytes to the theme's stylesheet and the documents: none moved by more than 0.1 kB.
+//
+// The quiet title "Produkte" over the menu's areas, where that is not the page's register – the designs, the
+// written pages, "not found" –, adds one element and 23 to 31 bytes to those documents, and nothing to the
+// theme's stylesheet, whose classes it shares: none moved by more than 0.1 kB.
 const pages = {
     // The home page's assortment: ten pictures of together 53 kB. The test's browser fetches them
     // with the page – without a known connection type Chromium loads lazy pictures that begin less
@@ -81,17 +85,17 @@ const pages = {
     // PHP 8.1 and 8.3. The limits follow CI, the run that decides: logos plus the examples × 1.19,
     // and a few percent on top.
     // Measured on Ubuntu 24.04: document 7.9, images 130.9 (logos 41.8, examples 89.1 – about
-    // 106 on CI), all 220.5 kB (about 237 on CI) in 15 requests, 259 elements.
+    // 106 on CI), all 220.5 kB (about 237 on CI) in 15 requests, 260 elements.
     '/design/': { document: 8, total: 244, elements: 275, image: 153, requests: 15 },
     // One design large, two more below it, and the small script that hands it to the motif.
     // Measured on Ubuntu 24.04: document 7.0, images 92.7 (logos 41.8, pictures 50.9 – about 61
-    // on CI), all 182.0 kB (about 191 on CI) in 11 requests, 205 elements.
+    // on CI), all 182.0 kB (about 191 on CI) in 11 requests, 206 elements.
     '/design/beispiel-neu-eroeffnet/': { document: 7.2, total: 197, elements: 216, image: 107, requests: 11 },
     // A page of text from the editor – the legal pages. It carries the styles for
     // editor content in its document and nothing of WooCommerce: no stylesheet, no
     // script, no jQuery (it used to load 180 kB of each). It belongs to no register: the
     // areas are in the menu and the footer only.
-    // Measured: document 8.9, all 132.4 kB in 7 requests, 175 elements.
+    // Measured: document 9.0, all 132.5 kB in 7 requests, 176 elements.
     '/impressum/': { document: 9.2, total: 135, elements: 185 },
     // The pages WooCommerce draws, measured with a product in the cart. They bring
     // what its cart and checkout run on: jQuery (30 kB), the script behind the
