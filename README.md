@@ -195,9 +195,15 @@ Bereichsseiten selbst führen mit dem Pfad zurück zur Startseite und mit „<ve
 ansehen“ weiter, solange dessen Seite veröffentlicht ist. Unter 768 px passen die Register nicht
 mit 44 px hohen Flächen neben Suche, Warenkorb und Menü; dort bekommen sie eine eigene Zeile unter
 der Leiste, und nur dort: Das Menü öffnet sich unter dieser Zeile, die sichtbar bleibt, und
-wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten – ohne Überschrift, denn
-„Produkte“ steht direkt darüber, und die Bereiche sind nach ihrer Ware benannt –, danach folgen
-die Referenzen und das Kundenkonto, je in einer Zeile und mindestens so breit wie ein Bereich.
+wiederholt sie nicht. Es beginnt mit den Bereichen in zwei Spalten, danach folgen die Referenzen
+und das Kundenkonto, je in einer Zeile und mindestens so breit wie ein Bereich. Auf den Seiten von
+„Produkte“ stehen die Bereiche ohne Überschrift, denn dort steht das Register dunkel direkt darüber.
+Auf den Seiten von „Design“ und denen keines Registers – Rechtstexte samt Widerrufsformular,
+Referenzen, „nicht gefunden“, die Ankündigung auf den Seiten des Shops – steht leise „Produkte“
+über ihnen, grau und klein wie die Beschriftung über den Spalten der Designliste: Dort ist „Design“
+dunkel oder keines der beiden Register, und vier Bereiche heißen wie Filter der Designs – wer unter
+„Design“ auf „Flyer“ tippt, könnte Flyer-Designs erwarten. Die Überschrift ist kein Link und keine
+Auswahl; sie benennt die Liste der Bereiche, wie „Übersicht“ im Fuß die Navigation darunter.
 Markiert ist im Menü nur der Bereich der Seite oder die Referenzen, und zwar wie jede getroffene
 Wahl: dunkel, mit heller Schrift (ein Feld in Nebel hob sich mit 1,12:1 kaum vom Papier ab; ein
 dunkler Balken über das ganze Menü sähe aus wie dessen Button). In erzwungenen Farben – einem
