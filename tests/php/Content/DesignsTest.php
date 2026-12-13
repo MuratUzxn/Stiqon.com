@@ -196,10 +196,14 @@ final class DesignsTest extends TestCase
         // of the middle busy – repeated slashes, a feed's name – which goes over the whole path only while the
         // path still needs it; the feed's at 128 KB, where a round too many over the whole would show.
         // What counts is the time this process has the CPU (getrusage()), not the clock's: while another process
-        // has the CPU, the clock runs on. And a virtual machine's CPU at times does the same work up to twice as
-        // slowly, for up to 3 s on end, which shows in both: so a try of 0.3 s or more is made again, until one is
-        // quicker or the tries have taken 5 s. Every try checks the four results. Round by round, the first try
-        // takes over 40 s, so it is the only one.
+        // has the CPU, the clock runs on. That leaves out neither a CPU slower for a while – on one virtual machine
+        // up to 2.6 times as slow as at its quickest, for up to 17 s, and the process stays on it – nor, on a
+        // virtual machine without a steal clock, the time its host takes. So a try of 0.3 s or more is made again
+        // until one is quicker or the tries have taken 20 s: they wait a slow stretch out, the longest measured
+        // with 17 s of tries, and only one of more than 20 s would fail the test. Each try tidies paths a layer
+        // longer than the try before, so that none is answered from what an earlier one tidied, and checks the
+        // four results. A tidy-up whose every try takes 0.3 s or more fails within 20 s and one try; round by
+        // round, the first try takes 25 to 50 s, so it is the only one.
         $cpu = static function (): float {
             $usage = getrusage();
 
@@ -211,10 +215,10 @@ final class DesignsTest extends TestCase
 
         do {
             $started = $cpu();
-            $punctuation = Designs::tidiedPath('/design/beispiel-nichtda/'.str_repeat('!/', 8000).'!', 'index.php', false, 'page', 'comment-page');
-            $pages = Designs::tidiedPath('/sticker'.str_repeat('/page/2!', 2000), 'index.php', false, 'page', 'comment-page');
-            $slashes = Designs::tidiedPath('//x'.str_repeat('!/', 8000), 'index.php', false, 'page', 'comment-page');
-            $feed = Designs::tidiedPath('/design/feed/x'.str_repeat('/page/2!', 16000), 'index.php', false, 'page', 'comment-page');
+            $punctuation = Designs::tidiedPath('/design/beispiel-nichtda/'.str_repeat('!/', 8000 + $tries).'!', 'index.php', false, 'page', 'comment-page');
+            $pages = Designs::tidiedPath('/sticker'.str_repeat('/page/2!', 2000 + $tries), 'index.php', false, 'page', 'comment-page');
+            $slashes = Designs::tidiedPath('//x'.str_repeat('!/', 8000 + $tries), 'index.php', false, 'page', 'comment-page');
+            $feed = Designs::tidiedPath('/design/feed/x'.str_repeat('/page/2!', 16000 + $tries), 'index.php', false, 'page', 'comment-page');
             $seconds = $cpu() - $started;
             $best = min($best, $seconds);
             $spent += $seconds;
@@ -224,7 +228,7 @@ final class DesignsTest extends TestCase
             $this->assertSame('/sticker', $pages);
             $this->assertSame('/x', $slashes);
             $this->assertSame('/design/x', $feed);
-        } while ($best >= 0.3 && $spent < 5);
+        } while ($best >= 0.3 && $spent < 20);
 
         $this->assertLessThan(0.3, $best, "the quickest try of $tries, in seconds of CPU");
     }
