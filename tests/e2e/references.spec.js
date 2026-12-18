@@ -59,11 +59,13 @@ test.describe('references', () => {
         await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
     });
 
-    test('header and footer lead to the list, and the home page shows the newest', async ({ page }) => {
+    test('header and footer lead to the list, and the home page shows the newest', async ({ page, isMobile }) => {
         await page.goto('/');
 
-        // In the header, in the menu for small screens, in the footer, and below the cards on this page.
-        await expect(linksToTheList(page)).toHaveCount(4);
+        // In the menu for small screens, in the footer, and below the cards on this page. The bar
+        // of the header names the registers only – the references belong to neither.
+        await expect(linksToTheList(page)).toHaveCount(3);
+        await expect(page.locator('header nav[aria-label="Hauptnavigation"]').first().locator('a[href$="/referenzen/"]')).toHaveCount(0);
         await expect(page.locator('footer').getByRole('link', { name: 'Referenzen' })).toBeVisible();
 
         const section = page.locator('section[aria-labelledby="referenzen"]');
@@ -72,7 +74,40 @@ test.describe('references', () => {
         await expect(section.locator('li[id^="referenz-"]')).toHaveCount(1);
         await section.getByRole('link', { name: 'Alle Referenzen' }).click();
         await expect(page).toHaveURL(/\/referenzen\/$/);
-        await expect(page.locator('header nav a[aria-current="page"]').first()).toHaveText('Referenzen');
+        // The menu marks the list, in ink as it marks an area; no register claims it.
+        await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]')).toHaveCount(0);
+        await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveText(['Referenzen']);
+        await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]')).toHaveCSS('background-color', await page.evaluate(() => getComputedStyle(document.body).color));
+
+        // As wide as an area's mark: a bar of ink across the whole panel read as its button, one step above
+        // the motif button below it.
+        if (isMobile) {
+            await page.locator('header summary').click();
+
+            const [mark, area] = [await page.locator('header nav[aria-label="Menü"] a[aria-current]').boundingBox(), await page.locator('header nav[aria-label="Menü"] li a').first().boundingBox()];
+
+            expect(Math.round(mark.width)).toBe(Math.round(area.width));
+        }
+    });
+
+    // The list belongs to neither register: the phone's menu sets "Produkte" quietly over its areas, as on the
+    // designs and the written pages (designs.spec.js). A laptop at 400 % zoom has the phone's width, and the menu.
+    test('on the list the menu titles its areas "Produkte", a heading and no link', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/referenzen/');
+        await page.locator('header summary').click();
+
+        const menu = page.getByRole('navigation', { name: 'Menü' });
+        const title = menu.getByRole('heading', { level: 2, name: 'Produkte', exact: true });
+
+        await expect(title).toBeVisible();
+        await expect(menu.getByRole('list', { name: 'Produkte', exact: true }).getByRole('link')).toHaveCount(12);
+        await expect(menu.getByRole('link', { name: 'Produkte' })).toHaveCount(0);
+        await expect(menu.locator('a[aria-current]')).toHaveText(['Referenzen']);
+
+        const [box, first] = [await title.boundingBox(), await menu.locator('li a').first().boundingBox()];
+
+        expect(box.y + box.height).toBeLessThanOrEqual(first.y);
     });
 
     test('the address of a single reference leads to the list', async ({ page }) => {

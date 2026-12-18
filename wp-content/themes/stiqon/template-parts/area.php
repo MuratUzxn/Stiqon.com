@@ -43,7 +43,8 @@ $count = $shown === $total ? sprintf('%d %s', $total, $noun) : sprintf('%d von %
     <div class="<?php echo esc_attr('rounded-tile px-4 pt-8 pb-10 text-center sm:px-8 lg:pt-14 lg:pb-12 '.stiqon_tint_class($tint)); ?>">
     <nav aria-label="Pfad" class="text-label text-muted">
         <ol class="flex items-center justify-center gap-1.5">
-            <li><a href="<?php echo esc_url(home_url('/')); ?>" class="rounded-sm transition-colors hover:text-ink">Start</a></li>
+            <?php // A small line, but a finger gets 44 px: a pseudo-element around the word, as on the filter chips. ?>
+            <li><a href="<?php echo esc_url(home_url('/')); ?>" class="relative rounded-sm transition-colors after:absolute after:-inset-x-1.5 after:-inset-y-3.5 hover:text-ink">Start</a></li>
             <li aria-hidden="true">›</li>
             <li aria-current="page" class="text-ink"><?php echo esc_html($args['name']); ?></li>
         </ol>

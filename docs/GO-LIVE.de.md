@@ -13,6 +13,7 @@ Punkt die Stelle, an der er sich erledigen lässt.
   - Angaben zum Unternehmen und Bankverbindung ohne Beispielwerte,
   - echte Versandkosten und Lieferzeit,
   - keine veröffentlichten Beispielprodukte,
+  - keine veröffentlichten Beispieldesigns,
   - eine Zahlungsart, und Mollie im Live-Modus mit Schlüssel,
   - der zweite Faktor für jedes Verwaltungskonto,
   - HTTPS,

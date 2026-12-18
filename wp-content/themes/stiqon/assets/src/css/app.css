@@ -22,12 +22,17 @@
  | and printed goods (seen in December 2026; README, "Gestaltung"): warm paper
  | instead of white, large serif headlines, the products on fields of colour –
  | one tint per area of the shop – and yellow, the gold of the line inside the
- | logo, brightened, for the one button a page is about. Still without borders
- | and without shadows on the interface itself.
+ | logo, brightened, for the one button a page is about. Still without borders,
+ | and without shadows on the interface itself but for the phone's menu, which
+ | lies over the page (header.php).
  |
  | Every pair of text and ground is held to WCAG AA. Measured:
  |   ink    #1a1613 – 17:1 on paper, 12:1 on sun, 13:1 or more on every tint
  |   muted  #665c50 – 6.2:1 on paper, 5.6:1 on mist, 4.8:1 or more on every tint
+ |   register-muted #746a5d – 5.0:1 on paper, 4.5:1 on mist, and 3.4:1 from ink: the
+ |          register a page is not in. Only its colour tells it from the current one,
+ |          and two colours that carry a meaning alone keep 3:1 apart (WCAG 1.4.1) –
+ |          muted is 2.75:1 from ink, too close for that.
  |   control #8c8273 – 3.6:1 on paper, 3.2:1 on mist, for the edges of form fields
  | Muted text does not go on a translucent grey button that lies on a tint:
  | there it falls to about 4.1:1, and to 3.6:1 under the pointer.
@@ -44,6 +49,8 @@
     --color-ink: #1a1613;
     --color-ink-soft: #3d352d;
     --color-muted: #665c50;
+    /* The registers' own grey (header.php), see above. */
+    --color-register-muted: #746a5d;
     --color-control: #8c8273;
     --color-line: #e5dccb;
     --color-mist: #f3ecdf;
@@ -288,8 +295,9 @@
     }
 }
 
-/* Depth for mockups – the only shadows on the site: a tight contact shadow plus
-   a soft, wider one. */
+/* Depth for mockups: a tight contact shadow plus a soft, wider one. Besides these,
+   only the search's small paper shapes (below) and the phone's menu, which lies
+   over the page (header.php), cast a shadow. */
 @utility lift {
     filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.1)) drop-shadow(0 12px 16px rgb(0 0 0 / 0.13));
 }

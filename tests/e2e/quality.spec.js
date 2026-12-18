@@ -1,6 +1,6 @@
 import { test, expect, fixture, accessibilityViolations, logInAsAdministrator, cli } from './fixtures.js';
 
-const pages = ['/', '/sticker/', '/flyer/', '/?s=folie'];
+const pages = ['/', '/sticker/', '/flyer/', '/?s=folie', '/design/', '/design/beispiel-neu-eroeffnet/'];
 
 // The other areas, and a product of each kind they brought: German names are long
 // ("Präsentationsmappen", "Briefumschläge DIN lang") and must not widen a phone's page.
@@ -35,14 +35,21 @@ test.describe('accessibility (axe, WCAG 2.2 AA)', () => {
         expect(await accessibilityViolations(page)).toEqual([]);
     });
 
+    // On the home page, and where the menu has its title "Produkte" over the areas (designs.spec.js).
     test('the open mobile menu has no violations', async ({ page, isMobile }) => {
         test.skip(!isMobile, 'The menu only exists on small screens.');
 
-        await page.goto('/');
-        await page.locator('header summary').click();
-        await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
+        for (const path of ['/', '/design/']) {
+            await page.goto(path);
+            await page.locator('header summary').click();
+            await expect(page.getByRole('navigation', { name: 'Menü' }), path).toBeVisible();
 
-        expect(await accessibilityViolations(page)).toEqual([]);
+            if (path !== '/') {
+                await expect(page.getByRole('navigation', { name: 'Menü' }).getByRole('heading', { name: 'Produkte' }), path).toBeVisible();
+            }
+
+            expect(await accessibilityViolations(page), path).toEqual([]);
+        }
     });
 });
 

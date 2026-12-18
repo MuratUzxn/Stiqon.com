@@ -88,6 +88,25 @@ test.describe('what the shop does not give away', () => {
         }
     });
 
+    test('trackbacks are not there, and their address forwards to no post', async ({ page, request }) => {
+        for (const path of ['/?tb=1', '/sticker/?tb=1', '/produkt/runde-sticker/trackback/']) {
+            const response = await page.goto(path);
+
+            expect(response.status(), path).toBe(404);
+            // Answered where it was asked: WordPress would forward to the page or the product.
+            expect(response.request().redirectedFrom(), path).toBeNull();
+            await expect(page.getByRole('heading', { level: 1 }), path).toHaveText('Diese Seite gibt es nicht.');
+        }
+
+        // WordPress answers wp-trackback.php at its own address, too, and forwards anybody who sends
+        // no trackback to the address of the post named by the number at the end of the address.
+        const path = `/wp-trackback.php?x=/${cli('post', 'list', '--post_type=page', '--name=sticker', '--field=ID')}`;
+        const response = await request.get(path, { maxRedirects: 0 });
+
+        expect(response.status(), path).toBe(404);
+        expect(response.headers().location, path).toBeUndefined();
+    });
+
     test('the accounts behind the shop are for its staff only, also through the REST interface', async ({ request, baseURL }) => {
         for (const route of ['/wp-json/wp/v2/users', '/wp-json/wp/v2/users/1', '/wp-json/wp/v2/Users', '/?rest_route=/wp/v2/users']) {
             const response = await request.get(route);

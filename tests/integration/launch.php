@@ -8,6 +8,7 @@
  *   tools/dev/wp.sh eval-file tests/integration/launch.php
  */
 
+use Stiqon\Shop\Content\Designs;
 use Stiqon\Shop\Launch\Checks;
 use Stiqon\Shop\Launch\Page;
 use Stiqon\Shop\Launch\Texts;
@@ -26,8 +27,8 @@ $expect = static function (bool $holds, string $problem) use (&$problems): void 
 $checks = static fn (): array => array_column(Checks::all(), null, 'id');
 $found = $checks();
 
-$expect(array_keys($found) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development', 'search-engines', 'updates', 'php', 'cron', 'privacy'], 'The checks are not the expected ones, in that order: '.implode(', ', array_keys($found)).'.');
-$expect(array_keys(array_filter($found, static fn (array $check): bool => $check['required'])) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'payment', 'second-factor', 'https', 'development'], 'Not exactly the expected checks are required.');
+$expect(array_keys($found) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'example-designs', 'payment', 'second-factor', 'https', 'development', 'search-engines', 'updates', 'php', 'cron', 'privacy'], 'The checks are not the expected ones, in that order: '.implode(', ', array_keys($found)).'.');
+$expect(array_keys(array_filter($found, static fn (array $check): bool => $check['required'])) === ['legal-pages', 'company', 'bank-details', 'shipping', 'delivery-time', 'example-products', 'example-designs', 'payment', 'second-factor', 'https', 'development'], 'Not exactly the expected checks are required.');
 
 foreach ($found as $id => $check) {
     $expect(is_bool($check['ok']) && trim($check['title']) !== '' && trim($check['detail']) !== '', "The check {$id} says nothing.");
@@ -43,6 +44,7 @@ $lacking = [
     'shipping' => 'Standardversand (Beispielpreis)',
     'delivery-time' => '3–5 Werktage (Beispiel)',
     'example-products' => 'Beispielprodukte',
+    'example-designs' => 'Beispieldesigns',
     'payment' => 'Live-Schlüssel',
     'https' => 'https://',
     'development' => 'stiqon-dev-login.php',
@@ -103,6 +105,28 @@ if (is_wp_error($id)) {
 $found = $checks();
 $expect(! $found['second-factor']['ok'] && str_contains($found['second-factor']['detail'], $login), 'A shop manager without a second factor is not named.');
 wp_delete_user($id);
+
+// An example design counts while it is published with the setup's mark: put back into
+// draft, as the check asks, it no longer keeps the shop from opening, nor does a design
+// of the shop's own. The finding begins with the number ("Es sind keine …" reads as 0).
+$designs = static fn (): int => (int) ($checks()['example-designs']['detail'] ?? '');
+$published = $designs();
+$probe = wp_insert_post(['post_type' => Designs::TYPE, 'post_status' => 'draft', 'post_title' => 'Go-Live-Probe', 'meta_input' => ['_stiqon_example' => '1']], true);
+
+if (is_wp_error($probe)) {
+    WP_CLI::error('Could not create a design: '.$probe->get_error_message());
+}
+
+$counted = ['draft' => $designs()];
+wp_publish_post($probe);
+$counted['published'] = $designs();
+delete_post_meta($probe, '_stiqon_example');
+$counted['own'] = $designs();
+wp_delete_post($probe, true);
+
+$expect($counted === ['draft' => $published, 'published' => $published + 1, 'own' => $published], "Example designs are not counted while published only (before: {$published}): ".wp_json_encode($counted).'.');
+// Its link is offered to whoever may open the list of designs.
+$expect(($checks()['example-designs']['fix']['capability'] ?? null) === get_post_type_object(Designs::TYPE)->cap->edit_posts, 'The link to the designs asks for another right than their list: '.wp_json_encode($checks()['example-designs']['fix'] ?? null).'.');
 
 // The delivery time as Germanized's own settings page stores it: by its slug.
 $term = wp_insert_term('2–4 Werktage '.strtolower(wp_generate_password(5, false, false)), 'product_delivery_time');

@@ -23,8 +23,9 @@ defined('ABSPATH') || exit;
     class="text-action sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-paper"
 >Zum Inhalt springen</a>
 
-<header class="wrap py-6">
-    <a href="<?php echo esc_url(home_url('/')); ?>" class="inline-block rounded-sm" aria-label="Stiqon – zur Startseite">
+<?php // The way home takes a finger's 44 px, as in the shop's header; the logo keeps its 32 px, 24 px from the top as on the announcement. ?>
+<header class="wrap py-4.5">
+    <a href="<?php echo esc_url(home_url('/')); ?>" class="inline-flex h-11 items-center rounded-sm" aria-label="Stiqon – zur Startseite">
         <?php echo stiqon_logo(['class' => 'h-8 w-auto']); ?>
     </a>
 </header>

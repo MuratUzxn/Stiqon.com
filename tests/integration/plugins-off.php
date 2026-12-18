@@ -38,6 +38,9 @@ if ($state === 'shop-plugin') {
     } catch (Throwable $error) {
         $problems[] = 'Without the shop plugin a row of the cart ends the request: '.$error->getMessage();
     }
+
+    // Without the plugin there are no designs: the header must not lead to an address that does not exist.
+    $expect(array_column(stiqon_registers(), 'slug') === ['produkte'], 'Without the shop plugin the header still offers the designs.');
 } elseif ($state === 'woocommerce') {
     if (function_exists('WC') || ! function_exists('stiqon_product_view')) {
         WP_CLI::error('Run this with --skip-plugins=woocommerce,woocommerce-germanized: WooCommerce off, the shop plugin on.');
@@ -84,6 +87,48 @@ if ($state === 'shop-plugin') {
     $expect(str_contains($notice, 'Two Factor') && str_contains($notice, 'nur mit ihrem Passwort'), 'Without Two Factor the administration does not say that logins go by password alone.');
 } else {
     WP_CLI::error('Say which plugins are off: "shop-plugin", "woocommerce" or "two-factor".');
+}
+
+// The theme defines stand-ins for the plugin's functions while a page is drawn (inc/plugin-missing.php),
+// on template_redirect – which a command line never reaches. They are run here as a page would run them:
+// with the plugin off they must be defined, and give what the plugin's own functions give; with it on,
+// the plugin's own must stay. A stand-in that redeclares a function, or lacks a key the theme reads,
+// otherwise shows only on a page.
+$standIns = null;
+
+foreach ($GLOBALS['wp_filter']['template_redirect']->callbacks ?? [] as $callbacks) {
+    foreach ($callbacks as $callback) {
+        if ($callback['function'] instanceof Closure && str_ends_with((string) (new ReflectionFunction($callback['function']))->getFileName(), 'inc/plugin-missing.php')) {
+            $standIns = $callback['function'];
+        }
+    }
+}
+
+$expect($standIns !== null, 'The theme\'s stand-ins for the shop plugin are not hooked to template_redirect.');
+
+if ($standIns !== null) {
+    try {
+        $standIns();
+
+        $designs = stiqon_designs();
+        $expect(array_keys($designs) === ['media', 'occasions', 'selection', 'designs', 'any', 'examples'], 'stiqon_designs() gives the keys '.implode(', ', array_keys($designs)).'.');
+        $expect(array_keys($designs['selection']) === ['werbemittel', 'anlass'], 'stiqon_designs() names the filters '.implode(', ', array_keys($designs['selection'])).'.');
+        $expect(is_string(stiqon_designs_url()) && stiqon_designs_url() !== '', 'stiqon_designs_url() gives no address.');
+
+        // Any post will do for the stand-in; where the plugin is on (every state but "shop-plugin"), a shown design.
+        $post = $state === 'shop-plugin' ? get_page_by_path('sticker') : get_post(Stiqon\Shop\Content\Designs::shownIds()[0] ?? 0);
+
+        if ($post instanceof WP_Post) {
+            $design = stiqon_design($post);
+            $expect(array_keys($design) === ['design', 'beside'], 'stiqon_design() gives the keys '.implode(', ', array_keys($design)).'.');
+            $expect(array_keys($design['design']) === ['id', 'title', 'url', 'image', 'text', 'medium', 'media', 'occasion', 'example'], 'The design of stiqon_design() has the keys '.implode(', ', array_keys($design['design'])).'.');
+            $expect(is_array(stiqon_design_area($design['design'])), 'The theme cannot tell where a design leads.');
+        } else {
+            $problems[] = 'There is no post to try stiqon_design() with.';
+        }
+    } catch (Throwable $error) {
+        $problems[] = 'The theme\'s stand-ins for the shop plugin end in an error: '.$error->getMessage();
+    }
 }
 
 if ($problems !== []) {

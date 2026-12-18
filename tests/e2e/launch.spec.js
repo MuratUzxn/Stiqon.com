@@ -22,9 +22,17 @@ test.describe('the check before opening the shop', () => {
         await expect(legal.getByRole('link', { name: 'Seiten bearbeiten' })).toHaveAttribute('href', /\/wp-admin\/edit\.php\?post_type=page$/);
 
         await expect(page.locator('tr[data-check="example-products"]')).toContainText('Beispielprodukte');
+
+        // The example designs the site shows keep it from opening as its example products do.
+        const designs = page.locator('tr[data-check="example-designs"]');
+
+        await expect(designs).toHaveAttribute('data-ok', 'no');
+        await expect(designs).toContainText(/\d+ Beispieldesigns aus der Entwicklung sind noch veröffentlicht\./);
+        await expect(designs.getByRole('link', { name: 'Designs', exact: true })).toHaveAttribute('href', /\/wp-admin\/edit\.php\?post_type=stiqon_design$/);
+
         await expect(page.locator('tr[data-check="privacy"]')).toHaveAttribute('data-ok', 'yes');
         await expect(page.locator('tr[data-check="privacy"]')).toContainText('Erfüllt');
-        await expect(page.getByText(/\d+ von 10 Pflichtpunkten sind noch offen\./)).toBeVisible();
+        await expect(page.getByText(/\d+ von 11 Pflichtpunkten sind noch offen\./)).toBeVisible();
 
         // This site is open already: there is nothing to open, and the page says where WooCommerce's own switch is.
         await expect(page.getByText('Der Shop ist geöffnet')).toBeVisible();

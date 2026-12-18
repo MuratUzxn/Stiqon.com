@@ -44,6 +44,18 @@ function stiqon_setup_problems(): array
                 );
             }
         }
+
+        // WooCommerce keeps the number of its account page whatever became of the page. While no visitor can open
+        // it, the header leaves the account out (stiqon_account_url()) – and WooCommerce still links to it.
+        $account = wc_get_page_id('myaccount');
+
+        if ($account > 0 && stiqon_account_url() === null) {
+            $page = get_post($account);
+            $leads = 'Solange das so ist, nennt der Kopf der Website das Kundenkonto nicht, und die Links von WooCommerce dorthin – in seinen E-Mails, an der Kasse, „Passwort vergessen?“ – führen ins Leere.';
+            $problems[] = $page instanceof WP_Post
+                ? sprintf('Die Seite „%1$s“, die WooCommerce für das Kundenkonto nutzt, ist nicht veröffentlicht oder steht hinter einem Passwort. %2$s Bitte unter „Seiten“ die Seite „%1$s“ ohne Passwort veröffentlichen (liegt sie im Papierkorb, zuerst wiederherstellen).', $page->post_title, $leads)
+                : sprintf('Die Seite, die WooCommerce für das Kundenkonto nutzt, gibt es nicht mehr. %s Bitte unter „WooCommerce › Einstellungen › Erweitert“ eine veröffentlichte Seite für das Kundenkonto wählen.', $leads);
+        }
     }
 
     return $problems;

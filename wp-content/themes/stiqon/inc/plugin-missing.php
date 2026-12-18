@@ -112,6 +112,27 @@ add_action('template_redirect', function (): void {
             return null;
         }
     }
+
+    if (! function_exists('stiqon_designs')) {
+        function stiqon_designs(): array
+        {
+            return ['media' => [], 'occasions' => [], 'selection' => ['werbemittel' => null, 'anlass' => null], 'designs' => [], 'any' => false, 'examples' => false];
+        }
+    }
+
+    if (! function_exists('stiqon_designs_url')) {
+        function stiqon_designs_url(array $filters = []): string
+        {
+            return home_url('/design/');
+        }
+    }
+
+    if (! function_exists('stiqon_design')) {
+        function stiqon_design(WP_Post $post, int $beside = 3): array
+        {
+            return ['design' => ['id' => $post->ID, 'title' => get_the_title($post), 'url' => (string) get_permalink($post), 'image' => 0, 'text' => '', 'medium' => null, 'media' => [], 'occasion' => null, 'example' => false], 'beside' => []];
+        }
+    }
 }, 0);
 
 add_action('admin_notices', function (): void {
