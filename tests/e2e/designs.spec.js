@@ -343,6 +343,11 @@ test.describe('the registers in the header', () => {
         const menu = page.locator('header nav[aria-label="Menü"]');
         const title = menu.getByRole('heading', { includeHidden: true });
         const titled = menu.getByRole('list', { name: 'Produkte', includeHidden: true });
+        // The ids the header names an element after (aria-labelledby) that the page does not have. A list named after
+        // a title that is not there reads as a list without a name, and axe only asks a person to review it.
+        const missing = () => page.locator('header [aria-labelledby]').evaluateAll((elements) => elements
+            .flatMap((element) => element.getAttribute('aria-labelledby').trim().split(/\s+/))
+            .filter((id) => document.getElementById(id) === null));
 
         // The checkout needs something in the cart: an empty one sends the visitor back to the cart.
         await page.goto('/produkt/runde-sticker/');
@@ -365,6 +370,7 @@ test.describe('the registers in the header', () => {
             await expect(menu.getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
             await expect(title, path).toHaveCount(0);
             await expect(titled, path).toHaveCount(0);
+            expect(await missing(), path).toEqual([]);
         }
 
         // "Design" and pages of no register: the first row stands alone. The menu still leads to every area, under "Produkte".
@@ -374,6 +380,7 @@ test.describe('the registers in the header', () => {
             await expect(menu.getByRole('link', { includeHidden: true }).filter({ hasText: /^Werbeartikel$/ }), path).toHaveCount(1);
             await expect(title, path).toHaveText(['Produkte']);
             await expect(titled.getByRole('link', { includeHidden: true }), path).toHaveText(areas);
+            expect(await missing(), path).toEqual([]);
         }
     });
 
