@@ -8,7 +8,7 @@
  * bar, which stays in sight above the open menu; the menu does not repeat them
  * and begins with the areas – under a quiet title "Produkte" on the pages that
  * are not that register's: the designs, the written pages, the references,
- * "not found" and the announcement of a shop not yet open.
+ * "not found" and the announcement where it stands in for a page of the shop.
  */
 
 defined('ABSPATH') || exit;
@@ -24,9 +24,11 @@ $cart = stiqon_cart_link();
 $menu_links = $areas !== [] || $references !== null || $account !== null;
 // Where "Produkte" is not the page's register – the designs, the written pages and the withdrawal form, the references,
 // "not found", the announcement standing in for a page of the shop –, the phone's menu sets the word quietly above its
-// areas. There the row above has "Design" in ink, or neither register, and four areas share their names with the
-// designs' filters: "Flyer" could be taken for the flyers among the designs. On the pages of "Produkte" the row names
-// the register in ink right above the open menu, and the areas need no title. Without an area there is nothing to title.
+// areas. There the row above has "Design" in ink, or neither register, and areas share their names with the designs'
+// filters (four with the example designs): "Flyer" could be taken for the flyers among the designs. On the pages of
+// "Produkte" the row names the register in ink right above the open menu, and the areas need no title. Without an area
+// there is nothing to title. The keyboard scrolls the menu's entries into view, not the title: back up at the first
+// line in a low window, the panel may stop with the title cut off at its top edge, the line and its ring whole.
 $areas_titled = $areas !== [] && stiqon_current_register() !== 'produkte';
 
 // As on the model: plain words, the current register in ink, the other in grey – no underline, no pill. The colour

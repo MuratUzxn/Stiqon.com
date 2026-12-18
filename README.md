@@ -201,9 +201,10 @@ und das Kundenkonto, je in einer Zeile und mindestens so breit wie ein Bereich. 
 Auf den Seiten von „Design“ und denen keines Registers – Rechtstexte samt Widerrufsformular,
 Referenzen, „nicht gefunden“, die Ankündigung auf den Seiten des Shops – steht leise „Produkte“
 über ihnen, grau und klein wie die Beschriftung über den Spalten der Designliste: Dort ist „Design“
-dunkel oder keines der beiden Register, und vier Bereiche heißen wie Filter der Designs – wer unter
-„Design“ auf „Flyer“ tippt, könnte Flyer-Designs erwarten. Die Überschrift ist kein Link und keine
-Auswahl; sie benennt die Liste der Bereiche, wie „Übersicht“ im Fuß die Navigation darunter.
+dunkel oder keines der beiden Register, und Bereiche heißen wie Filter der Designs (bei den
+Beispieldesigns vier) – wer unter „Design“ auf „Flyer“ tippt, könnte Flyer-Designs erwarten. Die
+Überschrift ist kein Link und keine Auswahl; sie benennt die Liste der Bereiche, wie „Übersicht“ im
+Fuß die Navigation darunter.
 Markiert ist im Menü nur der Bereich der Seite oder die Referenzen, und zwar wie jede getroffene
 Wahl: dunkel, mit heller Schrift (ein Feld in Nebel hob sich mit 1,12:1 kaum vom Papier ab; ein
 dunkler Balken über das ganze Menü sähe aus wie dessen Button). In erzwungenen Farben – einem
@@ -217,7 +218,8 @@ Referenz, keine Kontoseite, wie in einem Shop, der gerade eingerichtet wird –,
 Motiv-Button: Dann bietet der Kopf das Menü nur unter 640 px und mit Skript an, wo es den Button
 zeigt; sonst öffnete es ein leeres Feld. Der Fuß nennt auf jeder Seite unter „Übersicht“ die
 Designs, die Bereiche und die Referenzen. Ohne das Plugin gibt es keine Designs, und der Kopf nennt
-nur „Produkte“.
+nur „Produkte“; auf den Seiten keines Registers steht der Titel „Produkte“ im Menü dann gleich unter
+dem grauen Register gleichen Namens.
 
 Fehlt eine der Bereichsseiten, kann kein Besucher die gewählte Kontoseite öffnen oder fehlen dem
 Theme seine gebauten Dateien, weist die Verwaltung darauf hin (`inc/checks.php`).

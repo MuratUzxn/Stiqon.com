@@ -385,11 +385,12 @@ test.describe('the registers in the header', () => {
     });
 
     // Where "Produkte" is not the page's register, the row above the open menu has "Design" in ink, or neither
-    // register, and four areas share their names with the designs' filters: "Flyer" under "Design" could be taken
-    // for the flyers among the designs. So the menu titles its areas – quietly: the look's label, set as over the
-    // columns of the design list, and neither a link nor a register nor a choice. A heading that names the list,
-    // as the footer's titles name theirs. Its words stand on the line of the entries' words, and the areas keep
-    // their two columns, only lower. The references' list is such a page too (references.spec.js).
+    // register, and areas share their names with the designs' filters (four with the test site's designs): "Flyer"
+    // under "Design" could be taken for the flyers among the designs. So the menu titles its areas – quietly: the
+    // look's label, set as over the columns of the design list, and neither a link nor a register nor a choice. A
+    // heading that names the list, as the footer's titles name theirs. Its words stand on the line of the entries'
+    // words, and the areas keep their two columns, only lower. The references' list is such a page too
+    // (references.spec.js).
     test('title the menu\'s areas "Produkte" where that is not the page\'s register, quietly', async ({ page }) => {
         // A laptop at 400 % zoom has a phone's width (1560 / 4 = 390 px): the menu is there, too.
         await page.setViewportSize({ width: 390, height: 844 });
