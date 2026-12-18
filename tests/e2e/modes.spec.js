@@ -184,8 +184,13 @@ test.describe('"coming soon" for the shop pages only', () => {
     });
 
     test('the home page is the shop\'s own, the pages of the shop announce it inside the theme', async ({ page }) => {
+        // The title "Produkte" the phone's menu sets over its areas where that is not the page's register (designs.spec.js).
+        const title = page.locator('header nav[aria-label="Menü"]').getByRole('heading', { name: 'Produkte', includeHidden: true });
+
         await page.goto('/');
         await expect(page.getByRole('heading', { level: 1, name: 'Werbemittel, die haften bleiben.' })).toBeVisible();
+        // A page of "Produkte": the register stands in ink above the menu, and the areas have no title.
+        await expect(title).toHaveCount(0);
 
         // Products are shown on the area pages, so they count as pages of the shop –
         // like the product, the cart and the checkout, which WooCommerce knows as such.
@@ -195,8 +200,9 @@ test.describe('"coming soon" for the shop pages only', () => {
             // Not to be found under the page's own name while the announcement stands in for it.
             await expect(page, path).toHaveTitle('Stiqon öffnet bald');
             await expect(page.locator('header nav[aria-label="Hauptnavigation"]').first(), path).toBeAttached();
-            // The announcement belongs to neither register.
+            // The announcement belongs to neither register: the menu titles its areas, as on the written pages.
             await expect(page.locator('header nav[aria-label="Hauptnavigation"] a[aria-current]'), path).toHaveCount(0);
+            await expect(title, path).toHaveCount(1);
             // Nor any area in the menu: the announcement stands in for the area or the product.
             await expect(page.locator('header nav[aria-label="Menü"] a[aria-current]'), path).toHaveCount(0);
             // Nor does the row of the areas, which belongs to "Produkte".
