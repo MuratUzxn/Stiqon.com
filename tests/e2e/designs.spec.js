@@ -2118,10 +2118,14 @@ test.describe('designs the shop does not show', () => {
             await expect(page.locator('.woocommerce-MyAccount-navigation')).toBeVisible();
 
             // Status, every header but the date and the key of the login, and the body – the number asked for
-            // put in its place where it comes back, and the time, where a request is answered with it.
+            // put in its place where it comes back, and the time, where a request is answered with it. The number
+            // comes back as a word of its own in WordPress' sentences ("Kommentar 12 existiert nicht"), which their
+            // translators revise without a new version number, and once put a no-break space before it: so it is
+            // found between white space of any kind – and not wherever its digits stand, as in position='1'.
             const said = async (response, number) => {
                 const { date, 'x-wp-nonce': nonce, ...headers } = response.headers();
-                const body = (await response.text()).replace(/^[0-9]{10}$/, '<time>').replaceAll(` ${number} `, ' <asked> ');
+                const text = (await response.text()).replace(/^[0-9]{10}$/, '<time>');
+                const body = number === undefined ? text : text.replace(new RegExp(`(?<=\\s)${number}(?=\\s)`, 'g'), '<asked>');
 
                 return { status: response.status(), headers, body };
             };
